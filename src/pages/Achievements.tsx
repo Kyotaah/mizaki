@@ -1,32 +1,159 @@
-
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Award, LockKeyhole, Search, Sparkles, Trophy } from "lucide-react";
+import { supabase } from "../lib/supabase";
 
-const achievements = [
-  { id: 1, name: "First Steps", description: "Welcome to the MIZAKI community.", category: "Community", rarity: "Common", icon: "🌱", progress: 1, goal: 1, unlocked: true },
-  { id: 2, name: "Getting Started", description: "Complete your MIZAKI profile.", category: "Profile", rarity: "Common", icon: "👤", progress: 0, goal: 1, unlocked: false },
-  { id: 3, name: "Roblox Explorer", description: "Connect your Roblox account.", category: "Roblox", rarity: "Common", icon: "🎮", progress: 1, goal: 1, unlocked: true },
-  { id: 4, name: "Badge Collector", description: "Earn 100 Roblox badges.", category: "Roblox", rarity: "Rare", icon: "🏅", progress: 0, goal: 100, unlocked: false },
-  { id: 5, name: "Dedicated Collector", description: "Earn 500 Roblox badges.", category: "Roblox", rarity: "Epic", icon: "💎", progress: 0, goal: 500, unlocked: false },
-  { id: 6, name: "Legendary Collector", description: "Earn 1,000 Roblox badges.", category: "Roblox", rarity: "Legendary", icon: "👑", progress: 0, goal: 1000, unlocked: false },
-  { id: 7, name: "Social Butterfly", description: "Send your first community message.", category: "Chat", rarity: "Common", icon: "💬", progress: 0, goal: 1, unlocked: false },
-  { id: 8, name: "Season One", description: "Participate in a special MIZAKI event.", category: "Special", rarity: "Limited", icon: "✨", progress: 0, goal: 1, unlocked: false },
-];
+type Achievement = {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  rarity: string;
+  icon: string;
+  requirement_value: { count?: number };
+};
 
-const categories = ["All", "Roblox", "Community", "Profile", "Chat", "Special"];
+type AchievementCard = Achievement & {
+  progress: number;
+  goal: number;
+  unlocked: boolean;
+};
 
 export function Achievements() {
+  const [achievements, setAchievements] = useState<AchievementCard[]>([]);
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [showUnlocked, setShowUnlocked] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const filtered = useMemo(() => achievements.filter((item) => {
-    const matchesCategory = category === "All" || item.category === category;
-    const matchesSearch = `${item.name} ${item.description}`.toLowerCase().includes(search.toLowerCase());
-    return matchesCategory && matchesSearch && (!showUnlocked || item.unlocked);
-  }), [category, search, showUnlocked]);
+  useEffect(() => {
+    async function loadAchievements() {
+      if (!supabase) {
+        setError("Supabase is not configured.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const { data: authData, error: authError } =
+          await supabase.auth.getUser();
+
+        if (authError) throw authError;
+        if (!authData.user) throw new Error("Please sign in first.");
+
+        const userId = authData.user.id;
+
+        const [definitions, unlocked, progress] = await Promise.all([
+          supabase
+            .from("achievement_definitions")
+            .select(
+              "id, name, description, category, rarity, icon, requirement_value"
+            )
+            .eq("is_active", true)
+            .order("sort_order"),
+
+          supabase
+            .from("user_achievements")
+            .select("achievement_id")
+            .eq("user_id", userId),
+
+          supabase
+            .from("achievement_progress")
+            .select("achievement_id, current_value")
+            .eq("user_id", userId),
+        ]);
+
+        if (definitions.error) throw definitions.error;
+        if (unlocked.error) throw unlocked.error;
+        if (progress.error) throw progress.error;
+
+        const unlockedIds = new Set(
+          (unlocked.data || []).map((item) => item.achievement_id)
+        );
+
+        const progressMap = new Map(
+          (progress.data || []).map((item) => [
+            item.achievement_id,
+            Number(item.current_value),
+          ])
+        );
+
+        const cards = (definitions.data || []).map((item) => {
+          const goal = Math.max(
+            1,
+            Number(item.requirement_value?.count ?? 1)
+          );
+
+          return {
+            ...item,
+            progress: progressMap.get(item.id) || 0,
+            goal,
+            unlocked: unlockedIds.has(item.id),
+          };
+        });
+
+        setAchievements(cards);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Couldn't load achievements."
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadAchievements();
+  }, []);
+
+  const categories = [
+    "All",
+    ...new Set(achievements.map((item) => item.category)),
+  ];
+
+  const filtered = useMemo(
+    () =>
+      achievements.filter((item) => {
+        const matchesCategory =
+          category === "All" || item.category === category;
+
+        const matchesSearch =
+          `${item.name} ${item.description}`
+            .toLowerCase()
+            .includes(search.toLowerCase());
+
+        return (
+          matchesCategory &&
+          matchesSearch &&
+          (!showUnlocked || item.unlocked)
+        );
+      }),
+    [achievements, category, search, showUnlocked]
+  );
 
   const earned = achievements.filter((item) => item.unlocked).length;
+  const percentage = achievements.length
+    ? Math.round((earned / achievements.length) * 100)
+    : 0;
+
+  if (loading) {
+    return (
+      <div className="inner-page achievements-page">
+        <h1>Achievements</h1>
+        <p>Loading your collection...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="inner-page achievements-page">
+        <h1>Achievements</h1>
+        <p>{error}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="inner-page achievements-page">
@@ -36,20 +163,29 @@ export function Achievements() {
           <h1>Achievements</h1>
           <p>Every milestone tells a story. Start collecting yours.</p>
         </div>
-        <div className="profile-shield"><Trophy size={21} /></div>
+        <div className="profile-shield">
+          <Trophy size={21} />
+        </div>
       </div>
 
       <section className="achievement-summary">
-        <div className="achievement-summary-icon"><Award size={25} /></div>
+        <div className="achievement-summary-icon">
+          <Award size={25} />
+        </div>
         <div className="achievement-summary-copy">
           <span>YOUR COLLECTION</span>
-          <strong>{earned} <small>/ {achievements.length}</small></strong>
+          <strong>
+            {earned} <small>/ {achievements.length}</small>
+          </strong>
           <p>Achievements unlocked</p>
         </div>
         <div className="achievement-summary-progress">
-          <div><span>Collection progress</span><b>{Math.round(earned / achievements.length * 100)}%</b></div>
+          <div>
+            <span>Collection progress</span>
+            <b>{percentage}%</b>
+          </div>
           <div className="achievement-progress-track">
-            <i style={{ width: `${earned / achievements.length * 100}%` }} />
+            <i style={{ width: `${percentage}%` }} />
           </div>
         </div>
       </section>
@@ -57,47 +193,98 @@ export function Achievements() {
       <div className="achievement-toolbar">
         <div className="achievement-search">
           <Search size={16} />
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search achievements..." />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search achievements..."
+          />
         </div>
-        <button className={`achievement-toggle ${showUnlocked ? "selected" : ""}`} onClick={() => setShowUnlocked(!showUnlocked)}>
+        <button
+          className={`achievement-toggle ${
+            showUnlocked ? "selected" : ""
+          }`}
+          onClick={() => setShowUnlocked(!showUnlocked)}
+        >
           {showUnlocked ? "Showing unlocked" : "Show unlocked only"}
         </button>
       </div>
 
       <div className="achievement-categories">
         {categories.map((item) => (
-          <button key={item} onClick={() => setCategory(item)} className={category === item ? "selected" : ""}>{item}</button>
+          <button
+            key={item}
+            onClick={() => setCategory(item)}
+            className={category === item ? "selected" : ""}
+          >
+            {item}
+          </button>
         ))}
       </div>
 
       <div className="achievement-section-heading">
-        <div><Sparkles size={15} /><strong>{category === "All" ? "All achievements" : category}</strong></div>
+        <div>
+          <Sparkles size={15} />
+          <strong>
+            {category === "All" ? "All achievements" : category}
+          </strong>
+        </div>
         <span>{filtered.length} FOUND</span>
       </div>
 
       <div className="achievement-grid">
         {filtered.map((item) => (
-          <article className={`achievement-card ${item.unlocked ? "is-unlocked" : ""}`} key={item.id}>
+          <article
+            className={`achievement-card ${
+              item.unlocked ? "is-unlocked" : ""
+            }`}
+            key={item.id}
+          >
             <div className="achievement-card-top">
               <div className="achievement-art">{item.icon}</div>
-              <span className={`achievement-rarity rarity-${item.rarity.toLowerCase()}`}>{item.rarity}</span>
+              <span
+                className={`achievement-rarity rarity-${item.rarity.toLowerCase()}`}
+              >
+                {item.rarity}
+              </span>
             </div>
+
             <h3>{item.name}</h3>
             <p>{item.description}</p>
+
             <div className="achievement-card-bottom">
-              <span>{item.unlocked ? "UNLOCKED" : `${item.progress.toLocaleString()} / ${item.goal.toLocaleString()}`}</span>
-              {item.unlocked ? <Award size={15} /> : <LockKeyhole size={14} />}
+              <span>
+                {item.unlocked
+                  ? "UNLOCKED"
+                  : `${item.progress.toLocaleString()} / ${item.goal.toLocaleString()}`}
+              </span>
+              {item.unlocked ? (
+                <Award size={15} />
+              ) : (
+                <LockKeyhole size={14} />
+              )}
             </div>
+
             {!item.unlocked && (
               <div className="achievement-progress-track small">
-                <i style={{ width: `${Math.min(100, item.progress / item.goal * 100)}%` }} />
+                <i
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      (item.progress / item.goal) * 100
+                    )}%`,
+                  }}
+                />
               </div>
             )}
           </article>
         ))}
-        {filtered.length === 0 && <div className="achievement-empty">No achievements found. Try another search.</div>}
+
+        {filtered.length === 0 && (
+          <div className="achievement-empty">
+            No achievements found. Try another search.
+          </div>
+        )}
       </div>
-      <p className="achievement-disclaimer">This is the initial achievements preview. Live progress, automatic awards, and your full collection will be connected in the next development phase.</p>
     </div>
   );
 }
