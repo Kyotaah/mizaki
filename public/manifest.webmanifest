@@ -1,0 +1,12 @@
+{
+  "name": "MIZAKI HUB",
+  "short_name": "MIZAKI",
+  "description": "Your gaming identity. Your communities. Your world.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    { "src": "/mizaki-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
