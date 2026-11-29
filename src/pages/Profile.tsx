@@ -28,7 +28,13 @@ export function Profile({ session }: { session: AppSession }) {
       .catch((e) => setNotice(e.message));
   }, [session.user.id, session.user.email]);
 
-  if (!profile) return <div className="loading-card">{notice ? `Profile error: ${notice}` : "Loading player profile…"}</div>;
+  
+  if (!profile) {
+    return (
+      <div className="loading-card">
+        {notice ? `Profile error: ${notice}` : "Loading player profile…"}
+      </div>
+    );
   }
 
   // Keep a non-null profile reference for the submit handler.
