@@ -11,6 +11,7 @@ import { Profile } from "./pages/Profile";
 import { Settings } from "./pages/Settings";
 import { RobloxConnect } from "./pages/RobloxConnect";
 import { Achievements } from "./pages/Achievements";
+import { PublicProfile } from "./pages/PublicProfile";
 
 export default function App() {
   const [session, setSession] = useState<AppSession | null>(() => getDemoSession());
@@ -33,6 +34,9 @@ export default function App() {
   return (
     <Routes>
       <Route path="/auth" element={session ? <Navigate to="/" replace /> : <AuthPage />} />
+
+      <Route path="/u/:username" element={<PublicProfile />} />
+
       <Route path="/" element={session ? <Shell session={session} /> : <Navigate to="/auth" replace />}>
         <Route index element={<Dashboard session={session!} />} />
         <Route path="profile" element={<Profile session={session!} />} />
@@ -40,6 +44,7 @@ export default function App() {
         <Route path="roblox" element={<RobloxConnect />} />
         <Route path="achievements" element={<Achievements />} />
       </Route>
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
