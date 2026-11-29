@@ -42,6 +42,28 @@ export function Achievements() {
         if (!authData.user) throw new Error("Please sign in first.");
 
         const userId = authData.user.id;
+        const { data: sessionData, error: sessionError } =
+          await supabase.auth.getSession();
+
+        if (sessionError) throw sessionError;
+        if (!sessionData.session) {
+          throw new Error("Please sign in again.");
+        }
+
+        const checkResponse = await fetch(
+          "/api/achievements/check",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${sessionData.session.access_token}`,
+            },
+          }
+        );
+
+        if (!checkResponse.ok) {
+          const result = await checkResponse.json() as { error?: string };
+          throw new Error(result.error || "Achievement check failed.");
+        }
 
         const [definitions, unlocked, progress] = await Promise.all([
           supabase
