@@ -179,7 +179,7 @@ export default {
         }, 200, origin);
       }
 
-      // Generate a verification code
+      // Generate a Roblox verification code
       if (url.pathname === "/api/roblox/verification/start") {
         if (request.method !== "POST") {
           return json({ error: "Method not allowed." }, 405, origin);
@@ -243,7 +243,7 @@ export default {
         }, 200, origin);
       }
 
-      // Confirm ownership using the Roblox profile description
+      // Confirm Roblox ownership
       if (url.pathname === "/api/roblox/verification/confirm") {
         if (request.method !== "POST") {
           return json({ error: "Method not allowed." }, 405, origin);
@@ -423,6 +423,81 @@ export default {
         return json({
           success: true,
           awarded: awarded.length,
+        }, 200, origin);
+      }
+
+      // Return only secret achievements this member has earned
+      if (url.pathname === "/api/achievements/earned-secrets") {
+        if (request.method !== "GET") {
+          return json({ error: "Method not allowed." }, 405, origin);
+        }
+
+        const userId = url.searchParams.get("user_id") || "";
+
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+          return json({ error: "A valid member ID is required." }, 400, origin);
+        }
+
+        const earnedResponse = await supabaseRequest(
+          env,
+          `user_achievements?select=achievement_id,unlocked_at&user_id=eq.${encodeURIComponent(userId)}`
+        );
+
+        if (!earnedResponse.ok) {
+          return json({ error: "Could not load earned achievements." }, 500, origin);
+        }
+
+        const earned = await earnedResponse.json() as {
+          achievement_id: string;
+          unlocked_at: string;
+        }[];
+
+        if (earned.length === 0) {
+          return json({ success: true, achievements: [] }, 200, origin);
+        }
+
+        const ids = earned
+          .map((item) => item.achievement_id)
+          .filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+
+        if (ids.length === 0) {
+          return json({ success: true, achievements: [] }, 200, origin);
+        }
+
+        const definitionsResponse = await supabaseRequest(
+          env,
+          `achievement_definitions?select=id,name,description,category,rarity,icon,is_secret&id=in.(${ids.join(",")})&is_secret=eq.true`
+        );
+
+        if (!definitionsResponse.ok) {
+          return json({ error: "Could not load secret achievement details." }, 500, origin);
+        }
+
+        const secretDefinitions = await definitionsResponse.json() as {
+          id: string;
+          name: string;
+          description: string;
+          category: string;
+          rarity: string;
+          icon: string;
+          is_secret: boolean;
+        }[];
+
+        const unlockedAt = new Map(
+          earned.map((item) => [item.achievement_id, item.unlocked_at])
+        );
+
+        return json({
+          success: true,
+          achievements: secretDefinitions.map((item) => ({
+            id: item.id,
+            name: item.name,
+            description: item.description,
+            category: item.category,
+            rarity: item.rarity,
+            icon: item.icon,
+            unlocked_at: unlockedAt.get(item.id) || null,
+          })),
         }, 200, origin);
       }
 
