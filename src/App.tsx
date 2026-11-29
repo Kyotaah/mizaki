@@ -12,6 +12,7 @@ import { Settings } from "./pages/Settings";
 import { RobloxConnect } from "./pages/RobloxConnect";
 import { Achievements } from "./pages/Achievements";
 import { PublicProfile } from "./pages/PublicProfile";
+import { Admin } from "./pages/Admin";
 
 export default function App() {
   const [session, setSession] = useState<AppSession | null>(() => getDemoSession());
@@ -19,30 +20,49 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase) return;
+
     supabase.auth.getSession().then(({ data }) => {
       setSession(sessionFromSupabase(data.session));
       setReady(true);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, next: Session | null) => {
-      setSession(sessionFromSupabase(next));
-    });
+
+    const { data } = supabase.auth.onAuthStateChange(
+      (_event, next: Session | null) => {
+        setSession(sessionFromSupabase(next));
+      }
+    );
+
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if (!ready) return <div className="boot-screen"><div className="brand-mark">M</div><span>Preparing your space…</span></div>;
+  if (!ready) {
+    return (
+      <div className="boot-screen">
+        <div className="brand-mark">M</div>
+        <span>Preparing your space…</span>
+      </div>
+    );
+  }
 
   return (
     <Routes>
-      <Route path="/auth" element={session ? <Navigate to="/" replace /> : <AuthPage />} />
+      <Route
+        path="/auth"
+        element={session ? <Navigate to="/" replace /> : <AuthPage />}
+      />
 
       <Route path="/u/:username" element={<PublicProfile />} />
 
-      <Route path="/" element={session ? <Shell session={session} /> : <Navigate to="/auth" replace />}>
+      <Route
+        path="/"
+        element={session ? <Shell session={session} /> : <Navigate to="/auth" replace />}
+      >
         <Route index element={<Dashboard session={session!} />} />
         <Route path="profile" element={<Profile session={session!} />} />
         <Route path="settings" element={<Settings session={session!} />} />
         <Route path="roblox" element={<RobloxConnect />} />
         <Route path="achievements" element={<Achievements />} />
+        <Route path="admin" element={<Admin />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
