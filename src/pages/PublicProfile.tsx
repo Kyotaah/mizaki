@@ -5,19 +5,6 @@ import { Award, Gamepad2, ShieldCheck, Trophy } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { MizakiProfile } from "../lib/profile";
 
-type EarnedAchievement = {
-  achievement_id: string;
-  unlocked_at: string;
-  achievement: {
-    id: string;
-    name: string;
-    description: string;
-    category: string;
-    rarity: string;
-    icon: string;
-  } | null;
-};
-
 type PublicAchievement = {
   id: string;
   name: string;
@@ -60,13 +47,7 @@ export function PublicProfile() {
         const [earnedResult, secretsResponse] = await Promise.all([
           supabase
             .from("user_achievements")
-            .select(`
-              achievement_id,
-              unlocked_at,
-              achievement:achievement_definitions (
-                id, name, description, category, rarity, icon
-              )
-            `)
+            .select("achievement_id, unlocked_at")
             .eq("user_id", publicProfile.id),
 
           fetch(
@@ -92,21 +73,48 @@ export function PublicProfile() {
           );
         }
 
-        const regularAchievements: PublicAchievement[] =
-          (earnedResult.data || [])
-            .filter((item) => item.achievement)
-            .map((item) => ({
-              ...item.achievement!,
-              unlocked_at: item.unlocked_at,
-            }));
+        const earnedRows = (earnedResult.data || []) as {
+          achievement_id: string;
+          unlocked_at: string;
+        }[];
+
+        let regularAchievements: PublicAchievement[] = [];
+
+        if (earnedRows.length > 0) {
+          const achievementIds = earnedRows.map(
+            (item) => item.achievement_id
+          );
+
+          const { data: definitions, error: definitionsError } =
+            await supabase
+              .from("achievement_definitions")
+              .select("id, name, description, category, rarity, icon")
+              .in("id", achievementIds);
+
+          if (definitionsError) throw definitionsError;
+
+          const unlockedAtById = new Map(
+            earnedRows.map((item) => [
+              item.achievement_id,
+              item.unlocked_at,
+            ])
+          );
+
+          regularAchievements = (
+            (definitions || []) as Omit<PublicAchievement, "unlocked_at">[]
+          ).map((item) => ({
+            ...item,
+            unlocked_at: unlockedAtById.get(item.id) || null,
+          }));
+        }
 
         const regularIds = new Set(
           regularAchievements.map((item) => item.id)
         );
 
-        const secretAchievements = secretsData.achievements.filter(
-          (item) => !regularIds.has(item.id)
-        );
+        const secretAchievements = (
+          secretsData.achievements || []
+        ).filter((item) => !regularIds.has(item.id));
 
         if (!cancelled) {
           setProfile(publicProfile);
