@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 import { Award, LockKeyhole, Search, Sparkles, Trophy } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -10,6 +11,16 @@ type Achievement = {
   rarity: string;
   icon: string;
   requirement_value: { count?: number };
+};
+
+type SecretAchievement = {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  rarity: string;
+  icon: string;
+  unlocked_at: string | null;
 };
 
 type AchievementCard = Achievement & {
@@ -42,6 +53,7 @@ export function Achievements() {
         if (!authData.user) throw new Error("Please sign in first.");
 
         const userId = authData.user.id;
+
         const { data: sessionData, error: sessionError } =
           await supabase.auth.getSession();
 
@@ -50,44 +62,62 @@ export function Achievements() {
           throw new Error("Please sign in again.");
         }
 
-        const checkResponse = await fetch(
-          "/api/achievements/check",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${sessionData.session.access_token}`,
-            },
-          }
-        );
+        const checkResponse = await fetch("/api/achievements/check", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${sessionData.session.access_token}`,
+          },
+        });
 
         if (!checkResponse.ok) {
           const result = await checkResponse.json() as { error?: string };
           throw new Error(result.error || "Achievement check failed.");
         }
 
-        const [definitions, unlocked, progress] = await Promise.all([
-          supabase
-            .from("achievement_definitions")
-            .select(
-              "id, name, description, category, rarity, icon, requirement_value"
-            )
-            .eq("is_active", true)
-            .order("sort_order"),
+        const [definitions, unlocked, progress, secretsResponse] =
+          await Promise.all([
+            supabase
+              .from("achievement_definitions")
+              .select(
+                "id, name, description, category, rarity, icon, requirement_value"
+              )
+              .eq("is_active", true)
+              .order("sort_order"),
 
-          supabase
-            .from("user_achievements")
-            .select("achievement_id")
-            .eq("user_id", userId),
+            supabase
+              .from("user_achievements")
+              .select("achievement_id")
+              .eq("user_id", userId),
 
-          supabase
-            .from("achievement_progress")
-            .select("achievement_id, current_value")
-            .eq("user_id", userId),
-        ]);
+            supabase
+              .from("achievement_progress")
+              .select("achievement_id, current_value")
+              .eq("user_id", userId),
+
+            fetch(
+              `/api/achievements/earned-secrets?user_id=${encodeURIComponent(userId)}`
+            ),
+          ]);
 
         if (definitions.error) throw definitions.error;
         if (unlocked.error) throw unlocked.error;
         if (progress.error) throw progress.error;
+
+        if (!secretsResponse.ok) {
+          throw new Error("Could not load your earned secret achievements.");
+        }
+
+        const secretsResult = await secretsResponse.json() as {
+          success: boolean;
+          achievements: SecretAchievement[];
+          error?: string;
+        };
+
+        if (!secretsResult.success) {
+          throw new Error(
+            secretsResult.error || "Could not load secret achievements."
+          );
+        }
 
         const unlockedIds = new Set(
           (unlocked.data || []).map((item) => item.achievement_id)
@@ -100,7 +130,9 @@ export function Achievements() {
           ])
         );
 
-        const cards = (definitions.data || []).map((item) => {
+        const regularCards: AchievementCard[] = (
+          definitions.data || []
+        ).map((item) => {
           const goal = Math.max(
             1,
             Number(item.requirement_value?.count ?? 1)
@@ -114,7 +146,20 @@ export function Achievements() {
           };
         });
 
-        setAchievements(cards);
+        const regularIds = new Set(regularCards.map((item) => item.id));
+
+        const secretCards: AchievementCard[] =
+          secretsResult.achievements
+            .filter((item) => !regularIds.has(item.id))
+            .map((item) => ({
+              ...item,
+              requirement_value: {},
+              progress: 1,
+              goal: 1,
+              unlocked: true,
+            }));
+
+        setAchievements([...regularCards, ...secretCards]);
       } catch (err) {
         setError(
           err instanceof Error
