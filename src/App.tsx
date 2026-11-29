@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
@@ -8,6 +9,7 @@ import { AuthPage } from "./pages/AuthPage";
 import { Dashboard } from "./pages/Dashboard";
 import { Profile } from "./pages/Profile";
 import { Settings } from "./pages/Settings";
+import { RobloxConnect } from "./pages/RobloxConnect";
 
 export default function App() {
   const [session, setSession] = useState<AppSession | null>(() => getDemoSession());
@@ -34,6 +36,7 @@ export default function App() {
         <Route index element={<Dashboard session={session!} />} />
         <Route path="profile" element={<Profile session={session!} />} />
         <Route path="settings" element={<Settings session={session!} />} />
+        <Route path="roblox" element={<RobloxConnect />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
