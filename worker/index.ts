@@ -125,6 +125,12 @@ export default {
     }
 
     try {
+          if (url.pathname === "/api/debug/config") {
+  return json({
+    supabaseUrlPresent: Boolean(env.SUPABASE_URL),
+    supabaseSecretPresent: Boolean(env.SUPABASE_SECRET_KEY),
+  }, 200, origin);
+}
       // Public Roblox player lookup
       if (url.pathname === "/api/roblox/user") {
         if (request.method !== "GET") {
