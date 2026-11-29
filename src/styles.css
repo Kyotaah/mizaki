@@ -4,3 +4,152 @@
 @media(max-width:1050px){.page-content{padding:30px 25px}.topbar{padding:0 25px}.hero-art{right:5%;opacity:.75}.stats-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:760px){.sidebar{transform:translateX(-100%);transition:transform .25s ease;width:275px;box-shadow:20px 0 60px #0008}.sidebar-open{transform:translateX(0)}.mobile-scrim{display:block;position:fixed;inset:0;background:#0009;border:0;z-index:19}.mobile-menu,.mobile-close{display:grid}.mobile-close{margin-left:auto}.main-area{margin-left:0}.topbar{height:59px;padding:0 15px}.breadcrumb{font-size:10px}.topbar-actions{gap:8px}.search-pill{width:35px;justify-content:center;padding:0;border:0}.search-pill span,.search-pill kbd{display:none}.notification-button{display:none}.page-content{padding:25px 16px 35px}.app-footer{padding:15px 16px;gap:10px;font-size:8px;flex-wrap:wrap}.footer-status{margin-left:0}.welcome-row{align-items:flex-start}.welcome-row h1{font-size:25px}.welcome-row p{font-size:10px;max-width:270px;line-height:1.6}.welcome-spark{width:37px;height:37px}.hero-card{min-height:270px;padding:24px 20px;align-items:flex-start}.hero-copy{max-width:75%}.hero-copy h2{font-size:33px}.hero-copy p{font-size:10px}.hero-art{right:-70px;top:60%;transform:translateY(-50%) scale(.75);opacity:.35}.hero-index{font-size:9px}.stats-grid{gap:8px}.stat-card{padding:12px}.stat-card strong{font-size:22px}.stat-card small{font-size:8px}.section-heading h2{font-size:17px}.muted-caption{display:none}.feature-grid{gap:8px}.feature-card{padding:13px;min-height:175px}.feature-card h3{font-size:13px}.feature-card p{font-size:9px}.feature-status{font-size:6px}.feature-footer{font-size:6px}.bottom-grid{grid-template-columns:1fr}.profile-layout{grid-template-columns:1fr}.profile-preview-card{max-width:none}.edit-profile-card{padding:16px}.page-heading h1{font-size:26px}.settings-card{padding:13px;gap:10px}.coming-label{font-size:6px;padding:5px}.auth-layout{grid-template-columns:1fr}.auth-visual{display:none}.auth-form-side{padding:25px 22px;align-content:center}.auth-mobile-brand{display:flex;align-items:center;gap:10px;margin-bottom:42px}.auth-card-heading h2{font-size:25px}.auth-bottom-note{position:static;text-align:center;margin:30px 0 0}.preview-banner{align-items:flex-start}.preview-banner>span{display:none}}
 @media(max-width:380px){.feature-grid{grid-template-columns:1fr}.feature-card{min-height:145px}.stats-grid{grid-template-columns:1fr 1fr}.breadcrumb span,.breadcrumb b{display:none}.hero-copy{max-width:90%}}
+
+
+/* ========================================
+   MIZAKI PROFILE MEDIA — POLISHED CONTROLS
+======================================== */
+
+/* Banner */
+.profile-cover {
+  min-height: 150px;
+  position: relative;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+}
+
+.profile-cover::after {
+  pointer-events: none;
+}
+
+.profile-media-button {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #ffffff24;
+  border-radius: 9px;
+  background: #111114d9;
+  color: #f3efff;
+  backdrop-filter: blur(12px);
+  font-size: 10px;
+  font-weight: 600;
+  transition: .2s ease;
+}
+
+.profile-media-button:hover {
+  background: #292333;
+  border-color: #b8a2ff80;
+  transform: translateY(-1px);
+}
+
+.profile-media-button:active {
+  transform: scale(.97);
+}
+
+/* Avatar image */
+.profile-avatar {
+  width: 76px;
+  height: 76px;
+  overflow: hidden;
+  isolation: isolate;
+  flex-shrink: 0;
+}
+
+.profile-avatar > button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  line-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.profile-avatar > button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Camera upload control */
+.profile-avatar > label {
+  position: absolute;
+  z-index: 4;
+  right: -5px;
+  bottom: -4px;
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #111114;
+  border-radius: 50%;
+  background: #c4b0ff;
+  color: #17131f;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.profile-avatar > label:hover {
+  background: #e4d9ff;
+  transform: scale(1.08);
+}
+
+/* Remove controls */
+.profile-preview-body button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid #42313a;
+  border-radius: 8px;
+  background: #21171c;
+  color: #e5b6c1;
+  font-size: 10px;
+  transition: .2s ease;
+}
+
+.profile-preview-body button:hover {
+  background: #332027;
+  border-color: #80505d;
+}
+
+.profile-cover > button {
+  z-index: 3;
+  border: 1px solid #ffffff24;
+  border-radius: 8px;
+  padding: 8px 11px;
+  background: #111114d9;
+  color: #e5b6c1;
+  font-size: 10px;
+}
+
+.profile-cover > button:hover {
+  background: #332027;
+}
+
+/* Better mobile profile spacing */
+@media (max-width: 760px) {
+  .profile-cover {
+    min-height: 145px;
+  }
+
+  .profile-media-button {
+    padding: 10px 12px;
+    font-size: 11px;
+  }
+
+  .profile-avatar {
+    width: 76px;
+    height: 76px;
+  }
+}
