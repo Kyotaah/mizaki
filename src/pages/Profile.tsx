@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent, ChangeEvent } from "react";
+import { Link } from "react-router-dom";
 import {
   Camera,
   ExternalLink,
@@ -61,19 +62,12 @@ export function Profile({ session }: { session: AppSession }) {
     }
   }
 
-  async function uploadMedia(
-    file: File,
-    type: "avatar" | "banner"
-  ) {
+  async function uploadMedia(file: File, type: "avatar" | "banner") {
     setBusy(true);
     setNotice("");
 
     try {
-      const url = await uploadProfileMedia(
-        session.user.id,
-        file,
-        type
-      );
+      const url = await uploadProfileMedia(session.user.id, file, type);
 
       const updatedProfile = await saveProfile({
         ...currentProfile,
@@ -123,9 +117,7 @@ export function Profile({ session }: { session: AppSession }) {
     const file = e.target.files?.[0];
     e.target.value = "";
 
-    if (file) {
-      void uploadMedia(file, type);
-    }
+    if (file) void uploadMedia(file, type);
   }
 
   return (
@@ -227,9 +219,7 @@ export function Profile({ session }: { session: AppSession }) {
 
             <label
               title="Change avatar"
-              style={{
-                cursor: busy ? "not-allowed" : "pointer",
-              }}
+              style={{ cursor: busy ? "not-allowed" : "pointer" }}
             >
               <Camera size={13} />
               <input
@@ -256,9 +246,13 @@ export function Profile({ session }: { session: AppSession }) {
               </span>
             </div>
 
-            <div className="profile-preview-foot">
-              PLAYER PROFILE <ExternalLink size={14} />
-            </div>
+            <Link
+              to={`/u/${encodeURIComponent(profile.username)}`}
+              className="profile-preview-foot"
+              style={{ textDecoration: "none" }}
+            >
+              VIEW PUBLIC PROFILE <ExternalLink size={14} />
+            </Link>
 
             {profile.avatar_url && (
               <button
