@@ -1,22 +1,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  ArrowLeft,
-  LockKeyhole,
-  ShieldCheck,
-  Volume2,
-  VolumeX,
-  Play,
-} from "lucide-react";
+import { LockKeyhole, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
-type AccessState =
-  | "checking"
-  | "authorized"
-  | "unauthorized"
-  | "error";
-
+type AccessState = "checking" | "authorized" | "unauthorized" | "error";
 type AdminRole = "owner" | "admin";
 
 const RICKROLL_VIDEO =
@@ -24,18 +12,12 @@ const RICKROLL_VIDEO =
 
 export function Admin() {
   const navigate = useNavigate();
-
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const [access, setAccess] = useState<AccessState>("checking");
   const [role, setRole] = useState<AdminRole | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-
-  const [videoMuted, setVideoMuted] = useState(true);
-  const [videoPlaying, setVideoPlaying] = useState(false);
-  const [videoError, setVideoError] = useState(false);
-  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   const checkAccess = useCallback(async () => {
     setAccess("checking");
@@ -78,9 +60,7 @@ export function Admin() {
       };
 
       if (!response.ok) {
-        throw new Error(
-          result.error || "Could not verify admin access."
-        );
+        throw new Error(result.error || "Could not verify access.");
       }
 
       if (
@@ -95,9 +75,7 @@ export function Admin() {
       setAccess("unauthorized");
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong."
+        err instanceof Error ? err.message : "Something went wrong."
       );
       setAccess("error");
     }
@@ -107,55 +85,22 @@ export function Admin() {
     checkAccess();
   }, [checkAccess, attempt]);
 
-  // Attempt muted autoplay when an unauthorized visitor reaches this page.
   useEffect(() => {
     if (access !== "unauthorized") return;
 
     const video = videoRef.current;
     if (!video) return;
 
-    video.muted = true;
-    video.load();
+    video.muted = false;
+    video.volume = 1;
 
-    const playVideo = async () => {
-      try {
-        await video.play();
-        setVideoPlaying(true);
-        setAutoplayBlocked(false);
-      } catch {
-        setVideoPlaying(false);
-        setAutoplayBlocked(true);
-      }
-    };
+    video.play().catch(() => {
+      navigate("/", { replace: true });
+    });
+  }, [access, navigate]);
 
-    playVideo();
-  }, [access]);
-
-  async function startVideo(withSound: boolean) {
-    const video = videoRef.current;
-    if (!video) return;
-
-    try {
-      video.muted = !withSound;
-      setVideoMuted(!withSound);
-
-      await video.play();
-
-      setVideoPlaying(true);
-      setAutoplayBlocked(false);
-      setVideoError(false);
-    } catch {
-      setVideoPlaying(false);
-      setAutoplayBlocked(true);
-    }
-  }
-
-  function toggleSound() {
-    const video = videoRef.current;
-    if (!video) return;
-
-    video.muted = !videoMuted;
-    setVideoMuted(!videoMuted);
+  function handleVideoError() {
+    navigate("/", { replace: true });
   }
 
   return (
@@ -202,37 +147,6 @@ export function Admin() {
           line-height: 1.7;
         }
 
-        .admin-gate-button {
-          border: 1px solid #393441;
-          border-radius: 9px;
-          padding: 11px 16px;
-          background: #211e29;
-          color: #eeeaf7;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          font-size: 11px;
-          font-weight: 700;
-          cursor: pointer;
-          margin: 8px 4px 0;
-        }
-
-        .admin-gate-button:hover {
-          background: #302a3b;
-        }
-
-        .admin-play-button {
-          background: #7655c9;
-          border-color: #9475e3;
-          color: white;
-          padding: 13px 22px;
-        }
-
-        .admin-play-button:hover {
-          background: #8968dc;
-        }
-
         .admin-video {
           display: block;
           width: 100%;
@@ -242,21 +156,6 @@ export function Admin() {
           border-radius: 12px;
           margin-top: 22px;
           background: #000;
-        }
-
-        .admin-video-controls {
-          display: flex;
-          justify-content: center;
-          align-items: center;
-          gap: 8px;
-          flex-wrap: wrap;
-          margin-top: 12px;
-        }
-
-        .admin-video-status {
-          color: #a9a2b5;
-          font-size: 10px;
-          margin-top: 12px;
         }
 
         .admin-studio-label {
@@ -290,6 +189,22 @@ export function Admin() {
           margin: 0;
         }
 
+        .admin-gate-button {
+          border: 1px solid #393441;
+          border-radius: 9px;
+          padding: 11px 16px;
+          background: #211e29;
+          color: #eeeaf7;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          font-size: 11px;
+          font-weight: 700;
+          cursor: pointer;
+          margin-top: 18px;
+        }
+
         @media (max-width: 560px) {
           .admin-gate-card {
             padding: 22px 15px;
@@ -318,106 +233,20 @@ export function Admin() {
           </div>
 
           <h1>Nothing to see here.</h1>
+          <p>This area is reserved for MIZAKI administrators.</p>
 
-          <p>
-            This area is reserved for MIZAKI administrators.
-            Enjoy your surprise.
-          </p>
-
-          {!videoError ? (
-            <>
-              <video
-                ref={videoRef}
-                className="admin-video"
-                src={RICKROLL_VIDEO}
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="auto"
-                controls
-                onPlay={() => {
-                  setVideoPlaying(true);
-                  setAutoplayBlocked(false);
-                }}
-                onPause={() => setVideoPlaying(false)}
-                onError={() => setVideoError(true)}
-              />
-
-              {autoplayBlocked && !videoPlaying && (
-                <div>
-                  <p>Your browser blocked automatic playback.</p>
-                  <button
-                    className="admin-gate-button admin-play-button"
-                    onClick={() => startVideo(true)}
-                  >
-                    <Play size={15} />
-                    PLAY RICKROLL
-                  </button>
-                  <button
-                    className="admin-gate-button"
-                    onClick={() => startVideo(false)}
-                  >
-                    Play muted
-                  </button>
-                </div>
-              )}
-
-              <div className="admin-video-controls">
-                <button
-                  className="admin-gate-button"
-                  onClick={toggleSound}
-                >
-                  {videoMuted ? (
-                    <VolumeX size={15} />
-                  ) : (
-                    <Volume2 size={15} />
-                  )}
-                  {videoMuted ? "UNMUTE" : "MUTE"}
-                </button>
-
-                <button
-                  className="admin-gate-button"
-                  onClick={() => startVideo(false)}
-                >
-                  <Play size={15} />
-                  REPLAY
-                </button>
-              </div>
-
-              <div className="admin-video-status">
-                {videoPlaying
-                  ? videoMuted
-                    ? "NOW PLAYING · SOUND OFF"
-                    : "NOW PLAYING · SOUND ON"
-                  : "READY TO RICKROLL"}
-              </div>
-            </>
-          ) : (
-            <div>
-              <p>
-                The video couldn't load. Please check the video URL
-                and Supabase Storage availability.
-              </p>
-              <button
-                className="admin-gate-button"
-                onClick={() => {
-                  setVideoError(false);
-                  setAutoplayBlocked(true);
-                }}
-              >
-                Try again
-              </button>
-            </div>
-          )}
-
-          <button
-            className="admin-gate-button"
-            onClick={() => navigate("/")}
-          >
-            <ArrowLeft size={15} />
-            Back to MIZAKI
-          </button>
+          <video
+            ref={videoRef}
+            className="admin-video"
+            src={RICKROLL_VIDEO}
+            autoPlay
+            loop
+            playsInline
+            preload="auto"
+            controls={false}
+            muted={false}
+            onError={handleVideoError}
+          />
         </div>
       )}
 
@@ -431,7 +260,7 @@ export function Admin() {
 
           <button
             className="admin-gate-button"
-            onClick={() => setAttempt((value) => value + 1)}
+            onClick={() => setAttempt(value => value + 1)}
           >
             Try again
           </button>
@@ -440,8 +269,7 @@ export function Admin() {
             className="admin-gate-button"
             onClick={() => navigate("/")}
           >
-            <ArrowLeft size={15} />
-            Back
+            Back to Overview
           </button>
         </div>
       )}
@@ -476,8 +304,7 @@ export function Admin() {
             className="admin-gate-button"
             onClick={() => navigate("/")}
           >
-            <ArrowLeft size={15} />
-            Back to MIZAKI
+            Back to Overview
           </button>
         </div>
       )}
