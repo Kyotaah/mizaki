@@ -3,7 +3,10 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "mizaki",
   "main": "./worker/index.ts",
-  "compatibility_date": "2026-11-27",
+  "compatibility_date": "2026-11-29",
+  "vars": {
+    "SUPABASE_URL": "https://fzlxobdhqhiujpzxzsdw.supabase.co"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
