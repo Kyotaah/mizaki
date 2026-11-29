@@ -96,9 +96,11 @@ export function RobloxConnect() {
 
     const data = await response.json();
 
-    if (!response.ok) {
-      throw new Error(data.error || "Request failed.");
-    }
+ if (!response.ok) {
+  throw new Error(
+    `${data.error || "Request failed."} (HTTP ${response.status})\n${data.details || ""}`
+  );
+}
 
     return data;
   }
