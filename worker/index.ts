@@ -13,6 +13,24 @@ interface RobloxUser {
   displayName: string;
 }
 
+interface AchievementInput {
+  slug?: string;
+  name?: string;
+  description?: string;
+  category?: string;
+  rarity?: string;
+  icon?: string;
+  requirement_type?: string;
+  requirement_value?: Record<string, unknown>;
+  award_mode?: string;
+  is_secret?: boolean;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function json(data: unknown, status = 200, origin = "") {
   return new Response(JSON.stringify(data), {
     status,
@@ -20,14 +38,21 @@ function json(data: unknown, status = 200, origin = "") {
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
     },
   });
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value);
+}
+
 async function authenticate(request: Request, env: Env) {
   const token = request.headers.get("Authorization");
+
   if (!token?.startsWith("Bearer ")) return null;
 
   const response = await fetch(
@@ -44,6 +69,52 @@ async function authenticate(request: Request, env: Env) {
 
   const user = await response.json() as { id?: string };
   return user.id || null;
+}
+
+async function requireAdmin(request: Request, env: Env) {
+  const memberId = await authenticate(request, env);
+
+  if (!memberId) {
+    return {
+      memberId: null,
+      role: null,
+      error: "Please sign in first.",
+      status: 401,
+    };
+  }
+
+  const response = await supabaseRequest(
+    env,
+    `achievement_admins?select=role&user_id=eq.${encodeURIComponent(memberId)}&limit=1`
+  );
+
+  if (!response.ok) {
+    return {
+      memberId: null,
+      role: null,
+      error: "Could not verify admin permissions.",
+      status: 500,
+    };
+  }
+
+  const admins = await response.json() as { role: string }[];
+  const role = admins[0]?.role;
+
+  if (role !== "owner" && role !== "admin") {
+    return {
+      memberId: null,
+      role: null,
+      error: "You do not have permission to access this feature.",
+      status: 403,
+    };
+  }
+
+  return {
+    memberId,
+    role,
+    error: null,
+    status: 200,
+  };
 }
 
 async function findRobloxUser(username: string) {
@@ -87,6 +158,160 @@ function validUsername(value: unknown): value is string {
     /^[a-zA-Z0-9_]+$/.test(value);
 }
 
+function validAchievementInput(
+  input: unknown,
+  partial = false
+): { data?: AchievementInput; error?: string } {
+  if (!isRecord(input)) {
+    return { error: "Invalid achievement data." };
+  }
+
+  const data: AchievementInput = {};
+
+  if (!partial || "slug" in input) {
+    if (
+      typeof input.slug !== "string" ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.slug) ||
+      input.slug.length > 80
+    ) {
+      return {
+        error: "Slug must use lowercase letters, numbers, and hyphens.",
+      };
+    }
+    data.slug = input.slug;
+  }
+
+  if (!partial || "name" in input) {
+    if (
+      typeof input.name !== "string" ||
+      !input.name.trim() ||
+      input.name.length > 100
+    ) {
+      return { error: "Enter an achievement name (maximum 100 characters)." };
+    }
+    data.name = input.name.trim();
+  }
+
+  if ("description" in input || !partial) {
+    if (
+      input.description !== undefined &&
+      (typeof input.description !== "string" ||
+        input.description.length > 1000)
+    ) {
+      return { error: "Description must be 1000 characters or fewer." };
+    }
+    data.description = typeof input.description === "string"
+      ? input.description
+      : "";
+  }
+
+  if ("category" in input || !partial) {
+    if (
+      input.category !== undefined &&
+      (typeof input.category !== "string" ||
+        !input.category.trim() ||
+        input.category.length > 60)
+    ) {
+      return { error: "Enter a valid category." };
+    }
+    data.category = typeof input.category === "string"
+      ? input.category.trim()
+      : "Community";
+  }
+
+  if ("rarity" in input || !partial) {
+    if (
+      input.rarity !== undefined &&
+      (typeof input.rarity !== "string" ||
+        !input.rarity.trim() ||
+        input.rarity.length > 40)
+    ) {
+      return { error: "Enter a valid rarity." };
+    }
+    data.rarity = typeof input.rarity === "string"
+      ? input.rarity.trim()
+      : "Common";
+  }
+
+  if ("icon" in input || !partial) {
+    if (
+      input.icon !== undefined &&
+      (typeof input.icon !== "string" ||
+        !input.icon.trim() ||
+        input.icon.length > 1000)
+    ) {
+      return { error: "Icon must be a non-empty string." };
+    }
+    data.icon = typeof input.icon === "string" ? input.icon.trim() : "🏆";
+  }
+
+  if ("requirement_type" in input || !partial) {
+    if (
+      input.requirement_type !== undefined &&
+      (typeof input.requirement_type !== "string" ||
+        !input.requirement_type.trim() ||
+        input.requirement_type.length > 60)
+    ) {
+      return { error: "Enter a valid requirement type." };
+    }
+    data.requirement_type =
+      typeof input.requirement_type === "string"
+        ? input.requirement_type.trim()
+        : "manual";
+  }
+
+  if ("requirement_value" in input || !partial) {
+    if (
+      input.requirement_value !== undefined &&
+      !isRecord(input.requirement_value)
+    ) {
+      return { error: "Requirement value must be an object." };
+    }
+    data.requirement_value = isRecord(input.requirement_value)
+      ? input.requirement_value
+      : {};
+  }
+
+  if ("award_mode" in input || !partial) {
+    if (
+      input.award_mode !== undefined &&
+      input.award_mode !== "automatic" &&
+      input.award_mode !== "manual"
+    ) {
+      return { error: "Award mode must be automatic or manual." };
+    }
+    data.award_mode =
+      input.award_mode === "manual" ? "manual" : "automatic";
+  }
+
+  for (const field of ["is_secret", "is_active"] as const) {
+    if (field in input || !partial) {
+      if (input[field] !== undefined && typeof input[field] !== "boolean") {
+        return { error: `${field} must be true or false.` };
+      }
+      data[field] = typeof input[field] === "boolean"
+        ? input[field]
+        : field === "is_active";
+    }
+  }
+
+  if ("sort_order" in input || !partial) {
+    if (
+      input.sort_order !== undefined &&
+      (!Number.isInteger(input.sort_order) ||
+        (input.sort_order as number) < 0 ||
+        (input.sort_order as number) > 1000000)
+    ) {
+      return { error: "Sort order must be a positive whole number." };
+    }
+    data.sort_order = typeof input.sort_order === "number"
+      ? input.sort_order
+      : 0;
+  }
+
+  return { data };
+}
+
 async function supabaseRequest(
   env: Env,
   path: string,
@@ -118,13 +343,23 @@ export default {
       return new Response(null, {
         headers: {
           "Access-Control-Allow-Origin": origin,
-          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Authorization",
         },
       });
     }
 
     try {
+      if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
+        if (url.pathname.startsWith("/api/")) {
+          return json(
+            { error: "Server configuration is incomplete." },
+            500,
+            origin
+          );
+        }
+      }
+
       if (url.pathname === "/api/debug/config") {
         return json({
           supabaseUrlPresent: Boolean(env.SUPABASE_URL),
@@ -132,47 +367,338 @@ export default {
         }, 200, origin);
       }
 
-      // Securely check whether the signed-in member is an Owner or Admin
+      // Check Owner/Admin permissions
       if (url.pathname === "/api/admin/me") {
         if (request.method !== "GET") {
           return json({ error: "Method not allowed." }, 405, origin);
         }
 
-        if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
-          return json({ error: "Server configuration is incomplete." }, 500, origin);
-        }
+        const admin = await requireAdmin(request, env);
 
-        const memberId = await authenticate(request, env);
-
-        if (!memberId) {
-          return json({ error: "Please sign in first." }, 401, origin);
-        }
-
-        const adminResponse = await supabaseRequest(
-          env,
-          `achievement_admins?select=role&user_id=eq.${encodeURIComponent(memberId)}&limit=1`
-        );
-
-        if (!adminResponse.ok) {
-          return json({ error: "Could not verify admin permissions." }, 500, origin);
-        }
-
-        const admins = await adminResponse.json() as {
-          role: string;
-        }[];
-
-        const role = admins[0]?.role;
-
-        if (role !== "owner" && role !== "admin") {
-          return json({
-            authorized: false,
-            role: null,
-          }, 403, origin);
+        if (admin.error) {
+          return json(
+            { error: admin.error, authorized: false },
+            admin.status,
+            origin
+          );
         }
 
         return json({
           authorized: true,
-          role,
+          role: admin.role,
+        }, 200, origin);
+      }
+
+      // Admin Achievement Studio: list achievements
+      if (url.pathname === "/api/admin/achievements") {
+        const admin = await requireAdmin(request, env);
+
+        if (admin.error) {
+          return json({ error: admin.error }, admin.status, origin);
+        }
+
+        if (request.method === "GET") {
+          const response = await supabaseRequest(
+            env,
+            "achievement_definitions?select=*&order=sort_order.asc,created_at.desc"
+          );
+
+          if (!response.ok) {
+            return json({ error: "Could not load achievements." }, 500, origin);
+          }
+
+          return json({
+            success: true,
+            achievements: await response.json(),
+          }, 200, origin);
+        }
+
+        if (request.method === "POST") {
+          const body = await request.json();
+          const validation = validAchievementInput(body);
+
+          if (validation.error || !validation.data) {
+            return json({ error: validation.error }, 400, origin);
+          }
+
+          const response = await supabaseRequest(
+            env,
+            "achievement_definitions",
+            "POST",
+            {
+              ...validation.data,
+              created_by: admin.memberId,
+              updated_at: new Date().toISOString(),
+            },
+            "return=representation"
+          );
+
+          if (!response.ok) {
+            const details = await response.text();
+
+            if (response.status === 409) {
+              return json({ error: "That achievement slug already exists." }, 409, origin);
+            }
+
+            return json({
+              error: "Could not create achievement.",
+              details: details.slice(0, 500),
+            }, 500, origin);
+          }
+
+          const created = await response.json();
+
+          return json({
+            success: true,
+            achievement: Array.isArray(created) ? created[0] : created,
+          }, 201, origin);
+        }
+
+        return json({ error: "Method not allowed." }, 405, origin);
+      }
+
+      // Admin Achievement Studio: edit or archive one achievement
+      const achievementMatch = url.pathname.match(
+        /^\/api\/admin\/achievements\/([0-9a-f-]{36})$/i
+      );
+
+      if (achievementMatch) {
+        const admin = await requireAdmin(request, env);
+
+        if (admin.error) {
+          return json({ error: admin.error }, admin.status, origin);
+        }
+
+        const achievementId = achievementMatch[1];
+
+        if (!UUID_REGEX.test(achievementId)) {
+          return json({ error: "Invalid achievement ID." }, 400, origin);
+        }
+
+        if (request.method === "PATCH") {
+          const body = await request.json();
+          const validation = validAchievementInput(body, true);
+
+          if (
+            validation.error ||
+            !validation.data ||
+            Object.keys(validation.data).length === 0
+          ) {
+            return json({
+              error: validation.error || "No changes provided.",
+            }, 400, origin);
+          }
+
+          const response = await supabaseRequest(
+            env,
+            `achievement_definitions?id=eq.${encodeURIComponent(achievementId)}`,
+            "PATCH",
+            {
+              ...validation.data,
+              updated_at: new Date().toISOString(),
+            },
+            "return=representation"
+          );
+
+          if (!response.ok) {
+            const details = await response.text();
+            return json({
+              error: "Could not update achievement.",
+              details: details.slice(0, 500),
+            }, 500, origin);
+          }
+
+          const updated = await response.json() as unknown[];
+
+          if (updated.length === 0) {
+            return json({ error: "Achievement not found." }, 404, origin);
+          }
+
+          return json({
+            success: true,
+            achievement: updated[0],
+          }, 200, origin);
+        }
+
+        // Archive instead of deleting earned achievement history
+        if (request.method === "DELETE") {
+          const response = await supabaseRequest(
+            env,
+            `achievement_definitions?id=eq.${encodeURIComponent(achievementId)}`,
+            "PATCH",
+            {
+              is_active: false,
+              updated_at: new Date().toISOString(),
+            },
+            "return=representation"
+          );
+
+          if (!response.ok) {
+            return json({ error: "Could not archive achievement." }, 500, origin);
+          }
+
+          const archived = await response.json() as unknown[];
+
+          if (archived.length === 0) {
+            return json({ error: "Achievement not found." }, 404, origin);
+          }
+
+          return json({
+            success: true,
+            message: "Achievement archived. Existing earned records were preserved.",
+          }, 200, origin);
+        }
+
+        return json({ error: "Method not allowed." }, 405, origin);
+      }
+
+      // Admin: search MIZAKI members
+      if (url.pathname === "/api/admin/members") {
+        if (request.method !== "GET") {
+          return json({ error: "Method not allowed." }, 405, origin);
+        }
+
+        const admin = await requireAdmin(request, env);
+
+        if (admin.error) {
+          return json({ error: admin.error }, admin.status, origin);
+        }
+
+        const query = (url.searchParams.get("q") || "").trim();
+
+        if (query.length < 2 || query.length > 40) {
+          return json({
+            error: "Search must be between 2 and 40 characters.",
+          }, 400, origin);
+        }
+
+        const safeQuery = query.replace(/[(),.*]/g, "");
+
+        if (!safeQuery) {
+          return json({ success: true, members: [] }, 200, origin);
+        }
+
+        const filter = encodeURIComponent(
+          `or=(username.ilike.*${safeQuery}*,display_name.ilike.*${safeQuery}*)`
+        );
+
+        const response = await supabaseRequest(
+          env,
+          `profiles?select=id,username,display_name,avatar_url&${filter}&limit=20&order=username.asc`
+        );
+
+        if (!response.ok) {
+          return json({ error: "Could not search members." }, 500, origin);
+        }
+
+        return json({
+          success: true,
+          members: await response.json(),
+        }, 200, origin);
+      }
+
+      // Admin: manually award or revoke an achievement
+      if (url.pathname === "/api/admin/awards") {
+        const admin = await requireAdmin(request, env);
+
+        if (admin.error) {
+          return json({ error: admin.error }, admin.status, origin);
+        }
+
+        if (request.method !== "POST" && request.method !== "DELETE") {
+          return json({ error: "Method not allowed." }, 405, origin);
+        }
+
+        const body = await request.json() as {
+          user_id?: unknown;
+          achievement_id?: unknown;
+        };
+
+        if (
+          typeof body.user_id !== "string" ||
+          !UUID_REGEX.test(body.user_id) ||
+          typeof body.achievement_id !== "string" ||
+          !UUID_REGEX.test(body.achievement_id)
+        ) {
+          return json({
+            error: "Valid member and achievement IDs are required.",
+          }, 400, origin);
+        }
+
+        const userId = body.user_id;
+        const achievementId = body.achievement_id;
+
+        if (request.method === "POST") {
+          const definitionResponse = await supabaseRequest(
+            env,
+            `achievement_definitions?select=id,is_active&id=eq.${encodeURIComponent(achievementId)}&limit=1`
+          );
+
+          if (!definitionResponse.ok) {
+            return json({ error: "Could not verify achievement." }, 500, origin);
+          }
+
+          const definitions = await definitionResponse.json() as {
+            id: string;
+            is_active: boolean;
+          }[];
+
+          if (!definitions[0] || !definitions[0].is_active) {
+            return json({
+              error: "Achievement not found or is archived.",
+            }, 404, origin);
+          }
+
+          const response = await supabaseRequest(
+            env,
+            "user_achievements?on_conflict=user_id,achievement_id",
+            "POST",
+            {
+              user_id: userId,
+              achievement_id: achievementId,
+              metadata: {
+                awarded_by: admin.memberId,
+                award_source: "admin",
+              },
+            },
+            "resolution=ignore-duplicates,return=representation"
+          );
+
+          if (!response.ok) {
+            return json({ error: "Could not award achievement." }, 500, origin);
+          }
+
+          const awarded = await response.json() as unknown[];
+
+          return json({
+            success: true,
+            alreadyAwarded: awarded.length === 0,
+            message: awarded.length > 0
+              ? "Achievement awarded successfully."
+              : "This member already has this achievement.",
+          }, 200, origin);
+        }
+
+        const response = await supabaseRequest(
+          env,
+          `user_achievements?user_id=eq.${encodeURIComponent(userId)}&achievement_id=eq.${encodeURIComponent(achievementId)}`,
+          "DELETE",
+          undefined,
+          "return=representation"
+        );
+
+        if (!response.ok) {
+          return json({ error: "Could not revoke achievement." }, 500, origin);
+        }
+
+        const removed = await response.json() as unknown[];
+
+        return json({
+          success: true,
+          revoked: removed.length > 0,
+          message: removed.length > 0
+            ? "Achievement revoked successfully."
+            : "This member did not have that achievement.",
         }, 200, origin);
       }
 
@@ -227,10 +753,6 @@ export default {
       if (url.pathname === "/api/roblox/verification/start") {
         if (request.method !== "POST") {
           return json({ error: "Method not allowed." }, 405, origin);
-        }
-
-        if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
-          return json({ error: "Server configuration is incomplete." }, 500, origin);
         }
 
         const memberId = await authenticate(request, env);
@@ -291,10 +813,6 @@ export default {
       if (url.pathname === "/api/roblox/verification/confirm") {
         if (request.method !== "POST") {
           return json({ error: "Method not allowed." }, 405, origin);
-        }
-
-        if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
-          return json({ error: "Server configuration is incomplete." }, 500, origin);
         }
 
         const memberId = await authenticate(request, env);
@@ -470,7 +988,7 @@ export default {
         }, 200, origin);
       }
 
-      // Return only secret achievements this member has earned
+      // Return secret achievements earned by a member
       if (url.pathname === "/api/achievements/earned-secrets") {
         if (request.method !== "GET") {
           return json({ error: "Method not allowed." }, 405, origin);
@@ -478,7 +996,7 @@ export default {
 
         const userId = url.searchParams.get("user_id") || "";
 
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) {
+        if (!UUID_REGEX.test(userId)) {
           return json({ error: "A valid member ID is required." }, 400, origin);
         }
 
@@ -502,7 +1020,7 @@ export default {
 
         const ids = earned
           .map((item) => item.achievement_id)
-          .filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+          .filter((id) => UUID_REGEX.test(id));
 
         if (ids.length === 0) {
           return json({ success: true, achievements: [] }, 200, origin);
@@ -551,7 +1069,11 @@ export default {
 
       return env.ASSETS.fetch(request);
     } catch {
-      return json({ error: "Something went wrong. Please try again." }, 500, origin);
+      return json(
+        { error: "Something went wrong. Please try again." },
+        500,
+        origin
+      );
     }
   },
 };
