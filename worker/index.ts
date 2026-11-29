@@ -132,6 +132,50 @@ export default {
         }, 200, origin);
       }
 
+      // Securely check whether the signed-in member is an Owner or Admin
+      if (url.pathname === "/api/admin/me") {
+        if (request.method !== "GET") {
+          return json({ error: "Method not allowed." }, 405, origin);
+        }
+
+        if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
+          return json({ error: "Server configuration is incomplete." }, 500, origin);
+        }
+
+        const memberId = await authenticate(request, env);
+
+        if (!memberId) {
+          return json({ error: "Please sign in first." }, 401, origin);
+        }
+
+        const adminResponse = await supabaseRequest(
+          env,
+          `achievement_admins?select=role&user_id=eq.${encodeURIComponent(memberId)}&limit=1`
+        );
+
+        if (!adminResponse.ok) {
+          return json({ error: "Could not verify admin permissions." }, 500, origin);
+        }
+
+        const admins = await adminResponse.json() as {
+          role: string;
+        }[];
+
+        const role = admins[0]?.role;
+
+        if (role !== "owner" && role !== "admin") {
+          return json({
+            authorized: false,
+            role: null,
+          }, 403, origin);
+        }
+
+        return json({
+          authorized: true,
+          role,
+        }, 200, origin);
+      }
+
       // Public Roblox player lookup
       if (url.pathname === "/api/roblox/user") {
         if (request.method !== "GET") {
