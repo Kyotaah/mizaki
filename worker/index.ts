@@ -224,8 +224,14 @@ export default {
         );
 
         if (!save.ok) {
-          return json({ error: "Could not create verification. Please try again." }, 500, origin);
-        }
+  const details = await save.text();
+
+  return json({
+    error: "Supabase rejected verification creation.",
+    status: save.status,
+    details: details.slice(0, 1000),
+  }, 500, origin);
+}
 
         return json({
           success: true,
