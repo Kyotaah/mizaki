@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Camera, Check, ExternalLink, Gamepad2, Save, ShieldCheck, UserRound } from "lucide-react";
+import { Camera, ExternalLink, Gamepad2, Save, ShieldCheck, UserRound } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { loadProfile, saveProfile, type MizakiProfile } from "../lib/profile";
 
@@ -12,6 +12,7 @@ export function Profile({ session }: { session: AppSession }) {
   if (!profile) return <div className="loading-card">Loading player profile…</div>;
 
   async function submit(e: FormEvent) {
+    if (!profile) return;
     e.preventDefault();
     setBusy(true); setNotice("");
     try { setProfile(await saveProfile(profile)); setNotice("Profile saved successfully."); }
