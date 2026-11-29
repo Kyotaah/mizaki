@@ -3,7 +3,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "mizaki",
   "main": "./worker/index.ts",
-  "compatibility_date": "2026-11-29",
+  "compatibility_date": "2026-11-27",
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
