@@ -7,6 +7,7 @@ import { signOut } from "../lib/auth";
 const navItems = [
   { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/profile", label: "My profile", icon: UserRound },
+  { to: "/roblox", label: "Roblox Connect", icon: Gamepad2 },
 ];
 
 const comingSoon = [
