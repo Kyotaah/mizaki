@@ -1,0 +1,41 @@
+import { useEffect, useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "./lib/supabase";
+import { getDemoSession, sessionFromSupabase, type AppSession } from "./lib/auth";
+import { Shell } from "./components/Shell";
+import { AuthPage } from "./pages/AuthPage";
+import { Dashboard } from "./pages/Dashboard";
+import { Profile } from "./pages/Profile";
+import { Settings } from "./pages/Settings";
+
+export default function App() {
+  const [session, setSession] = useState<AppSession | null>(() => getDemoSession());
+  const [ready, setReady] = useState(!supabase);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(sessionFromSupabase(data.session));
+      setReady(true);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, next: Session | null) => {
+      setSession(sessionFromSupabase(next));
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  if (!ready) return <div className="boot-screen"><div className="brand-mark">M</div><span>Preparing your space…</span></div>;
+
+  return (
+    <Routes>
+      <Route path="/auth" element={session ? <Navigate to="/" replace /> : <AuthPage />} />
+      <Route path="/" element={session ? <Shell session={session} /> : <Navigate to="/auth" replace />}>
+        <Route index element={<Dashboard session={session!} />} />
+        <Route path="profile" element={<Profile session={session!} />} />
+        <Route path="settings" element={<Settings session={session!} />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
