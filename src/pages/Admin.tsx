@@ -1,7 +1,14 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, LockKeyhole, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  LockKeyhole,
+  ShieldCheck,
+  Volume2,
+  VolumeX,
+  Play,
+} from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type AccessState =
@@ -12,12 +19,23 @@ type AccessState =
 
 type AdminRole = "owner" | "admin";
 
+const RICKROLL_VIDEO =
+  "https://fzlxobdhqhiujpzxzsdw.supabase.co/storage/v1/object/public/admin-media/rick-astley-never-gonna-give-you-up-official-video-4k-remaster-ytmp4.savetube.vip.mp4";
+
 export function Admin() {
   const navigate = useNavigate();
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+
   const [access, setAccess] = useState<AccessState>("checking");
   const [role, setRole] = useState<AdminRole | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+
+  const [videoMuted, setVideoMuted] = useState(true);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [videoError, setVideoError] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   const checkAccess = useCallback(async () => {
     setAccess("checking");
@@ -60,7 +78,9 @@ export function Admin() {
       };
 
       if (!response.ok) {
-        throw new Error(result.error || "Could not verify admin access.");
+        throw new Error(
+          result.error || "Could not verify admin access."
+        );
       }
 
       if (
@@ -87,6 +107,57 @@ export function Admin() {
     checkAccess();
   }, [checkAccess, attempt]);
 
+  // Attempt muted autoplay when an unauthorized visitor reaches this page.
+  useEffect(() => {
+    if (access !== "unauthorized") return;
+
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    video.load();
+
+    const playVideo = async () => {
+      try {
+        await video.play();
+        setVideoPlaying(true);
+        setAutoplayBlocked(false);
+      } catch {
+        setVideoPlaying(false);
+        setAutoplayBlocked(true);
+      }
+    };
+
+    playVideo();
+  }, [access]);
+
+  async function startVideo(withSound: boolean) {
+    const video = videoRef.current;
+    if (!video) return;
+
+    try {
+      video.muted = !withSound;
+      setVideoMuted(!withSound);
+
+      await video.play();
+
+      setVideoPlaying(true);
+      setAutoplayBlocked(false);
+      setVideoError(false);
+    } catch {
+      setVideoPlaying(false);
+      setAutoplayBlocked(true);
+    }
+  }
+
+  function toggleSound() {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = !videoMuted;
+    setVideoMuted(!videoMuted);
+  }
+
   return (
     <div className="admin-gate">
       <style>{`
@@ -97,6 +168,7 @@ export function Admin() {
           justify-content: center;
           padding: 24px 0;
         }
+
         .admin-gate-card {
           width: 100%;
           max-width: 760px;
@@ -106,6 +178,7 @@ export function Admin() {
           padding: 30px;
           text-align: center;
         }
+
         .admin-gate-icon {
           width: 54px;
           height: 54px;
@@ -116,54 +189,76 @@ export function Admin() {
           background: #282235;
           color: #c4b2ff;
         }
+
         .admin-gate h1 {
           font: 800 25px Manrope, sans-serif;
           letter-spacing: -1px;
           margin: 0 0 9px;
         }
+
         .admin-gate p {
           color: #9995a2;
           font-size: 12px;
           line-height: 1.7;
         }
+
         .admin-gate-button {
           border: 1px solid #393441;
           border-radius: 9px;
-          padding: 10px 15px;
+          padding: 11px 16px;
           background: #211e29;
           color: #eeeaf7;
           display: inline-flex;
           align-items: center;
+          justify-content: center;
           gap: 8px;
           font-size: 11px;
+          font-weight: 700;
           cursor: pointer;
-          margin-top: 15px;
+          margin: 8px 4px 0;
         }
+
         .admin-gate-button:hover {
           background: #302a3b;
         }
+
+        .admin-play-button {
+          background: #7655c9;
+          border-color: #9475e3;
+          color: white;
+          padding: 13px 22px;
+        }
+
+        .admin-play-button:hover {
+          background: #8968dc;
+        }
+
         .admin-video {
+          display: block;
           width: 100%;
           aspect-ratio: 16 / 9;
+          object-fit: contain;
           border: 1px solid #302b3a;
           border-radius: 12px;
           margin-top: 22px;
           background: #000;
         }
-        .admin-back {
-          display: inline-flex;
+
+        .admin-video-controls {
+          display: flex;
+          justify-content: center;
           align-items: center;
-          gap: 7px;
-          color: #aaa5b4;
-          border: 0;
-          background: transparent;
-          font-size: 11px;
-          cursor: pointer;
-          margin-bottom: 22px;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-top: 12px;
         }
-        .admin-back:hover {
-          color: white;
+
+        .admin-video-status {
+          color: #a9a2b5;
+          font-size: 10px;
+          margin-top: 12px;
         }
+
         .admin-studio-label {
           display: inline-block;
           color: #b9a6ed;
@@ -176,6 +271,7 @@ export function Admin() {
           font-weight: 700;
           margin-bottom: 16px;
         }
+
         .admin-studio-panel {
           margin-top: 25px;
           padding: 20px;
@@ -184,17 +280,21 @@ export function Admin() {
           background: #111115;
           text-align: left;
         }
+
         .admin-studio-panel h2 {
           font: 700 15px Manrope, sans-serif;
           margin: 0 0 8px;
         }
+
         .admin-studio-panel p {
           margin: 0;
         }
+
         @media (max-width: 560px) {
           .admin-gate-card {
             padding: 22px 15px;
           }
+
           .admin-gate h1 {
             font-size: 22px;
           }
@@ -218,20 +318,98 @@ export function Admin() {
           </div>
 
           <h1>Nothing to see here.</h1>
+
           <p>
             This area is reserved for MIZAKI administrators.
             Enjoy your surprise.
           </p>
 
-          <iframe
-            className="admin-video"
-            src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0"
-            title="A little MIZAKI surprise"
-            allow="autoplay; encrypted-media; picture-in-picture"
-            allowFullScreen
-          />
+          {!videoError ? (
+            <>
+              <video
+                ref={videoRef}
+                className="admin-video"
+                src={RICKROLL_VIDEO}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                controls
+                onPlay={() => {
+                  setVideoPlaying(true);
+                  setAutoplayBlocked(false);
+                }}
+                onPause={() => setVideoPlaying(false)}
+                onError={() => setVideoError(true)}
+              />
 
-          <p>If the video doesn't start automatically, press play.</p>
+              {autoplayBlocked && !videoPlaying && (
+                <div>
+                  <p>Your browser blocked automatic playback.</p>
+                  <button
+                    className="admin-gate-button admin-play-button"
+                    onClick={() => startVideo(true)}
+                  >
+                    <Play size={15} />
+                    PLAY RICKROLL
+                  </button>
+                  <button
+                    className="admin-gate-button"
+                    onClick={() => startVideo(false)}
+                  >
+                    Play muted
+                  </button>
+                </div>
+              )}
+
+              <div className="admin-video-controls">
+                <button
+                  className="admin-gate-button"
+                  onClick={toggleSound}
+                >
+                  {videoMuted ? (
+                    <VolumeX size={15} />
+                  ) : (
+                    <Volume2 size={15} />
+                  )}
+                  {videoMuted ? "UNMUTE" : "MUTE"}
+                </button>
+
+                <button
+                  className="admin-gate-button"
+                  onClick={() => startVideo(false)}
+                >
+                  <Play size={15} />
+                  REPLAY
+                </button>
+              </div>
+
+              <div className="admin-video-status">
+                {videoPlaying
+                  ? videoMuted
+                    ? "NOW PLAYING · SOUND OFF"
+                    : "NOW PLAYING · SOUND ON"
+                  : "READY TO RICKROLL"}
+              </div>
+            </>
+          ) : (
+            <div>
+              <p>
+                The video couldn't load. Please check the video URL
+                and Supabase Storage availability.
+              </p>
+              <button
+                className="admin-gate-button"
+                onClick={() => {
+                  setVideoError(false);
+                  setAutoplayBlocked(true);
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          )}
 
           <button
             className="admin-gate-button"
@@ -250,12 +428,14 @@ export function Admin() {
           </div>
           <h1>Couldn't verify access</h1>
           <p>{error}</p>
+
           <button
             className="admin-gate-button"
             onClick={() => setAttempt((value) => value + 1)}
           >
             Try again
           </button>
+
           <button
             className="admin-gate-button"
             onClick={() => navigate("/")}
@@ -273,10 +453,13 @@ export function Admin() {
           </div>
 
           <span className="admin-studio-label">
-            {role === "owner" ? "OWNER ACCESS VERIFIED" : "ADMIN ACCESS VERIFIED"}
+            {role === "owner"
+              ? "OWNER ACCESS VERIFIED"
+              : "ADMIN ACCESS VERIFIED"}
           </span>
 
           <h1>Admin Achievement Studio</h1>
+
           <p>
             Welcome to the MIZAKI administration workspace.
           </p>
