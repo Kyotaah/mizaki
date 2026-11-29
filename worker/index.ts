@@ -125,12 +125,13 @@ export default {
     }
 
     try {
-          if (url.pathname === "/api/debug/config") {
-  return json({
-    supabaseUrlPresent: Boolean(env.SUPABASE_URL),
-    supabaseSecretPresent: Boolean(env.SUPABASE_SECRET_KEY),
-  }, 200, origin);
-}
+      if (url.pathname === "/api/debug/config") {
+        return json({
+          supabaseUrlPresent: Boolean(env.SUPABASE_URL),
+          supabaseSecretPresent: Boolean(env.SUPABASE_SECRET_KEY),
+        }, 200, origin);
+      }
+
       // Public Roblox player lookup
       if (url.pathname === "/api/roblox/user") {
         if (request.method !== "GET") {
@@ -224,14 +225,14 @@ export default {
         );
 
         if (!save.ok) {
-  const details = await save.text();
+          const details = await save.text();
 
-  return json({
-    error: "Supabase rejected verification creation.",
-    status: save.status,
-    details: details.slice(0, 1000),
-  }, 500, origin);
-}
+          return json({
+            error: "Supabase rejected verification creation.",
+            status: save.status,
+            details: details.slice(0, 1000),
+          }, 500, origin);
+        }
 
         return json({
           success: true,
@@ -336,7 +337,7 @@ export default {
         }, 200, origin);
       }
 
-      // Check and award basic automatic achievements
+      // Check and award automatic achievements
       if (url.pathname === "/api/achievements/check") {
         if (request.method !== "POST") {
           return json({ error: "Method not allowed." }, 405, origin);
@@ -356,7 +357,7 @@ export default {
             ),
             supabaseRequest(
               env,
-              `profiles?id=eq.${encodeURIComponent(memberId)}&select=username,display_name`
+              `profiles?id=eq.${encodeURIComponent(memberId)}&select=username,display_name,roblox_user_id`
             ),
           ]);
 
@@ -374,6 +375,7 @@ export default {
         const profiles = await profileResponse.json() as {
           username: string | null;
           display_name: string | null;
+          roblox_user_id: number | string | null;
         }[];
 
         const profile = profiles[0];
@@ -390,11 +392,15 @@ export default {
             );
           }
 
+          if (achievement.requirement_type === "roblox_linked") {
+            return Boolean(profile?.roblox_user_id);
+          }
+
           return false;
         });
 
         if (eligible.length === 0) {
-          return json({ awarded: 0 }, 200, origin);
+          return json({ success: true, awarded: 0 }, 200, origin);
         }
 
         const awardResponse = await supabaseRequest(
