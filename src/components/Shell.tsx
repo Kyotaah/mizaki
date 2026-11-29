@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Bell, ChevronDown, Compass, Gamepad2, LayoutDashboard, LogOut, Menu, MessageCircle, Search, Settings as SettingsIcon, ShieldCheck, UserRound, Wrench, X } from "lucide-react";
+import { Award, Bell, ChevronDown, Compass, Gamepad2, LayoutDashboard, LogOut, Menu, MessageCircle, Search, Settings as SettingsIcon, ShieldCheck, UserRound, Wrench, X } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { signOut } from "../lib/auth";
 
