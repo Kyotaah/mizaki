@@ -10,6 +10,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { Profile } from "./pages/Profile";
 import { Settings } from "./pages/Settings";
 import { RobloxConnect } from "./pages/RobloxConnect";
+import { Achievements } from "./pages/Achievements";
 
 export default function App() {
   const [session, setSession] = useState<AppSession | null>(() => getDemoSession());
@@ -37,6 +38,7 @@ export default function App() {
         <Route path="profile" element={<Profile session={session!} />} />
         <Route path="settings" element={<Settings session={session!} />} />
         <Route path="roblox" element={<RobloxConnect />} />
+        <Route path="achievements" element={<Achievements />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
