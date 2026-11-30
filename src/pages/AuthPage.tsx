@@ -15,7 +15,6 @@ export function AuthPage() {
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -101,7 +100,7 @@ export function AuthPage() {
           <div className="auth-card-heading">
             <span className="eyebrow">{mode === "signin" ? "YOUR PLAYER SPACE" : step === "verify" ? "ONE LAST STEP" : "WELCOME TO MIZAKI"}</span>
             <h2>{mode === "signin" ? "Welcome back." : step === "welcome" ? "Find your place." : step === "verify" ? "Check your inbox." : "Create your space."}</h2>
-            <p>{mode === "signin" ? "Sign in to continue your journey." : step === "welcome" ? "A home for your gaming identity, progress, and people." : step === "verify" ? "Enter the 6-digit code we sent to " + email + "." : "Choose how players will know you."}</p>
+            <p>{mode === "signin" ? "Sign in to continue your journey." : step === "welcome" ? "A home for your gaming identity, progress, and people." : step === "verify" ? "Open the verification link we sent to " + email + " to activate your account." : "Choose how players will know you."}</p>
           </div>
           <div className="auth-tabs">
             <button type="button" className={mode === "signup" ? "selected" : ""} onClick={() => changeMode("signup")}>Create account</button>
