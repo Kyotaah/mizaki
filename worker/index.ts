@@ -980,6 +980,87 @@ export default {
         }, 200, origin);
       }
 
+      // Public Roblox presence lookup
+      if (url.pathname === "/api/roblox/presence") {
+        if (request.method !== "GET") {
+          return json({ error: "Method not allowed." }, 405, origin);
+        }
+
+        const userId = Number(url.searchParams.get("userId"));
+        if (!Number.isSafeInteger(userId) || userId <= 0) {
+          return json({ error: "A valid Roblox user ID is required." }, 400, origin);
+        }
+
+        const presenceResponse = await fetch(
+          "https://presence.roblox.com/v1/presence/users",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userIds: [userId] }),
+          }
+        );
+
+        if (!presenceResponse.ok) {
+          return json({ error: "Roblox presence is currently unavailable." }, 502, origin);
+        }
+
+        const presenceData = await presenceResponse.json() as {
+          userPresences?: {
+            userId?: number;
+            userPresenceType?: number;
+            lastLocation?: string;
+            placeId?: number | null;
+            rootPlaceId?: number | null;
+            universeId?: number | null;
+          }[];
+        };
+        const presence = presenceData.userPresences?.[0];
+
+        if (!presence) {
+          return json({ status: "unavailable" }, 200, origin);
+        }
+
+        let gameName: string | null = null;
+        let gameUrl: string | null = null;
+        const universeId = presence.universeId;
+
+        if (presence.userPresenceType === 2 && universeId) {
+          try {
+            const gameResponse = await fetch(
+              `https://games.roblox.com/v1/games?universeIds=${universeId}`
+            );
+            if (gameResponse.ok) {
+              const gameData = await gameResponse.json() as {
+                data?: { name?: string; rootPlaceId?: number }[];
+              };
+              const game = gameData.data?.[0];
+              gameName = game?.name ?? null;
+              const placeId = game?.rootPlaceId ?? presence.rootPlaceId ?? presence.placeId;
+              if (placeId) gameUrl = `https://www.roblox.com/games/${placeId}`;
+            }
+          } catch {
+            // Presence is still useful even if game metadata is unavailable.
+          }
+        }
+
+        const status = presence.userPresenceType === 0
+          ? "offline"
+          : presence.userPresenceType === 1
+            ? "online"
+            : presence.userPresenceType === 2
+              ? "in_game"
+              : presence.userPresenceType === 3
+                ? "in_studio"
+                : "unavailable";
+
+        return json({
+          status,
+          lastLocation: status === "in_game" ? presence.lastLocation ?? null : null,
+          gameName,
+          gameUrl,
+        }, 200, origin);
+      }
+
       // Generate a Roblox verification code
       if (url.pathname === "/api/roblox/verification/start") {
         if (request.method !== "POST") {
