@@ -108,7 +108,12 @@ async function apiRequest<T>(
 
   if (!response.ok) {
     throw new Error(
-      result.error || `Request failed (${response.status}).`,
+      [
+        result.error || `Request failed (${response.status}).`,
+        result.details ? `Details: ${result.details}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
     );
   }
 
@@ -701,6 +706,7 @@ export function Admin() {
       font-size: 11px;
       margin-bottom: 14px;
       overflow-wrap: anywhere;
+      white-space: pre-wrap;
     }
     .admin-alert.error {
       background: #2b171b;
