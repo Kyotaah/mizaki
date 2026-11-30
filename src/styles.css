@@ -185,6 +185,8 @@
 .achievement-card.is-unlocked{background:linear-gradient(145deg,#191522,#111114 75%);border-color:#493967}
 .achievement-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px}
 .achievement-art{width:48px;height:48px;display:grid;place-items:center;background:#201d27;border-radius:13px;font-size:25px}
+.achievement-art{overflow:hidden;isolation:isolate}
+.achievement-art img{display:block;width:100%;height:100%;border-radius:inherit;object-fit:contain}
 .achievement-rarity{font-size:9px;text-transform:uppercase;letter-spacing:1px;padding:5px 8px;border-radius:20px;background:#24242a;color:#aaa}
 .rarity-rare{color:#82baff;background:#172438}
 .rarity-epic{color:#c5a0ff;background:#281d39}
