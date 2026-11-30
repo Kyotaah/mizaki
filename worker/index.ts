@@ -929,11 +929,14 @@ export default {
           return json({ error: "Roblox user not found." }, 404, origin);
         }
 
-        const [profileResponse, avatarResponse] = await Promise.all([
+        const [profileResponse, avatarResponse, friendsResponse, followersResponse, followingResponse] = await Promise.all([
           getRobloxProfile(user.id),
           fetch(
             `https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${user.id}&size=420x420&format=Png&isCircular=false`
           ),
+          fetch(`https://friends.roblox.com/v1/users/${user.id}/friends/count`),
+          fetch(`https://friends.roblox.com/v1/users/${user.id}/followers/count`),
+          fetch(`https://friends.roblox.com/v1/users/${user.id}/followings/count`),
         ]);
 
         let avatarUrl: string | null = null;
@@ -945,6 +948,22 @@ export default {
           avatarUrl = avatarData.data?.[0]?.imageUrl ?? null;
         }
 
+        async function readCount(response: Response): Promise<number | null> {
+          if (!response.ok) return null;
+          try {
+            const data = await response.json() as { count?: number };
+            return typeof data.count === "number" ? data.count : null;
+          } catch {
+            return null;
+          }
+        }
+
+        const [friendsCount, followersCount, followingCount] = await Promise.all([
+          readCount(friendsResponse),
+          readCount(followersResponse),
+          readCount(followingResponse),
+        ]);
+
         return json({
           id: user.id,
           username: user.name,
@@ -954,6 +973,9 @@ export default {
           created: profileResponse.created ?? null,
           isBanned: profileResponse.isBanned ?? false,
           hasVerifiedBadge: profileResponse.hasVerifiedBadge ?? false,
+          friendsCount,
+          followersCount,
+          followingCount,
           profileUrl: `https://www.roblox.com/users/${user.id}/profile`,
         }, 200, origin);
       }
