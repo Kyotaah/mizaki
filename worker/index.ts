@@ -1023,6 +1023,12 @@ export default {
         let gameName: string | null = null;
         let gameUrl: string | null = null;
         let gameThumbnailUrl: string | null = null;
+        let playing: number | null = null;
+        let maxPlayers: number | null = null;
+        let visits: number | null = null;
+        let gameDescription: string | null = null;
+        let creatorName: string | null = null;
+        let genre: string | null = null;
         const universeId = presence.universeId;
 
         if (presence.userPresenceType === 2 && universeId) {
@@ -1032,10 +1038,25 @@ export default {
             );
             if (gameResponse.ok) {
               const gameData = await gameResponse.json() as {
-                data?: { name?: string; rootPlaceId?: number }[];
+                data?: {
+                  name?: string;
+                  rootPlaceId?: number;
+                  playing?: number;
+                  maxPlayers?: number;
+                  visits?: number;
+                  description?: string;
+                  genre?: string;
+                  creator?: { name?: string };
+                }[];
               };
               const game = gameData.data?.[0];
               gameName = game?.name ?? null;
+              playing = typeof game?.playing === "number" ? game.playing : null;
+              maxPlayers = typeof game?.maxPlayers === "number" ? game.maxPlayers : null;
+              visits = typeof game?.visits === "number" ? game.visits : null;
+              gameDescription = game?.description ?? null;
+              creatorName = game?.creator?.name ?? null;
+              genre = game?.genre ?? null;
               const placeId = game?.rootPlaceId ?? presence.rootPlaceId ?? presence.placeId;
               if (placeId) gameUrl = `https://www.roblox.com/games/${placeId}`;
 
@@ -1074,6 +1095,12 @@ export default {
           gameName,
           gameUrl,
           gameThumbnailUrl,
+          playing,
+          maxPlayers,
+          visits,
+          gameDescription,
+          creatorName,
+          genre,
         }, 200, origin);
       }
 
