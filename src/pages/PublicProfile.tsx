@@ -15,6 +15,27 @@ type PublicAchievement = {
   unlocked_at: string | null;
 };
 
+function renderAchievementIcon(icon: string) {
+  const value = icon.trim();
+  const isImageUrl = /^https?:\/\/\S+$/i.test(value);
+
+  if (!isImageUrl) return value;
+
+  return (
+    <img
+      src={value}
+      alt=""
+      loading="lazy"
+      style={{
+        display: "block",
+        width: "100%",
+        height: "100%",
+        objectFit: "contain",
+      }}
+    />
+  );
+}
+
 export function PublicProfile() {
   const { username } = useParams<{ username: string }>();
   const [profile, setProfile] = useState<MizakiProfile | null>(null);
@@ -241,7 +262,9 @@ export function PublicProfile() {
                 key={item.id}
               >
                 <div className="achievement-card-top">
-                  <div className="achievement-art">{item.icon}</div>
+                  <div className="achievement-art">
+  {renderAchievementIcon(item.icon)}
+</div>
                   <span
                     className={`achievement-rarity rarity-${item.rarity.toLowerCase()}`}
                   >
