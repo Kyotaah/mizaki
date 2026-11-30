@@ -5,6 +5,7 @@ interface Env {
   };
   SUPABASE_URL: string;
   SUPABASE_SECRET_KEY: string;
+  ROBLOX_API_KEY: string;
 }
 
 interface RobloxUser {
@@ -151,39 +152,51 @@ async function getRobloxProfile(id: number) {
   };
 }
 
-async function getRobloxBadgeCount(userId: number): Promise<number> {
+async function getRobloxBadgeCount(userId: number, apiKey: string): Promise<number> {
   let count = 0;
-  let cursor: string | null = null;
+  let pageToken: string | null = null;
   let pages = 0;
 
   do {
     const params = new URLSearchParams({
-      limit: "100",
-      sortOrder: "Asc",
+      filter: "badges=true",
+      maxPageSize: "100",
     });
-    if (cursor) params.set("cursor", cursor);
+    if (pageToken) params.set("pageToken", pageToken);
 
     const response = await fetch(
-      `https://badges.roblox.com/v1/users/${userId}/badges?${params.toString()}`
+      `https://apis.roblox.com/cloud/v2/users/${userId}/inventory-items?${params.toString()}`,
+      {
+        headers: {
+          "x-api-key": apiKey,
+        },
+      }
     );
 
     if (!response.ok) {
-      throw new Error(`Roblox badge lookup failed (${response.status}).`);
+      const details = await response.text();
+      throw new Error(
+        `Roblox Inventory API failed (${response.status}): ${details.slice(0, 400)}`
+      );
     }
 
     const page = await response.json() as {
-      data?: unknown[];
-      nextPageCursor?: string | null;
+      inventoryItems?: unknown[];
+      nextPageToken?: string | null;
     };
 
-    count += page.data?.length || 0;
-    cursor = page.nextPageCursor || null;
+    const items = page.inventoryItems || [];
+    count += items.length;
+    pageToken = page.nextPageToken || null;
     pages += 1;
 
-    if (pages >= 1000 && cursor) {
+    // Roblox may return an empty final page with a token after an exact page-size match.
+    if (items.length === 0) break;
+
+    if (pages >= 1000 && pageToken) {
       throw new Error("Roblox badge count exceeded the safe pagination limit.");
     }
-  } while (cursor);
+  } while (pageToken);
 
   return count;
 }
@@ -204,7 +217,14 @@ async function awardRobloxMilestones(
 
   if (milestones.length === 0) return 0;
 
-  const badgeCount = await getRobloxBadgeCount(Number(robloxUserId));
+  if (!env.ROBLOX_API_KEY) {
+    throw new Error("ROBLOX_API_KEY is missing from Worker secrets.");
+  }
+
+  const badgeCount = await getRobloxBadgeCount(
+    Number(robloxUserId),
+    env.ROBLOX_API_KEY
+  );
   const eligible = milestones.filter(
     (achievement) => badgeCount >= Number(achievement.requirement_value.count)
   );
