@@ -29,6 +29,27 @@ type AchievementCard = Achievement & {
   unlocked: boolean;
 };
 
+function renderAchievementIcon(icon: string) {
+  const value = icon.trim();
+  const isImageUrl = /^https?:\/\/\S+$/i.test(value);
+
+  if (!isImageUrl) return value;
+
+  return (
+    <img
+      src={value}
+      alt=""
+      loading="lazy"
+      style={{
+        display: "block",
+        width: "100%",
+        height: "100%",
+        objectFit: "contain",
+      }}
+    />
+  );
+}
+
 export function Achievements() {
   const [achievements, setAchievements] = useState<AchievementCard[]>([]);
   const [category, setCategory] = useState("All");
@@ -307,7 +328,9 @@ export function Achievements() {
             key={item.id}
           >
             <div className="achievement-card-top">
-              <div className="achievement-art">{item.icon}</div>
+              <div className="achievement-art">
+  {renderAchievementIcon(item.icon)}
+</div>
               <span
                 className={`achievement-rarity rarity-${item.rarity.toLowerCase()}`}
               >
