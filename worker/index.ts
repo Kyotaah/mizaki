@@ -235,44 +235,58 @@ async function awardRobloxMilestones(
 }
 
 async function runRobloxMilestoneSweep(env: Env): Promise<number> {
-  const [profilesResponse, definitionsResponse] = await Promise.all([
-    supabaseRequest(
-      env,
-      "profiles?select=id,roblox_user_id&roblox_user_id=not.is.null&limit=1000"
-    ),
-    supabaseRequest(
-      env,
-      "achievement_definitions?select=id,requirement_value&requirement_type=eq.roblox_badge_count&award_mode=eq.automatic&is_active=eq.true"
-    ),
-  ]);
+  const definitionsResponse = await supabaseRequest(
+    env,
+    "achievement_definitions?select=id,requirement_value&requirement_type=eq.roblox_badge_count&award_mode=eq.automatic&is_active=eq.true"
+  );
 
-  if (!profilesResponse.ok || !definitionsResponse.ok) {
-    throw new Error("Could not load profiles or Roblox milestone definitions.");
+  if (!definitionsResponse.ok) {
+    throw new Error("Could not load Roblox milestone definitions.");
   }
 
-  const profiles = await profilesResponse.json() as {
-    id: string;
-    roblox_user_id: number | string;
-  }[];
   const definitions = await definitionsResponse.json() as {
     id: string;
     requirement_value: Record<string, unknown>;
   }[];
 
-  if (profiles.length === 0 || definitions.length === 0) return 0;
+  if (definitions.length === 0) return 0;
 
   let awarded = 0;
-  for (let i = 0; i < profiles.length; i += 5) {
-    const batch = profiles.slice(i, i + 5);
-    const results = await Promise.allSettled(
-      batch.map((profile) =>
-        awardRobloxMilestones(env, profile.id, profile.roblox_user_id, definitions)
-      )
+  let offset = 0;
+  const pageSize = 500;
+
+  while (true) {
+    const profilesResponse = await supabaseRequest(
+      env,
+      `profiles?select=id,roblox_user_id&roblox_user_id=not.is.null&order=id.asc&limit=${pageSize}&offset=${offset}`
     );
 
-    for (const result of results) {
-      if (result.status === "fulfilled") awarded += result.value;
+    if (!profilesResponse.ok) {
+      throw new Error("Could not load linked Roblox profiles.");
     }
+
+    const profiles = await profilesResponse.json() as {
+      id: string;
+      roblox_user_id: number | string;
+    }[];
+
+    if (profiles.length === 0) break;
+
+    for (let i = 0; i < profiles.length; i += 5) {
+      const batch = profiles.slice(i, i + 5);
+      const results = await Promise.allSettled(
+        batch.map((profile) =>
+          awardRobloxMilestones(env, profile.id, profile.roblox_user_id, definitions)
+        )
+      );
+
+      for (const result of results) {
+        if (result.status === "fulfilled") awarded += result.value;
+      }
+    }
+
+    if (profiles.length < pageSize) break;
+    offset += pageSize;
   }
 
   return awarded;
