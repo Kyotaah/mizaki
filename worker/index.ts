@@ -256,6 +256,8 @@ async function awardRobloxMilestones(
 }
 
 async function runRobloxMilestoneSweep(env: Env): Promise<number> {
+  console.log("[Roblox milestone sweep] Started.");
+
   const definitionsResponse = await supabaseRequest(
     env,
     "achievement_definitions?select=id,requirement_value&requirement_type=eq.roblox_badge_count&award_mode=eq.automatic&is_active=eq.true"
@@ -270,9 +272,18 @@ async function runRobloxMilestoneSweep(env: Env): Promise<number> {
     requirement_value: Record<string, unknown>;
   }[];
 
-  if (definitions.length === 0) return 0;
+  console.log(
+    `[Roblox milestone sweep] Loaded ${definitions.length} active automatic milestone(s).`
+  );
+
+  if (definitions.length === 0) {
+    console.log("[Roblox milestone sweep] Finished: no active milestones configured.");
+    return 0;
+  }
 
   let awarded = 0;
+  let profilesChecked = 0;
+  let profileFailures = 0;
   let offset = 0;
   const pageSize = 500;
 
@@ -301,14 +312,32 @@ async function runRobloxMilestoneSweep(env: Env): Promise<number> {
         )
       );
 
-      for (const result of results) {
-        if (result.status === "fulfilled") awarded += result.value;
+      for (let j = 0; j < results.length; j += 1) {
+        profilesChecked += 1;
+        const result = results[j];
+
+        if (result.status === "fulfilled") {
+          awarded += result.value;
+        } else {
+          profileFailures += 1;
+          const reason = result.reason instanceof Error
+            ? result.reason.message
+            : "Unknown profile check error.";
+          console.error(
+            "[Roblox milestone sweep] A linked profile check failed:",
+            reason
+          );
+        }
       }
     }
 
     if (profiles.length < pageSize) break;
     offset += pageSize;
   }
+
+  console.log(
+    `[Roblox milestone sweep] Finished. Profiles checked: ${profilesChecked}; profile failures: ${profileFailures}; achievements awarded: ${awarded}.`
+  );
 
   return awarded;
 }
@@ -502,7 +531,17 @@ export default {
     env: Env,
     _ctx: ExecutionContext
   ): Promise<void> {
-    await runRobloxMilestoneSweep(env);
+    console.log("[Roblox milestone cron] Scheduled invocation received.");
+
+    try {
+      await runRobloxMilestoneSweep(env);
+    } catch (error) {
+      console.error(
+        "[Roblox milestone cron] Sweep failed:",
+        error instanceof Error ? error.message : "Unknown sweep error."
+      );
+      throw error;
+    }
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {
