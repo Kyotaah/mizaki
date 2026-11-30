@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { ArrowRight, Check, Eye, EyeOff, Gamepad2, LockKeyhole, Mail, Sparkles, UserRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { hasSupabaseConfig } from "../lib/supabase";
-import { resendSignupOtp, signIn, signUp, startDemo, verifySignupOtp } from "../lib/auth";
+import { resendSignupConfirmation, signIn, signUp, startDemo } from "../lib/auth";
 
 type Mode = "signin" | "signup";
 type SignupStep = "welcome" | "details" | "verify";
@@ -56,7 +56,7 @@ export function AuthPage() {
     try {
       await signUp(email.trim(), password, cleanUsername, displayName.trim() || cleanUsername);
       setStep("verify");
-      setNotice("We sent a 6-digit verification code to your email.");
+      setNotice("We sent a verification link to your email. Open it to finish creating your MIZAKI account.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to create your account.");
     } finally {
@@ -64,29 +64,15 @@ export function AuthPage() {
     }
   }
 
-  async function submitCode(event: FormEvent) {
-    event.preventDefault();
-    setMessage("");
-    setBusy(true);
-    try {
-      await verifySignupOtp(email.trim(), code.trim());
-      navigate("/");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "That code could not be verified.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function resendCode() {
+  async function resendLink() {
     setMessage("");
     setNotice("");
     setBusy(true);
     try {
-      await resendSignupOtp(email.trim());
-      setNotice("A new verification code has been sent.");
+      await resendSignupConfirmation(email.trim());
+      setNotice("A fresh verification link has been sent. Check your inbox.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Unable to resend the code.");
+      setMessage(error instanceof Error ? error.message : "Unable to resend the verification link.");
     } finally {
       setBusy(false);
     }
@@ -154,15 +140,16 @@ export function AuthPage() {
           )}
 
           {mode === "signup" && step === "verify" && (
-            <form onSubmit={submitCode}>
-              <label>Verification code</label>
-              <div className="field-wrap code-field"><Mail size={17}/><input inputMode="numeric" autoComplete="one-time-code" placeholder="000000" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} required/></div>
+            <div className="signup-sent">
+              <div className="signup-sent-icon"><Mail size={28}/></div>
+              <h3>Check your inbox</h3>
+              <p>We sent a secure verification link to <strong>{email}</strong>.</p>
+              <p>Open the email and tap <strong>Verify my email</strong>. MIZAKI will open its verification checker and finish setting up your account.</p>
               {notice && <div className="auth-notice">{notice}</div>}
               {message && <div className="form-message">{message}</div>}
-              <button className="primary-button auth-submit" disabled={busy || code.length !== 6}>{busy ? "Verifying…" : "Verify email"}<ArrowRight size={17}/></button>
-              <button className="auth-back-button" type="button" disabled={busy} onClick={resendCode}>Resend code</button>
-              <button className="auth-back-button" type="button" onClick={() => { setStep("details"); setCode(""); setMessage(""); }}>Back to account details</button>
-            </form>
+              <button className="primary-button auth-submit" type="button" disabled={busy} onClick={resendLink}>{busy ? "Sending…" : "Resend verification link"}<ArrowRight size={17}/></button>
+              <button className="auth-back-button" type="button" onClick={() => { setStep("details"); setMessage(""); setNotice(""); }}>Back to account details</button>
+            </div>
           )}
 
           {mode === "signin" && (
