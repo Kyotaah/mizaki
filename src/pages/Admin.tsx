@@ -205,6 +205,8 @@ export function Admin() {
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const [pendingArchive, setPendingArchive] = useState<Achievement | null>(null);
+  const [archiving, setArchiving] = useState(false);
 
   const [editing, setEditing] = useState<Achievement | null>(null);
   const [form, setForm] = useState<AchievementForm>(EMPTY_FORM);
@@ -510,15 +512,15 @@ export function Admin() {
     }
   }
 
-  async function archiveAchievement(item: Achievement) {
-    if (
-      !window.confirm(
-        `Archive "${item.name}"? Existing earned achievements will be preserved.`,
-      )
-    ) {
-      return;
-    }
+  function archiveAchievement(item: Achievement) {
+    setPendingArchive(item);
+  }
 
+  async function confirmArchiveAchievement() {
+    if (!pendingArchive || archiving) return;
+
+    const item = pendingArchive;
+    setArchiving(true);
     setPageError("");
     setNotice("");
 
@@ -527,12 +529,15 @@ export function Admin() {
         method: "DELETE",
       });
 
+      setPendingArchive(null);
       setNotice(`"${item.name}" has been archived.`);
       await loadAchievements();
     } catch (err) {
       setPageError(
         err instanceof Error ? err.message : "Could not archive achievement.",
       );
+    } finally {
+      setArchiving(false);
     }
   }
 
@@ -669,6 +674,13 @@ export function Admin() {
       font-weight: 850;
       margin-top: 7px;
     }
+    .admin-confirm-panel {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 14px; margin-bottom: 18px; padding: 16px;
+      border: 1px solid #593038; border-radius: 12px; background: #211519;
+    }
+    .admin-confirm-panel h2 { margin: 0 0 6px; font-size: 14px; color: #ffb2b2; }
+    .admin-confirm-panel p { margin: 0; color: #c5b8bf; font-size: 11px; }
     .admin-section {
       border: 1px solid #302b3a;
       background: #141319;
@@ -1179,6 +1191,23 @@ export function Admin() {
       )}
       {notice && (
         <div className="admin-alert success">{notice}</div>
+      )}
+
+      {pendingArchive && (
+        <div className="admin-confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="archive-confirm-title">
+          <div>
+            <h2 id="archive-confirm-title">Archive achievement?</h2>
+            <p>Archive "{pendingArchive.name}"? Existing earned achievements will be preserved.</p>
+          </div>
+          <div className="admin-toolbar">
+            <button className="admin-button danger" type="button" onClick={confirmArchiveAchievement} disabled={archiving}>
+              <Trash2 size={14} /> {archiving ? "Archiving..." : "Yes, archive"}
+            </button>
+            <button className="admin-button" type="button" onClick={() => setPendingArchive(null)} disabled={archiving}>
+              Cancel
+            </button>
+          </div>
+        </div>
       )}
 
       <div className="admin-stats">
