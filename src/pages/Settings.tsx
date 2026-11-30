@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bell, Eye, Lock, MonitorSmartphone, ShieldCheck, SlidersHorizontal, Check } from "lucide-react";
+import { Bell, Eye, Lock, ShieldCheck, SlidersHorizontal, Check } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 
 type Theme = "dark" | "midnight" | "amoled" | "light";
