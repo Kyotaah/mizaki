@@ -24,6 +24,13 @@ type RobloxPublicData = {
   followingCount: number | null;
 };
 
+type RobloxPresence = {
+  status: "offline" | "online" | "in_game" | "in_studio" | "unavailable";
+  lastLocation: string | null;
+  gameName: string | null;
+  gameUrl: string | null;
+};
+
 type PublicAchievement = {
   id: string;
   name: string;
@@ -59,6 +66,7 @@ export function PublicProfile() {
   const { username } = useParams<{ username: string }>();
   const [profile, setProfile] = useState<PublicProfileData | null>(null);
   const [robloxPlayer, setRobloxPlayer] = useState<RobloxPublicData | null>(null);
+  const [robloxPresence, setRobloxPresence] = useState<RobloxPresence | null>(null);
   const [achievements, setAchievements] = useState<PublicAchievement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -199,6 +207,28 @@ export function PublicProfile() {
     return () => { cancelled = true; };
   }, [profile?.roblox_username]);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function loadRobloxPresence() {
+      if (!profile?.roblox_user_id) {
+        setRobloxPresence(null);
+        return;
+      }
+      try {
+        const response = await fetch(
+          `/api/roblox/presence?userId=${encodeURIComponent(profile.roblox_user_id)}`
+        );
+        if (!response.ok) throw new Error("Presence unavailable");
+        const data = await response.json() as RobloxPresence;
+        if (!cancelled) setRobloxPresence(data);
+      } catch {
+        if (!cancelled) setRobloxPresence({ status: "unavailable", lastLocation: null, gameName: null, gameUrl: null });
+      }
+    }
+    loadRobloxPresence();
+    return () => { cancelled = true; };
+  }, [profile?.roblox_user_id]);
+
   if (loading) {
     return (
       <div className="inner-page">
@@ -307,6 +337,39 @@ export function PublicProfile() {
                   <div style={{ color: "#a99bb8", fontSize: 10, fontWeight: 800, letterSpacing: 1 }}>JOINED ROBLOX</div>
                   <div style={{ color: "#f0e8f7", fontSize: 14, fontWeight: 800, marginTop: 7 }}>{new Date(robloxPlayer.created).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</div>
                 </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {profile.roblox_user_id && (
+        <section style={{ padding: 18, margin: "20px 0", border: "1px solid #3b3150", borderRadius: 16, background: "rgba(25,21,33,.95)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#b99ae0", fontSize: 11, fontWeight: 800, letterSpacing: 1.2, marginBottom: 12 }}>
+            <Gamepad2 size={16} /> ROBLOX ACTIVITY
+          </div>
+          {!robloxPresence || robloxPresence.status === "unavailable" ? (
+            <div style={{ color: "#aaa1b8", fontSize: 14 }}>Presence unavailable or hidden by Roblox privacy settings.</div>
+          ) : robloxPresence.status === "offline" ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#aaa1b8", fontSize: 14 }}>
+              <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#777" }} /> Offline
+            </div>
+          ) : robloxPresence.status === "online" ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#b9e8c5", fontSize: 14 }}>
+              <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#55c879" }} /> Online
+            </div>
+          ) : robloxPresence.status === "in_studio" ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#c8b5ed", fontSize: 14 }}>
+              <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#a77be8" }} /> Creating in Roblox Studio
+            </div>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap", color: "#b9e8c5", fontSize: 14 }}>
+              <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#55c879" }} />
+              <span>Playing {robloxPresence.gameName || robloxPresence.lastLocation || "a Roblox experience"}</span>
+              {robloxPresence.gameUrl && (
+                <a href={robloxPresence.gameUrl} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#d9baff", textDecoration: "none", fontWeight: 700 }}>
+                  View game <ExternalLink size={13} />
+                </a>
               )}
             </div>
           )}
