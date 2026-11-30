@@ -437,18 +437,24 @@ function validAchievementInput(
   }
 
   if ("requirement_type" in input || !partial) {
+    const supportedRequirementTypes = [
+      "manual",
+      "account_created",
+      "profile_complete",
+      "roblox_linked",
+      "roblox_badge_count",
+    ];
+
     if (
-      input.requirement_type !== undefined &&
-      (typeof input.requirement_type !== "string" ||
-        !input.requirement_type.trim() ||
-        input.requirement_type.length > 60)
+      typeof input.requirement_type !== "string" ||
+      !supportedRequirementTypes.includes(input.requirement_type)
     ) {
-      return { error: "Enter a valid requirement type." };
+      return {
+        error: "Unsupported requirement type. Choose a supported MIZAKI requirement.",
+      };
     }
-    data.requirement_type =
-      typeof input.requirement_type === "string"
-        ? input.requirement_type.trim()
-        : "manual";
+
+    data.requirement_type = input.requirement_type;
   }
 
   if ("requirement_value" in input || !partial) {
@@ -465,14 +471,53 @@ function validAchievementInput(
 
   if ("award_mode" in input || !partial) {
     if (
-      input.award_mode !== undefined &&
       input.award_mode !== "automatic" &&
       input.award_mode !== "manual"
     ) {
       return { error: "Award mode must be automatic or manual." };
     }
-    data.award_mode =
-      input.award_mode === "manual" ? "manual" : "automatic";
+    data.award_mode = input.award_mode;
+  }
+
+  if (
+    partial &&
+    ( "requirement_type" in input || "award_mode" in input) &&
+    (!("requirement_type" in input) || !("award_mode" in input))
+  ) {
+    return {
+      error: "When changing a requirement type or award mode, submit both fields together.",
+    };
+  }
+
+  const effectiveRequirementType = data.requirement_type;
+  const effectiveAwardMode = data.award_mode;
+
+  if (
+    effectiveRequirementType !== undefined &&
+    effectiveAwardMode !== undefined
+  ) {
+    const expectedAwardMode = effectiveRequirementType === "manual"
+      ? "manual"
+      : "automatic";
+
+    if (effectiveAwardMode !== expectedAwardMode) {
+      return {
+        error: effectiveRequirementType === "manual"
+          ? "Manual requirements must use manual award mode."
+          : "This requirement type must use automatic award mode.",
+      };
+    }
+  }
+
+  if (
+    data.requirement_type === "roblox_badge_count" &&
+    (!isRecord(data.requirement_value) ||
+      !Number.isSafeInteger(data.requirement_value.count) ||
+      Number(data.requirement_value.count) <= 0)
+  ) {
+    return {
+      error: "Roblox badge count requirements need a positive whole-number count.",
+    };
   }
 
   for (const field of ["is_secret", "is_active"] as const) {
