@@ -20,6 +20,17 @@ export default function App() {
   const [ready, setReady] = useState(!supabase);
 
   useEffect(() => {
+    const savedTheme = localStorage.getItem("mizaki-theme");
+    const savedAccent = localStorage.getItem("mizaki-accent");
+    const reducedMotion = localStorage.getItem("mizaki-reduced-motion");
+    if (savedTheme && ["dark", "midnight", "amoled", "light"].includes(savedTheme)) {
+      document.documentElement.dataset.theme = savedTheme;
+    }
+    if (savedAccent) document.documentElement.style.setProperty("--accent", savedAccent);
+    document.documentElement.dataset.reducedMotion = String(reducedMotion === "true");
+  }, []);
+
+  useEffect(() => {
     if (!supabase) return;
 
     supabase.auth.getSession().then(({ data }) => {
