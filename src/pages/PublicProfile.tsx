@@ -209,24 +209,40 @@ export function PublicProfile() {
 
   useEffect(() => {
     let cancelled = false;
+
     async function loadRobloxPresence() {
       if (!profile?.roblox_user_id) {
         setRobloxPresence(null);
         return;
       }
+
       try {
         const response = await fetch(
-          `/api/roblox/presence?userId=${encodeURIComponent(profile.roblox_user_id)}`
+          `/api/roblox/presence?userId=${encodeURIComponent(profile.roblox_user_id)}`,
+          { cache: "no-store" }
         );
         if (!response.ok) throw new Error("Presence unavailable");
         const data = await response.json() as RobloxPresence;
         if (!cancelled) setRobloxPresence(data);
       } catch {
-        if (!cancelled) setRobloxPresence({ status: "unavailable", lastLocation: null, gameName: null, gameUrl: null });
+        if (!cancelled) {
+          setRobloxPresence({
+            status: "unavailable",
+            lastLocation: null,
+            gameName: null,
+            gameUrl: null,
+          });
+        }
       }
     }
+
     loadRobloxPresence();
-    return () => { cancelled = true; };
+    const refreshInterval = window.setInterval(loadRobloxPresence, 60_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(refreshInterval);
+    };
   }, [profile?.roblox_user_id]);
 
   if (loading) {
