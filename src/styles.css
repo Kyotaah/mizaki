@@ -192,6 +192,9 @@
 .rarity-epic{color:#c5a0ff;background:#281d39}
 .rarity-legendary{color:#ffcf79;background:#392b19}
 .rarity-limited{color:#ff9ed2;background:#391e30}
+.rarity-uncommon{color:#8bd8b0;background:#1b3028}
+.rarity-mythical{color:#f3a7ff;background:#351d3b}
+.rarity-secret{color:#ff9dbe;background:#3a1d2b}
 .achievement-card h3{font-size:14px;color:var(--white);margin:0 0 7px}
 .achievement-card>p{font-size:12px;line-height:1.6;color:var(--muted);min-height:38px;margin:0 0 18px}
 .achievement-card-bottom{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:10px;letter-spacing:.7px}
