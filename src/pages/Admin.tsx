@@ -132,6 +132,11 @@ function isImageUrl(value: string) {
   return /^https?:\/\/.+/i.test(value);
 }
 
+const BUILT_IN_ICONS = [
+  "🏆", "⭐", "🎯", "🛡️", "⚔️", "💎",
+  "🔥", "👑", "🚀", "🎮", "🌟", "🏅",
+];
+
 export function Admin() {
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -151,6 +156,7 @@ export function Admin() {
   const [editing, setEditing] = useState<Achievement | null>(null);
   const [form, setForm] = useState<AchievementForm>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [uploadingIcon, setUploadingIcon] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
 
   const [memberQuery, setMemberQuery] = useState("");
@@ -276,6 +282,74 @@ export function Admin() {
     value: AchievementForm[K],
   ) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function uploadAchievementIcon(file: File) {
+    setPageError("");
+    setNotice("");
+
+    const allowedTypes: Record<string, string[]> = {
+      "image/png": ["png"],
+      "image/jpeg": ["jpg", "jpeg"],
+      "image/webp": ["webp"],
+      "image/gif": ["gif"],
+    };
+    const extension = file.name.split(".").pop()?.toLowerCase() || "";
+    const validExtensions = allowedTypes[file.type];
+
+    if (!validExtensions || !validExtensions.includes(extension)) {
+      setPageError("Only matching PNG, JPG, JPEG, WebP, and GIF image files are allowed.");
+      return;
+    }
+
+    if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+      setPageError("Icon files must be smaller than 5 MB.");
+      return;
+    }
+
+    try {
+      const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+      const matchesSignature =
+        (file.type === "image/png" &&
+          [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => bytes[index] === value)) ||
+        (file.type === "image/jpeg" &&
+          bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) ||
+        (file.type === "image/gif" &&
+          String.fromCharCode(...bytes.slice(0, 6)).match(/^GIF8[79]a$/) !== null) ||
+        (file.type === "image/webp" &&
+          String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+          String.fromCharCode(...bytes.slice(8, 12)) === "WEBP");
+
+      if (!matchesSignature) {
+        throw new Error("The selected file does not match its image type.");
+      }
+
+      if (!supabase) throw new Error("Supabase is not configured.");
+
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!userData.user) throw new Error("Your session expired. Please sign in again.");
+
+      setUploadingIcon(true);
+      const path = `${userData.user.id}/achievement-icons/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage
+        .from("profile-media")
+        .upload(path, file, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: file.type,
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage.from("profile-media").getPublicUrl(path);
+      updateForm("icon", data.publicUrl);
+      setNotice("Icon uploaded. Save the achievement to apply it.");
+    } catch (err) {
+      setPageError(err instanceof Error ? err.message : "Could not upload the icon.");
+    } finally {
+      setUploadingIcon(false);
+    }
   }
 
   function openCreate() {
@@ -779,6 +853,42 @@ export function Admin() {
       height: 100%;
       object-fit: cover;
     }
+    .admin-icon-library {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .admin-icon-choice {
+      width: 43px;
+      height: 43px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #393441;
+      border-radius: 9px;
+      background: #211e29;
+      color: #f2eff8;
+      font-size: 23px;
+      cursor: pointer;
+    }
+    .admin-icon-choice.selected {
+      border-color: #a78bfa;
+      box-shadow: 0 0 0 2px #a78bfa33;
+      background: #302743;
+    }
+    .admin-upload-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: fit-content;
+      cursor: pointer;
+    }
+    .admin-upload-label.disabled {
+      opacity: .5;
+      pointer-events: none;
+    }
+    .admin-file-input {
+      display: none;
+    }
     .admin-member-results {
       display: grid;
       gap: 7px;
@@ -1202,15 +1312,50 @@ export function Admin() {
               </div>
 
               <div className="admin-field full">
-                <label>Icon or image URL</label>
+                <label>Built-in icons</label>
+                <div className="admin-icon-library">
+                  {BUILT_IN_ICONS.map((icon) => (
+                    <button
+                      key={icon}
+                      type="button"
+                      className={`admin-icon-choice ${form.icon === icon ? "selected" : ""}`}
+                      onClick={() => updateForm("icon", icon)}
+                      aria-label={`Choose ${icon} icon`}
+                      aria-pressed={form.icon === icon}
+                    >
+                      {icon}
+                    </button>
+                  ))}
+                </div>
+
+                <label>Or upload from your device</label>
+                <label className={`admin-button admin-upload-label ${uploadingIcon ? "disabled" : ""}`}>
+                  <Image size={14} />
+                  {uploadingIcon ? "Uploading icon..." : "Choose image"}
+                  <input
+                    className="admin-file-input"
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif"
+                    disabled={uploadingIcon}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) void uploadAchievementIcon(file);
+                      event.currentTarget.value = "";
+                    }}
+                  />
+                </label>
+                <div className="admin-achievement-meta">
+                  PNG, JPG, JPEG, WebP, or GIF · Maximum 5 MB. Animated GIFs are supported.
+                </div>
+
+                <label>Or paste an image URL</label>
                 <input
                   className="admin-input"
                   value={form.icon}
-                  onChange={(event) =>
-                    updateForm("icon", event.target.value)
-                  }
-                  placeholder="🏆 or https://example.com/icon.png"
+                  onChange={(event) => updateForm("icon", event.target.value)}
+                  placeholder="https://example.com/icon.png"
                 />
+
                 <div className="admin-preview">
                   <div className="admin-preview-icon">
                     {isImageUrl(form.icon) ? (
@@ -1224,7 +1369,7 @@ export function Admin() {
                       Icon preview
                     </div>
                     <div className="admin-achievement-meta">
-                      Use an emoji or a publicly accessible image URL
+                      Your selected icon appears here
                     </div>
                   </div>
                   <Image size={17} style={{ marginLeft: "auto", color: "#938e9c" }} />
