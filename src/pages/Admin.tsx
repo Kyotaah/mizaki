@@ -73,7 +73,7 @@ const EMPTY_FORM: AchievementForm = {
   icon: "🏆",
   requirement_type: "manual",
   requirement_value: "{}",
-  award_mode: "automatic",
+  award_mode: "manual",
   is_secret: false,
   is_active: true,
   sort_order: "0",
