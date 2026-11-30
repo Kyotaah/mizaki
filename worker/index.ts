@@ -227,7 +227,8 @@ async function awardRobloxMilestones(
   );
 
   if (!response.ok) {
-    throw new Error("Could not save Roblox badge-count achievements.");
+    const details = await response.text();
+    throw new Error(`Could not save Roblox badge-count achievements (${response.status}): ${details.slice(0, 500)}`);
   }
 
   const awarded = await response.json() as unknown[];
@@ -1125,9 +1126,11 @@ export default {
                   requirement_value: achievement.requirement_value,
                 }))
             );
-          } catch {
+          } catch (err) {
+            const details = err instanceof Error ? err.message : "Unknown milestone check error.";
             return json({
-              error: "Could not check Roblox badge-count milestones. Please try again later.",
+              error: "Could not check Roblox badge-count milestones.",
+              details: details.slice(0, 700),
             }, 502, origin);
           }
         }
