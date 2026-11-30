@@ -336,3 +336,115 @@ button:active{transform:scale(.985)}
     animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;
   }
 }
+
+
+/* MIZAKI GLOBAL VISUAL REFRESH — LIQUID GLASS */
+:root{
+  --glass-bg:rgba(20,19,27,.66);
+  --glass-strong:rgba(25,23,34,.82);
+  --glass-border:rgba(255,255,255,.105);
+  --glass-highlight:rgba(255,255,255,.075);
+  --glass-shadow:0 18px 55px rgba(0,0,0,.22);
+  --ease-ui:cubic-bezier(.2,.75,.25,1);
+}
+html{scroll-padding-top:90px}
+body{position:relative;isolation:isolate;overflow-x:hidden}
+body::before,body::after{
+  content:"";position:fixed;z-index:-1;pointer-events:none;border-radius:50%;
+  filter:blur(75px);opacity:.18;transform:translateZ(0)
+}
+body::before{width:420px;height:420px;top:-170px;right:-120px;background:var(--accent)}
+body::after{width:360px;height:360px;bottom:-190px;left:12%;background:#527ee8;opacity:.09}
+.sidebar,.topbar{
+  background:rgba(12,12,17,.72)!important;
+  -webkit-backdrop-filter:blur(28px) saturate(160%);
+  backdrop-filter:blur(28px) saturate(160%);
+  border-color:var(--glass-border)!important;
+}
+.workspace-switch,.settings-section,.settings-card,.stat-card,.feature-card,
+.info-panel,.edit-profile-card,.profile-preview-card,.loading-card,
+.achievement-card,.roblox-card,.hero-card,.preview-banner{
+  position:relative;isolation:isolate;overflow:hidden;
+  border:1px solid var(--glass-border);
+  box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:blur(22px) saturate(155%);
+  backdrop-filter:blur(22px) saturate(155%);
+}
+.settings-section,.settings-card,.stat-card,.feature-card,.info-panel,
+.edit-profile-card,.profile-preview-card,.loading-card,.achievement-card,
+.roblox-card,.workspace-switch{
+  background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.018)),var(--glass-bg)!important;
+}
+.settings-section::before,.settings-card::before,.stat-card::before,
+.feature-card::before,.info-panel::before,.edit-profile-card::before,
+.profile-preview-card::before,.achievement-card::before,.roblox-card::before,
+.workspace-switch::before{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(125deg,rgba(255,255,255,.11),transparent 28%,transparent 70%,rgba(255,255,255,.035));
+  opacity:.8;z-index:-1;
+}
+.hero-card{
+  border-color:color-mix(in srgb,var(--accent) 34%,transparent);
+  background:linear-gradient(115deg,rgba(28,24,42,.96),rgba(15,18,30,.88))!important;
+  box-shadow:0 25px 80px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.13);
+}
+.hero-card::after{
+  content:"";position:absolute;inset:-45% -15% auto auto;width:65%;height:180%;
+  background:linear-gradient(110deg,transparent,rgba(255,255,255,.075),transparent);
+  transform:rotate(18deg);pointer-events:none;
+}
+button,.nav-link,a,.settings-card,.stat-card,.feature-card,.achievement-card{
+  transition:transform .22s var(--ease-ui),background .22s ease,border-color .22s ease,
+  box-shadow .22s ease,color .22s ease,filter .22s ease;
+}
+button:not(:disabled):hover{filter:brightness(1.08)}
+.nav-link{border:1px solid transparent}
+.nav-link:hover{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.07);transform:translateX(3px)}
+.nav-link.active{background:linear-gradient(100deg,color-mix(in srgb,var(--accent) 20%,transparent),color-mix(in srgb,var(--accent) 7%,transparent));border-color:color-mix(in srgb,var(--accent) 28%,transparent)}
+.settings-card:hover,.stat-card:hover,.feature-card:hover,.achievement-card:hover{
+  transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 42%,var(--glass-border));
+  box-shadow:0 22px 55px rgba(0,0,0,.28),0 0 24px color-mix(in srgb,var(--accent) 8%,transparent);
+}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
+  outline:2px solid var(--accent);outline-offset:3px
+}
+input,textarea,select,.text-input,.field-wrap{
+  border-color:rgba(255,255,255,.13);
+  transition:border-color .2s ease,box-shadow .2s ease,background .2s ease
+}
+input:focus,textarea:focus,.text-input:focus,.field-wrap:focus-within{
+  border-color:var(--accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 17%,transparent)
+}
+.theme-option{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.theme-option.selected{background:color-mix(in srgb,var(--accent) 10%,var(--glass-strong))}
+.settings-switch{cursor:pointer}
+.settings-switch:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.auth-card,.auth-panel,.verification-card{
+  background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.018)),rgba(17,17,23,.82)!important;
+  border:1px solid var(--glass-border)!important;
+  box-shadow:0 28px 90px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.1);
+  -webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);
+}
+:root[data-theme="light"]{
+  --glass-bg:rgba(255,255,255,.72);--glass-strong:rgba(255,255,255,.9);
+  --glass-border:rgba(35,30,55,.12);--glass-highlight:rgba(255,255,255,.7);
+  --glass-shadow:0 16px 45px rgba(45,40,70,.09);
+}
+:root[data-theme="light"] .sidebar,:root[data-theme="light"] .topbar{
+  background:rgba(255,255,255,.72)!important;
+}
+:root[data-theme="light"] .settings-section,:root[data-theme="light"] .settings-card,
+:root[data-theme="light"] .stat-card,:root[data-theme="light"] .feature-card,
+:root[data-theme="light"] .info-panel,:root[data-theme="light"] .edit-profile-card,
+:root[data-theme="light"] .profile-preview-card,:root[data-theme="light"] .workspace-switch{
+  background:linear-gradient(145deg,rgba(255,255,255,.9),rgba(255,255,255,.55))!important;
+}
+:root[data-theme="light"] .hero-card{background:linear-gradient(115deg,#f0eaff,#eaf1ff)!important}
+@media(max-width:760px){
+  body::before{width:260px;height:260px;filter:blur(55px)}
+  .settings-section,.settings-card,.stat-card,.feature-card,.info-panel,
+  .edit-profile-card,.profile-preview-card{backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px)}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
