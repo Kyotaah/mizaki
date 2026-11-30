@@ -10,6 +10,7 @@ type Achievement = {
   category: string;
   rarity: string;
   icon: string;
+  requirement_type: string;
   requirement_value: { count?: number };
 };
 
@@ -26,6 +27,7 @@ type SecretAchievement = {
 type AchievementCard = Achievement & {
   progress: number;
   goal: number;
+  progressTracked: boolean;
   unlocked: boolean;
 };
 
@@ -106,7 +108,7 @@ export function Achievements() {
             supabase
               .from("achievement_definitions")
               .select(
-                "id, name, description, category, rarity, icon, requirement_value"
+                "id, name, description, category, rarity, icon, requirement_type, requirement_value"
               )
               .eq("is_active", true)
               .order("sort_order"),
@@ -169,6 +171,7 @@ export function Achievements() {
             ...item,
             progress: progressMap.get(item.id) || 0,
             goal,
+            progressTracked: item.requirement_type === "roblox_badge_count",
             unlocked: unlockedIds.has(item.id),
           };
         });
@@ -183,6 +186,7 @@ export function Achievements() {
               requirement_value: {},
               progress: 1,
               goal: 1,
+              progressTracked: false,
               unlocked: true,
             }));
 
@@ -351,7 +355,11 @@ export function Achievements() {
               <span>
                 {item.unlocked
                   ? "UNLOCKED"
-                  : `${item.progress.toLocaleString()} / ${item.goal.toLocaleString()}`}
+                  : item.progressTracked
+                    ? `${item.progress.toLocaleString()} / ${item.goal.toLocaleString()}`
+                    : item.requirement_type === "manual"
+                      ? "AWARDED BY STAFF"
+                      : "COMPLETE REQUIREMENT"}
               </span>
               {item.unlocked ? (
                 <Award size={15} />
@@ -360,7 +368,7 @@ export function Achievements() {
               )}
             </div>
 
-            {!item.unlocked && (
+            {!item.unlocked && item.progressTracked && (
               <div className="achievement-progress-track small">
                 <i
                   style={{
