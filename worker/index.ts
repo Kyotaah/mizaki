@@ -257,6 +257,26 @@ async function awardRobloxMilestones(
     Number(robloxUserId),
     env.ROBLOX_API_KEY
   );
+  const progressResponse = await supabaseRequest(
+    env,
+    "achievement_progress?on_conflict=user_id,achievement_id",
+    "POST",
+    milestones.map((achievement) => ({
+      user_id: memberId,
+      achievement_id: achievement.id,
+      current_value: badgeCount,
+      updated_at: new Date().toISOString(),
+    })),
+    "resolution=merge-duplicates,return=minimal"
+  );
+
+  if (!progressResponse.ok) {
+    const details = await progressResponse.text();
+    throw new Error(
+      `Could not save Roblox badge-count progress (${progressResponse.status}): ${details.slice(0, 500)}`
+    );
+  }
+
   const eligible = milestones.filter(
     (achievement) => badgeCount >= Number(achievement.requirement_value.count)
   );
