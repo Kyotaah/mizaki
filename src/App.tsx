@@ -6,6 +6,7 @@ import { supabase } from "./lib/supabase";
 import { getDemoSession, sessionFromSupabase, type AppSession } from "./lib/auth";
 import { Shell } from "./components/Shell";
 import { AuthPage } from "./pages/AuthPage";
+import { VerificationPage } from "./pages/VerificationPage";
 import { Dashboard } from "./pages/Dashboard";
 import { Profile } from "./pages/Profile";
 import { Settings } from "./pages/Settings";
@@ -46,6 +47,7 @@ export default function App() {
 
   return (
     <Routes>
+      <Route path="/auth/verify" element={<VerificationPage />} />
       <Route
         path="/auth"
         element={session ? <Navigate to="/" replace /> : <AuthPage />}
