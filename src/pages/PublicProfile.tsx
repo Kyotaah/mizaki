@@ -29,6 +29,7 @@ type RobloxPresence = {
   lastLocation: string | null;
   gameName: string | null;
   gameUrl: string | null;
+  gameThumbnailUrl?: string | null;
 };
 
 type PublicAchievement = {
@@ -231,6 +232,7 @@ export function PublicProfile() {
             lastLocation: null,
             gameName: null,
             gameUrl: null,
+            gameThumbnailUrl: null,
           });
         }
       }
@@ -379,14 +381,26 @@ export function PublicProfile() {
               <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#a77be8" }} /> Creating in Roblox Studio
             </div>
           ) : (
-            <div style={{ display: "flex", alignItems: "center", gap: 9, flexWrap: "wrap", color: "#b9e8c5", fontSize: 14 }}>
-              <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#55c879" }} />
-              <span>Playing {robloxPresence.gameName || robloxPresence.lastLocation || "a Roblox experience"}</span>
-              {robloxPresence.gameUrl && (
-                <a href={robloxPresence.gameUrl} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#d9baff", textDecoration: "none", fontWeight: 700 }}>
-                  View game <ExternalLink size={13} />
-                </a>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", color: "#b9e8c5", fontSize: 14 }}>
+              {robloxPresence.gameThumbnailUrl && (
+                <img
+                  src={robloxPresence.gameThumbnailUrl}
+                  alt=""
+                  loading="lazy"
+                  style={{ width: 76, height: 76, borderRadius: 12, objectFit: "cover", border: "1px solid rgba(180,150,210,.2)" }}
+                />
               )}
+              <div style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#55c879" }} />
+                  <span>Playing {robloxPresence.gameName || robloxPresence.lastLocation || "a Roblox experience"}</span>
+                </div>
+                {robloxPresence.gameUrl && (
+                  <a href={robloxPresence.gameUrl} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#d9baff", textDecoration: "none", fontWeight: 700 }}>
+                    View game <ExternalLink size={13} />
+                  </a>
+                )}
+              </div>
             </div>
           )}
         </section>
