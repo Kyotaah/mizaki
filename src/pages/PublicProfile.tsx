@@ -18,6 +18,10 @@ type RobloxPublicData = {
   avatarUrl: string | null;
   profileUrl: string;
   hasVerifiedBadge: boolean;
+  created: string | null;
+  friendsCount: number | null;
+  followersCount: number | null;
+  followingCount: number | null;
 };
 
 type PublicAchievement = {
@@ -286,6 +290,26 @@ export function PublicProfile() {
             <div style={{ color: "#81788d", fontSize: 11, marginTop: 5 }}>ROBLOX ID: {profile.roblox_user_id}</div>
           </div>
           <a href={`https://www.roblox.com/users/${profile.roblox_user_id}/profile`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "11px 14px", borderRadius: 10, background: "#342044", color: "#e8d5ff", textDecoration: "none", fontWeight: 700, fontSize: 12 }}>Roblox profile <ExternalLink size={14} /></a>
+          {robloxPlayer && (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(115px, 1fr))", gap: 10, width: "100%", marginTop: 8 }}>
+              {[
+                ["FRIENDS", robloxPlayer.friendsCount],
+                ["FOLLOWERS", robloxPlayer.followersCount],
+                ["FOLLOWING", robloxPlayer.followingCount],
+              ].map(([label, value]) => (
+                <div key={String(label)} style={{ padding: "12px 14px", borderRadius: 11, background: "rgba(12,10,18,.55)", border: "1px solid rgba(180,150,210,.14)" }}>
+                  <div style={{ color: "#a99bb8", fontSize: 10, fontWeight: 800, letterSpacing: 1 }}>{label}</div>
+                  <div style={{ color: "#f0e8f7", fontSize: 19, fontWeight: 800, marginTop: 4 }}>{typeof value === "number" ? value.toLocaleString() : "—"}</div>
+                </div>
+              ))}
+              {robloxPlayer.created && (
+                <div style={{ padding: "12px 14px", borderRadius: 11, background: "rgba(12,10,18,.55)", border: "1px solid rgba(180,150,210,.14)" }}>
+                  <div style={{ color: "#a99bb8", fontSize: 10, fontWeight: 800, letterSpacing: 1 }}>JOINED ROBLOX</div>
+                  <div style={{ color: "#f0e8f7", fontSize: 14, fontWeight: 800, marginTop: 7 }}>{new Date(robloxPlayer.created).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
 
