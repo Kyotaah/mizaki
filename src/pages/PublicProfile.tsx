@@ -352,7 +352,7 @@ export function PublicProfile() {
             <div style={{ color: "#aaa1b8", fontSize: 14 }}>Presence unavailable or hidden by Roblox privacy settings.</div>
           ) : robloxPresence.status === "offline" ? (
             <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#aaa1b8", fontSize: 14 }}>
-              <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#777" }} /> Offline
+              <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#777" }} /> Offline or presence not shared
             </div>
           ) : robloxPresence.status === "online" ? (
             <div style={{ display: "flex", alignItems: "center", gap: 9, color: "#b9e8c5", fontSize: 14 }}>
