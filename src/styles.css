@@ -713,3 +713,79 @@ input:focus,textarea:focus,.text-input:focus,.field-wrap:focus-within{
   .welcome-spark { width:33px; height:33px; }
   .stats-grid { grid-template-columns:minmax(0,1fr); }
 }
+
+
+/* MIZAKI MOTION PASS — SUBTLE, RESPONSIVE INTERACTIONS */
+@keyframes mizaki-page-in {
+  from { opacity:0; transform:translateY(9px); filter:blur(2px); }
+  to { opacity:1; transform:translateY(0); filter:blur(0); }
+}
+@keyframes mizaki-soft-pulse {
+  0%,100% { box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent); }
+  50% { box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 9%,transparent); }
+}
+@keyframes mizaki-shimmer {
+  from { background-position:180% 0; }
+  to { background-position:-180% 0; }
+}
+.page-content {
+  animation:mizaki-page-in .42s cubic-bezier(.2,.7,.2,1) both;
+}
+button, .nav-link, .icon-button, .hero-link, a,
+.theme-option, .feature-card, .stat-card, .achievement-card,
+.settings-card, .workspace-switch {
+  transition:
+    transform .22s cubic-bezier(.2,.7,.2,1),
+    background-color .22s ease,
+    border-color .22s ease,
+    box-shadow .22s ease,
+    color .18s ease,
+    opacity .18s ease;
+}
+button:not(:disabled):active, .icon-button:active, .hero-link:active {
+  transform:translateY(1px) scale(.975);
+}
+button:disabled { cursor:not-allowed; opacity:.58; }
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+}
+.feature-card:hover, .stat-card:hover, .achievement-card:hover,
+.settings-card:hover {
+  transform:translateY(-3px);
+  border-color:color-mix(in srgb,var(--accent) 32%,var(--glass-border, #30303a));
+  box-shadow:0 14px 34px rgba(0,0,0,.16);
+}
+.nav-link:not(.nav-disabled):hover { transform:translateX(3px); }
+.brand-mark:hover { animation:mizaki-soft-pulse 1.4s ease-in-out infinite; }
+.hero-m { animation:mizaki-soft-pulse 4s ease-in-out infinite; }
+input, textarea, select {
+  transition:border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+::selection { background:color-mix(in srgb,var(--accent) 35%,transparent); color:inherit; }
+@media (prefers-reduced-motion:reduce) {
+  .page-content { animation:none!important; }
+  .hero-m, .brand-mark { animation:none!important; }
+  button, .nav-link, .icon-button, .hero-link, a,
+  .theme-option, .feature-card, .stat-card, .achievement-card,
+  .settings-card, .workspace-switch { transition:none!important; }
+}
+:root[data-reduced-motion="true"] .page-content,
+:root[data-reduced-motion="true"] .hero-m,
+:root[data-reduced-motion="true"] .brand-mark { animation:none!important; }
+:root[data-reduced-motion="true"] button,
+:root[data-reduced-motion="true"] .nav-link,
+:root[data-reduced-motion="true"] .icon-button,
+:root[data-reduced-motion="true"] .hero-link,
+:root[data-reduced-motion="true"] a,
+:root[data-reduced-motion="true"] .theme-option,
+:root[data-reduced-motion="true"] .feature-card,
+:root[data-reduced-motion="true"] .stat-card,
+:root[data-reduced-motion="true"] .achievement-card,
+:root[data-reduced-motion="true"] .settings-card,
+:root[data-reduced-motion="true"] .workspace-switch { transition:none!important; }
+@media (max-width:760px) {
+  .page-content { animation-duration:.28s; }
+  .feature-card:hover, .stat-card:hover, .achievement-card:hover,
+  .settings-card:hover { transform:none; }
+}
