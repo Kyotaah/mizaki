@@ -231,3 +231,24 @@
 .signup-benefits>div{display:flex;align-items:center;gap:10px;color:#c6c1cf;font-size:11px}
 .signup-benefits svg{color:#9bd9b2;flex:none}
 @media(max-width:760px){.auth-form-side{padding:24px 20px}.auth-mobile-brand{margin-bottom:30px}.auth-card{width:100%;max-width:420px}.auth-card-heading p{line-height:1.7}.signup-welcome-mark{margin-bottom:21px}}
+
+
+/* MIZAKI EMAIL VERIFICATION CHECKER */
+.verification-page{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 35%,#241e30 0%,#101014 48%,#09090b 82%)}
+.verification-card{width:min(100%,440px);padding:38px 34px;text-align:center;background:#121216;border:1px solid #302b39;border-radius:22px;box-shadow:0 24px 90px #0007}
+.verification-brand{display:flex;align-items:center;justify-content:center;gap:11px;margin-bottom:38px}
+.verification-brand b{font:800 15px Manrope;letter-spacing:2.4px}
+.verification-emblem{width:82px;height:82px;margin:0 auto 24px;border-radius:26px;display:grid;place-items:center;background:#211d2a;border:1px solid #40354f;color:#c3b0f5}
+.verification-emblem.success{background:#17251e;border-color:#345440;color:#8fddb0}
+.verification-emblem.error{background:#291b20;border-color:#5a3540;color:#e5a1ad}
+.verification-card h1{font:750 25px Manrope;letter-spacing:-.8px;margin:12px 0 9px}
+.verification-card>p{font-size:12px;line-height:1.8;color:#a09da8;margin:0 auto;max-width:330px}
+.verification-ready,.verification-wait{display:flex;align-items:center;justify-content:center;gap:8px;margin:22px 0 4px;color:#9bdab5;font-size:10px}
+.verification-wait{color:#aaa3b7}
+.verification-progress{height:4px;background:#29252f;border-radius:9px;overflow:hidden;margin:25px auto 4px;max-width:220px}
+.verification-progress span{display:block;width:38%;height:100%;border-radius:9px;background:#b8a2ff;animation:verification-loading 1.2s ease-in-out infinite alternate}
+.verification-action{width:100%;margin-top:26px;min-height:44px}
+.verification-spin{animation:verification-rotate 1.2s linear infinite}
+@keyframes verification-rotate{to{transform:rotate(360deg)}}
+@keyframes verification-loading{to{transform:translateX(165%)}}
+@media(max-width:480px){.verification-card{padding:30px 22px}.verification-brand{margin-bottom:30px}}
