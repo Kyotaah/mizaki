@@ -591,3 +591,125 @@ input:focus,textarea:focus,.text-input:focus,.field-wrap:focus-within{
   .stat-card{padding:12px}
 }
 
+
+
+/* MIZAKI MOBILE REFINEMENT — MOBILE ONLY */
+@media (max-width: 760px) {
+  html, body, #root { width:100%; max-width:100%; overflow-x:hidden; }
+  body { min-width:320px; }
+  .app-shell, .main-area, .page-content, .inner-page, .dashboard-page,
+  .roblox-page, .admin-studio, .auth-layout, .verification-page {
+    width:100%; min-width:0; max-width:100%;
+  }
+  .main-area { margin-left:0; }
+  .page-content { padding:20px 15px 32px; }
+  .inner-page { margin:0 auto; }
+  .page-heading { gap:12px; align-items:flex-start; margin-bottom:19px; }
+  .page-heading > div:first-child { min-width:0; }
+  .page-heading h1 { font-size:clamp(22px,6vw,27px); overflow-wrap:anywhere; }
+  .page-heading p { line-height:1.6; }
+  .profile-shield { width:38px; height:38px; flex:none; }
+  .topbar { min-width:0; gap:8px; }
+  .breadcrumb { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .breadcrumb strong { overflow:hidden; text-overflow:ellipsis; }
+  .topbar-actions { flex:none; }
+  .mobile-menu { flex:none; }
+  .app-footer { min-width:0; line-height:1.6; }
+  .app-footer > span { max-width:100%; }
+  .footer-status { margin-left:0; }
+  .profile-layout { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .profile-preview-card, .edit-profile-card, .settings-section,
+  .settings-card, .stat-card, .feature-card, .info-panel,
+  .achievement-card, .roblox-card, .admin-section, .admin-gate-card {
+    min-width:0; max-width:100%;
+  }
+  .profile-preview-body { padding-left:16px; padding-right:16px; }
+  .profile-preview-foot { gap:8px; flex-wrap:wrap; }
+  .edit-profile-card { padding:16px; }
+  .text-input, .field-wrap, .admin-input, .admin-textarea,
+  .achievement-search input { min-width:0; max-width:100%; }
+  input, textarea, select { max-width:100%; }
+  .primary-button, .auth-submit, .preview-button { min-height:42px; }
+  .settings-section { padding:16px; }
+  .settings-card { align-items:flex-start; }
+  .settings-copy { min-width:0; }
+  .settings-copy p { line-height:1.6; overflow-wrap:anywhere; }
+  .theme-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .theme-option { min-width:0; }
+  .theme-option-copy small { white-space:normal; }
+  .accent-options { flex-wrap:wrap; }
+  .achievement-summary { min-width:0; }
+  .achievement-toolbar { min-width:0; }
+  .achievement-search { min-width:0; }
+  .achievement-categories { overflow:visible; }
+  .achievement-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .achievement-card { overflow-wrap:anywhere; }
+  .achievement-card-bottom { gap:8px; flex-wrap:wrap; }
+  .admin-top, .admin-heading, .admin-toolbar, .admin-section-head {
+    min-width:0; flex-wrap:wrap; gap:10px;
+  }
+  .admin-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .admin-form-grid { grid-template-columns:minmax(0,1fr); }
+  .admin-field, .admin-field.full { min-width:0; width:100%; }
+  .admin-achievement, .admin-member { min-width:0; flex-wrap:wrap; }
+  .admin-achievement-info, .admin-member-name { min-width:0; overflow-wrap:anywhere; }
+  .admin-achievement-actions { margin-left:auto; }
+  .auth-layout { min-height:100svh; }
+  .auth-form-side { width:100%; min-width:0; padding:22px 16px; }
+  .auth-card { min-width:0; width:100%; }
+  .auth-card-heading h2 { overflow-wrap:anywhere; }
+  .auth-card form { min-width:0; }
+  .auth-card form label { line-height:1.5; }
+  .field-wrap { width:100%; }
+  .auth-bottom-note { position:static; margin:24px 0 0; text-align:center; }
+  .verification-page { min-height:100svh; padding:16px; }
+  .verification-card { width:100%; max-width:440px; min-width:0; padding:28px 20px; }
+  .verification-card h1 { overflow-wrap:anywhere; }
+  .preview-banner { min-width:0; }
+  .preview-banner > div:nth-child(2) { min-width:0; }
+  .preview-banner p { line-height:1.6; }
+  .rb-search, .rb-actions { width:100%; max-width:100%; }
+  .rb-search { flex-wrap:wrap; }
+  .rb-result, .rb-linked, .rb-empty { min-width:0; max-width:100%; }
+  .rb-result-top, .rb-actions { flex-wrap:wrap; }
+  .rb-player, .rb-meta { min-width:0; flex-wrap:wrap; }
+  .rb-name, .rb-display, .rb-id { overflow-wrap:anywhere; }
+  .hero-card { min-width:0; }
+  .hero-copy { min-width:0; max-width:82%; }
+  .hero-copy h2 { overflow-wrap:anywhere; }
+  .welcome-row { min-width:0; gap:10px; }
+  .welcome-row > div:first-child { min-width:0; }
+  .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .feature-grid, .bottom-grid { grid-template-columns:minmax(0,1fr); }
+  .section-heading { min-width:0; gap:10px; }
+  .section-heading > * { min-width:0; }
+  button, .nav-link { touch-action:manipulation; }
+}
+
+@media (max-width: 420px) {
+  .page-content { padding-left:12px; padding-right:12px; }
+  .topbar { padding-left:10px; padding-right:10px; }
+  .breadcrumb { font-size:9px; }
+  .welcome-row h1 { font-size:23px; }
+  .hero-card { padding:22px 16px; }
+  .hero-copy { max-width:92%; }
+  .hero-copy h2 { font-size:29px; letter-spacing:-1.5px; }
+  .hero-art { right:-72px; opacity:.2; }
+  .stats-grid { gap:8px; }
+  .stat-card { padding:11px; }
+  .achievement-grid { grid-template-columns:minmax(0,1fr); }
+  .achievement-summary-copy strong { font-size:23px; }
+  .settings-card { padding:12px; gap:9px; }
+  .settings-icon { width:32px; height:32px; }
+  .coming-label { white-space:normal; text-align:center; }
+  .admin-stats { grid-template-columns:minmax(0,1fr); }
+  .auth-form-side { padding:18px 13px; }
+  .auth-mobile-brand { margin-bottom:24px; }
+}
+
+@media (max-width: 350px) {
+  .breadcrumb span, .breadcrumb b { display:none; }
+  .topbar-actions { gap:4px; }
+  .welcome-spark { width:33px; height:33px; }
+  .stats-grid { grid-template-columns:minmax(0,1fr); }
+}
