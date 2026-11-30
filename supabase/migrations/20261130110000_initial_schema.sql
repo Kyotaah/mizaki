@@ -126,7 +126,7 @@ create index achievement_definitions_category_idx
 create index achievement_progress_user_idx
   on public.achievement_progress using btree (user_id);
 
-create index profiles_roblox_user_id_unique
+create unique index profiles_roblox_user_id_unique
   on public.profiles using btree (roblox_user_id)
   where roblox_user_id is not null;
 
