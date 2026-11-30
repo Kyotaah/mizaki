@@ -304,3 +304,35 @@
 .settings-switch.on i{transform:translateX(16px)}
 :root[data-reduced-motion="true"] *, :root[data-reduced-motion="true"] *::before, :root[data-reduced-motion="true"] *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 @media(max-width:760px){.theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-section{padding:15px}.settings-section-heading{align-items:flex-start;flex-direction:column}.settings-section-heading .settings-value{font-size:7px}}
+
+/* MIZAKI MOTION + LIQUID GLASS */
+:root{--motion-fast:180ms;--motion-smooth:260ms}
+button,.settings-card,.settings-section,.feature-card,.stat-card,.info-panel,.profile-preview-card,.nav-link{
+  transition:background-color var(--motion-smooth) ease,border-color var(--motion-smooth) ease,color var(--motion-smooth) ease,box-shadow var(--motion-smooth) ease,transform var(--motion-fast) ease;
+}
+button:active{transform:scale(.985)}
+:root[data-glass-effects="true"] .sidebar,
+:root[data-glass-effects="true"] .topbar,
+:root[data-glass-effects="true"] .settings-section,
+:root[data-glass-effects="true"] .settings-card,
+:root[data-glass-effects="true"] .feature-card,
+:root[data-glass-effects="true"] .stat-card,
+:root[data-glass-effects="true"] .info-panel,
+:root[data-glass-effects="true"] .profile-preview-card{
+  backdrop-filter:blur(16px) saturate(135%);
+  -webkit-backdrop-filter:blur(16px) saturate(135%);
+  box-shadow:0 10px 34px rgba(0,0,0,.12);
+}
+:root[data-glass-effects="true"] .settings-section,
+:root[data-glass-effects="true"] .settings-card{
+  background:color-mix(in srgb,var(--panel) 88%,transparent);
+}
+:root[data-glass-effects="true"] body{
+  background-image:radial-gradient(ellipse at 12% 8%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 38%);
+}
+:root[data-reduced-motion="true"] button:active{transform:none}
+@media(prefers-reduced-motion:reduce){
+  :root:not([data-reduced-motion="false"]) *, :root:not([data-reduced-motion="false"]) *::before, :root:not([data-reduced-motion="false"]) *::after{
+    animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;
+  }
+}
