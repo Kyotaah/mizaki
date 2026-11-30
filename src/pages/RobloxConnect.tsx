@@ -25,9 +25,26 @@ interface LinkedAccount {
   roblox_verified_at: string;
 }
 
+interface RobloxActivity {
+  status: "offline" | "online" | "in_game" | "in_studio" | "unavailable";
+  lastLocation: string | null;
+  gameName: string | null;
+  gameUrl: string | null;
+  gameThumbnailUrl?: string | null;
+  playing?: number | null;
+  maxPlayers?: number | null;
+  visits?: number | null;
+  gameDescription?: string | null;
+  creatorName?: string | null;
+  genre?: string | null;
+}
+
 export function RobloxConnect() {
   const [username, setUsername] = useState("");
   const [player, setPlayer] = useState<RobloxPlayer | null>(null);
+  const [activity, setActivity] = useState<RobloxActivity | null>(null);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityUpdatedAt, setActivityUpdatedAt] = useState<Date | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [code, setCode] = useState("");
@@ -52,12 +69,51 @@ export function RobloxConnect() {
         .maybeSingle();
 
       if (data?.roblox_user_id) {
-        setLinked(data as LinkedAccount);
+        const account = data as LinkedAccount;
+        setLinked(account);
+        try {
+          const response = await fetch(`/api/roblox/user?username=${encodeURIComponent(account.roblox_username)}`);
+          if (response.ok) setPlayer(await response.json() as RobloxPlayer);
+        } catch {
+          // The linked account summary remains available if Roblox is temporarily unavailable.
+        }
       }
     }
 
     loadLinked();
   }, []);
+
+  useEffect(() => {
+    if (!player?.id) {
+      setActivity(null);
+      return;
+    }
+
+    let cancelled = false;
+    async function loadActivity() {
+      setActivityLoading(true);
+      try {
+        const response = await fetch(`/api/roblox/presence?userId=${encodeURIComponent(player!.id)}`, { cache: "no-store" });
+        if (!response.ok) throw new Error("Activity unavailable");
+        const data = await response.json() as RobloxActivity;
+        if (!cancelled) {
+          setActivity(data);
+          setActivityUpdatedAt(new Date());
+        }
+      } catch {
+        if (!cancelled) setActivity({ status: "unavailable", lastLocation: null, gameName: null, gameUrl: null });
+      } finally {
+        if (!cancelled) setActivityLoading(false);
+      }
+    }
+
+    loadActivity();
+    const interval = window.setInterval(loadActivity, 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [player?.id]);
 
   useEffect(() => {
     if (!expiresAt) {
@@ -279,6 +335,33 @@ export function RobloxConnect() {
                 View Roblox profile <ExternalLink size={15} />
               </a>
             </div>
+          </section>
+
+          <section className="rb-verify" style={{ marginTop: -8 }}>
+            <h2><Gamepad2 size={20} /> Roblox Activity</h2>
+            {activityLoading && !activity && <p>Loading live Roblox activity…</p>}
+            {!activity || activity.status === "unavailable" ? (
+              <p>Presence is unavailable or hidden by Roblox privacy settings.</p>
+            ) : activity.status === "offline" ? (
+              <p>⚪ Offline or presence not shared.</p>
+            ) : activity.status === "online" ? (
+              <p style={{ color: "#a6e6bd" }}>🟢 Online</p>
+            ) : activity.status === "in_studio" ? (
+              <p style={{ color: "#d9baff" }}>🟣 Creating in Roblox Studio</p>
+            ) : (
+              <div style={{ display: "flex", gap: 15, alignItems: "flex-start", flexWrap: "wrap" }}>
+                {activity.gameThumbnailUrl && <img src={activity.gameThumbnailUrl} alt="" loading="lazy" style={{ width: 112, height: 112, borderRadius: 14, objectFit: "cover" }} />}
+                <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+                  <p style={{ color: "#a6e6bd", marginTop: 0 }}>🟢 Playing <strong>{activity.gameName || activity.lastLocation || "a Roblox experience"}</strong></p>
+                  {activity.gameUrl && <a className="rb-profile-link" href={activity.gameUrl} target="_blank" rel="noreferrer">View game <ExternalLink size={14} /></a>}
+                  {(activity.playing !== null && activity.playing !== undefined) && <p>👥 {activity.playing.toLocaleString()} playing now{typeof activity.maxPlayers === "number" ? ` · ${activity.maxPlayers.toLocaleString()} max per server` : ""}</p>}
+                  {typeof activity.visits === "number" && <p>▶ {activity.visits.toLocaleString()} visits</p>}
+                  {(activity.creatorName || activity.genre) && <p>{activity.creatorName ? `By ${activity.creatorName}` : ""}{activity.creatorName && activity.genre ? " · " : ""}{activity.genre || ""}</p>}
+                  {activity.gameDescription && <p style={{ whiteSpace: "pre-wrap" }}>{activity.gameDescription.length > 220 ? `${activity.gameDescription.slice(0, 220).trim()}…` : activity.gameDescription}</p>}
+                </div>
+              </div>
+            )}
+            <small style={{ color: "#82788f" }}>{activityUpdatedAt ? `Auto-refreshes every 60 seconds · Updated ${activityUpdatedAt.toLocaleTimeString()}` : "Auto-refreshes every 60 seconds"}</small>
           </section>
 
           {!linked && (
