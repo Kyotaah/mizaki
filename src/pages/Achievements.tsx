@@ -183,6 +183,7 @@ export function Achievements() {
             .filter((item) => !regularIds.has(item.id))
             .map((item) => ({
               ...item,
+              requirement_type: "manual",
               requirement_value: {},
               progress: 1,
               goal: 1,
