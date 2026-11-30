@@ -137,6 +137,59 @@ const BUILT_IN_ICONS = [
   "🔥", "👑", "🚀", "🎮", "🌟", "🏅",
 ];
 
+
+type DropdownOption = { value: string; label: string };
+
+function CustomDropdown({
+  value,
+  onChange,
+  options,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: DropdownOption[];
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((option) => option.value === value);
+
+  return (
+    <div className="admin-dropdown">
+      <button
+        type="button"
+        className="admin-dropdown-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span>{selected?.label || placeholder || "Choose an option..."}</span>
+        <ChevronDown size={15} />
+      </button>
+      {open && (
+        <div className="admin-dropdown-menu" role="listbox">
+          {options.map((option) => (
+            <button
+              type="button"
+              role="option"
+              aria-selected={value === option.value}
+              className={`admin-dropdown-option ${value === option.value ? "selected" : ""}`}
+              key={option.value}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
+            >
+              {option.label}
+              {value === option.value && <Check size={13} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Admin() {
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -675,7 +728,7 @@ export function Admin() {
       flex-wrap: wrap;
       margin-bottom: 14px;
     }
-    .admin-input, .admin-select, .admin-textarea {
+    .admin-input, .admin-textarea {
       width: 100%;
       box-sizing: border-box;
       background: #0e0d12;
@@ -687,8 +740,33 @@ export function Admin() {
       font: inherit;
       font-size: 11px;
     }
-    .admin-input:focus, .admin-select:focus, .admin-textarea:focus {
+    .admin-input:focus, .admin-textarea:focus {
       border-color: #a78bfa;
+    }
+    .admin-dropdown { position: relative; width: 100%; }
+    .admin-dropdown-trigger {
+      width: 100%; min-height: 39px; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px; padding: 10px 12px;
+      border: 1px solid #383341; border-radius: 8px; background: #0e0d12;
+      color: #f2eff8; font: inherit; font-size: 11px; text-align: left; cursor: pointer;
+    }
+    .admin-dropdown-trigger:focus-visible, .admin-dropdown-option:focus-visible {
+      outline: 2px solid #a78bfa; outline-offset: 2px;
+    }
+    .admin-dropdown-menu {
+      position: absolute; z-index: 30; top: calc(100% + 5px); left: 0; right: 0;
+      max-height: 230px; overflow-y: auto; padding: 5px;
+      border: 1px solid #494052; border-radius: 10px; background: #191620;
+      box-shadow: 0 12px 30px #0009;
+    }
+    .admin-dropdown-option {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 10px; border: 0; border-radius: 7px;
+      background: transparent; color: #e9e4f1; font: inherit; font-size: 11px;
+      text-align: left; cursor: pointer;
+    }
+    .admin-dropdown-option:hover, .admin-dropdown-option.selected {
+      background: #30283e; color: #d4c2ff;
     }
     .admin-search {
       flex: 1;
@@ -1294,21 +1372,11 @@ export function Admin() {
 
               <div className="admin-field">
                 <label>Rarity</label>
-                <select
-                  className="admin-select"
+                <CustomDropdown
                   value={form.rarity}
-                  onChange={(event) =>
-                    updateForm("rarity", event.target.value)
-                  }
-                >
-                  <option>Common</option>
-                  <option>Uncommon</option>
-                  <option>Rare</option>
-                  <option>Epic</option>
-                  <option>Legendary</option>
-                  <option>Mythical</option>
-                  <option>Secret</option>
-                </select>
+                  onChange={(value) => updateForm("rarity", value)}
+                  options={["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythical", "Secret"].map((value) => ({ value, label: value }))}
+                />
               </div>
 
               <div className="admin-field full">
@@ -1378,33 +1446,29 @@ export function Admin() {
 
               <div className="admin-field">
                 <label>Requirement type</label>
-                <select
-                  className="admin-select"
+                <CustomDropdown
                   value={form.requirement_type}
-                  onChange={(event) =>
-                    updateForm("requirement_type", event.target.value)
-                  }
-                >
-                  <option value="manual">Manual</option>
-                  <option value="account_created">Account created</option>
-                  <option value="profile_complete">Profile complete</option>
-                  <option value="roblox_linked">Roblox linked</option>
-                  <option value="roblox_badge_count">Roblox badge count</option>
-                </select>
+                  onChange={(value) => updateForm("requirement_type", value)}
+                  options={[
+                    { value: "manual", label: "Manual" },
+                    { value: "account_created", label: "Account created" },
+                    { value: "profile_complete", label: "Profile complete" },
+                    { value: "roblox_linked", label: "Roblox linked" },
+                    { value: "roblox_badge_count", label: "Roblox badge count" },
+                  ]}
+                />
               </div>
 
               <div className="admin-field">
                 <label>Award mode</label>
-                <select
-                  className="admin-select"
+                <CustomDropdown
                   value={form.award_mode}
-                  onChange={(event) =>
-                    updateForm("award_mode", event.target.value)
-                  }
-                >
-                  <option value="automatic">Automatic</option>
-                  <option value="manual">Manual</option>
-                </select>
+                  onChange={(value) => updateForm("award_mode", value)}
+                  options={[
+                    { value: "automatic", label: "Automatic" },
+                    { value: "manual", label: "Manual" },
+                  ]}
+                />
               </div>
 
               <div className="admin-field full">
@@ -1583,36 +1647,29 @@ export function Admin() {
 
             <div className="admin-field">
               <label>Achievement</label>
-              <select
-                className="admin-select"
+              <CustomDropdown
                 value={selectedAchievement}
-                onChange={(event) =>
-                  setSelectedAchievement(event.target.value)
-                }
-              >
-                <option value="">Choose an achievement...</option>
-                {achievements
-                  .filter((item) => item.is_active)
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-              </select>
+                onChange={setSelectedAchievement}
+                placeholder="Choose an achievement..."
+                options={[
+                  { value: "", label: "Choose an achievement..." },
+                  ...achievements
+                    .filter((item) => item.is_active)
+                    .map((item) => ({ value: item.id, label: item.name })),
+                ]}
+              />
             </div>
 
             <div className="admin-field">
               <label>Action</label>
-              <select
-                className="admin-select"
+              <CustomDropdown
                 value={awardMode}
-                onChange={(event) =>
-                  setAwardMode(event.target.value as "award" | "revoke")
-                }
-              >
-                <option value="award">Grant achievement</option>
-                <option value="revoke">Revoke achievement</option>
-              </select>
+                onChange={(value) => setAwardMode(value as "award" | "revoke")}
+                options={[
+                  { value: "award", label: "Grant achievement" },
+                  { value: "revoke", label: "Revoke achievement" },
+                ]}
+              />
             </div>
           </div>
 
