@@ -30,6 +30,12 @@ type RobloxPresence = {
   gameName: string | null;
   gameUrl: string | null;
   gameThumbnailUrl?: string | null;
+  playing?: number | null;
+  maxPlayers?: number | null;
+  visits?: number | null;
+  gameDescription?: string | null;
+  creatorName?: string | null;
+  genre?: string | null;
 };
 
 type PublicAchievement = {
@@ -399,6 +405,24 @@ export function PublicProfile() {
                   <a href={robloxPresence.gameUrl} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#d9baff", textDecoration: "none", fontWeight: 700 }}>
                     View game <ExternalLink size={13} />
                   </a>
+                )}
+                {(robloxPresence.playing !== null && robloxPresence.playing !== undefined) && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 12, color: "#aaa1b8", fontSize: 12 }}>
+                    <span>👥 {robloxPresence.playing.toLocaleString()} playing now{typeof robloxPresence.maxPlayers === "number" ? ` · ${robloxPresence.maxPlayers.toLocaleString()} max per server` : ""}</span>
+                    {typeof robloxPresence.visits === "number" && <span>▶ {robloxPresence.visits.toLocaleString()} visits</span>}
+                  </div>
+                )}
+                {(robloxPresence.creatorName || robloxPresence.genre) && (
+                  <div style={{ color: "#aaa1b8", fontSize: 12 }}>
+                    {robloxPresence.creatorName ? `By ${robloxPresence.creatorName}` : ""}
+                    {robloxPresence.creatorName && robloxPresence.genre ? " · " : ""}
+                    {robloxPresence.genre || ""}
+                  </div>
+                )}
+                {robloxPresence.gameDescription && (
+                  <p style={{ color: "#aaa1b8", fontSize: 12, lineHeight: 1.5, margin: "2px 0 0", maxWidth: 560 }}>
+                    {robloxPresence.gameDescription.length > 220 ? `${robloxPresence.gameDescription.slice(0, 220).trim()}…` : robloxPresence.gameDescription}
+                  </p>
                 )}
               </div>
             </div>
