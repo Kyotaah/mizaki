@@ -213,3 +213,21 @@
   .achievement-toggle{align-self:flex-start}
   .achievement-grid{grid-template-columns:1fr}
 }
+
+/* MIZAKI SIGNUP FLOW */
+.auth-field-help{display:block;margin-top:6px;color:#77727f;font-size:9px;line-height:1.5}
+.at-prefix{font-size:12px;color:#b9a6ed;font-weight:700}
+.field-wrap:has(.at-prefix){gap:10px}
+.password-toggle{display:grid;place-items:center;border:0;background:transparent;color:#8d8996;padding:5px}
+.password-toggle:hover{color:#eee}
+.auth-back-button{display:block;width:100%;border:0;background:transparent;color:#a79bbd;padding:12px 8px 4px;font-size:10px}
+.auth-back-button:hover{color:#eee}
+.auth-back-button:disabled{opacity:.45;cursor:not-allowed}
+.auth-notice{margin-top:12px;padding:10px 11px;border:1px solid #344b3e;background:#17231c;color:#a8dfbd;border-radius:8px;font-size:10px;line-height:1.5}
+.code-field input{letter-spacing:8px;font-size:17px;font-weight:700}
+.signup-welcome{padding-top:5px}
+.signup-welcome-mark{width:76px;height:76px;border-radius:23px;display:grid;place-items:center;margin:5px auto 24px;background:linear-gradient(145deg,#2d263b,#19151f);border:1px solid #45385b;color:#c7b5f5;box-shadow:0 15px 45px #0004}
+.signup-benefits{display:grid;gap:15px;margin:0 0 26px}
+.signup-benefits>div{display:flex;align-items:center;gap:10px;color:#c6c1cf;font-size:11px}
+.signup-benefits svg{color:#9bd9b2;flex:none}
+@media(max-width:760px){.auth-form-side{padding:24px 20px}.auth-mobile-brand{margin-bottom:30px}.auth-card{width:100%;max-width:420px}.auth-card-heading p{line-height:1.7}.signup-welcome-mark{margin-bottom:21px}}
