@@ -448,3 +448,145 @@ input:focus,textarea:focus,.text-input:focus,.field-wrap:focus-within{
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* MIZAKI SHELL + DASHBOARD POLISH */
+.sidebar{
+  padding:24px 14px 15px;
+  background:linear-gradient(180deg,rgba(17,16,23,.92),rgba(10,10,14,.88))!important;
+}
+.sidebar-brand{padding:0 9px}
+.brand-mark{
+  box-shadow:0 5px 18px rgba(184,162,255,.18);
+  transition:transform .25s var(--ease-ui),box-shadow .25s ease;
+}
+.sidebar-brand:hover .brand-mark{transform:rotate(-7deg) scale(1.05);box-shadow:0 8px 25px rgba(184,162,255,.28)}
+.workspace-switch{margin:28px 0 25px;padding:13px}
+.nav-label{margin:0 0 10px 10px}
+.nav-list{gap:5px}
+.nav-link{height:43px;padding:0 12px;border-radius:10px;font-size:11px}
+.nav-link svg{flex:none;opacity:.88}
+.nav-disabled{opacity:.55}
+.sidebar-bottom{margin-top:auto}
+.beta-card{
+  border:1px solid color-mix(in srgb,var(--accent) 20%,var(--glass-border));
+  background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 11%,transparent),rgba(255,255,255,.025));
+  border-radius:13px;padding:13px;margin-bottom:13px;
+}
+.beta-card p{line-height:1.65}
+.user-mini{
+  border-top:1px solid var(--glass-border);margin-top:12px;padding:13px 4px 0;
+}
+.topbar{
+  height:66px;padding:0 clamp(18px,3.2vw,42px);
+  box-shadow:0 8px 28px rgba(0,0,0,.08);
+}
+.breadcrumb{font-size:11px;letter-spacing:.1px}
+.search-pill{
+  width:205px;height:36px;border-radius:10px;
+  background:rgba(255,255,255,.035);border-color:var(--glass-border);
+}
+.search-pill kbd{border-radius:5px;background:rgba(255,255,255,.04)}
+.icon-button{border-radius:10px}
+.top-avatar{
+  border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent);
+}
+.page-content{padding:clamp(22px,3vw,38px) clamp(18px,3.3vw,44px) 48px}
+.app-footer{padding:16px clamp(18px,3.3vw,44px);flex-wrap:wrap}
+.dashboard-page{max-width:1220px}
+.welcome-row{margin-bottom:28px}
+.welcome-row h1{font-size:clamp(27px,3.2vw,38px);letter-spacing:-1.7px}
+.welcome-row h1 span{
+  background:linear-gradient(100deg,#d7caff,var(--accent),#8eb8ff);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.welcome-row p{font-size:13px;line-height:1.65}
+.welcome-spark{
+  width:48px;height:48px;border-radius:15px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 20%,transparent),rgba(255,255,255,.035));
+  box-shadow:inset 0 1px rgba(255,255,255,.1),0 8px 25px rgba(0,0,0,.15);
+}
+.hero-card{
+  min-height:300px;border-radius:22px;padding:clamp(25px,4vw,44px);
+  margin-bottom:42px;
+}
+.hero-copy{max-width:480px}
+.hero-kicker{font-size:9px;letter-spacing:2px}
+.hero-copy h2{font-size:clamp(35px,4.4vw,52px);letter-spacing:-2.4px}
+.hero-copy p{font-size:12px;line-height:1.85}
+.hero-link{
+  border:1px solid rgba(255,255,255,.13);border-radius:9px;
+  padding:10px 13px;background:rgba(255,255,255,.045);
+}
+.hero-link:hover{background:rgba(255,255,255,.1);transform:translateY(-2px)}
+.hero-art{width:260px;height:260px}
+.hero-m{box-shadow:0 0 65px color-mix(in srgb,var(--accent) 25%,transparent)}
+.floating-tag{
+  border:1px solid rgba(255,255,255,.14);border-radius:10px;
+  padding:9px 12px;background:rgba(25,23,35,.62);
+  -webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px);
+  box-shadow:0 12px 28px rgba(0,0,0,.2);
+}
+.section-heading{margin-bottom:17px}
+.section-heading h2{font-size:21px;letter-spacing:-.55px}
+.stats-grid{gap:14px;margin-bottom:42px}
+.stat-card{min-height:145px;border-radius:16px;padding:18px}
+.stat-icon{width:37px;height:37px;border-radius:11px}
+.stat-card>span{font-size:11px}
+.stat-card strong{font-size:29px;letter-spacing:-1px}
+.stat-card small{font-size:10px}
+.feature-grid{gap:14px}
+.feature-card{min-height:180px;border-radius:16px;padding:20px}
+.feature-icon{width:39px;height:39px;border-radius:12px}
+.feature-card h3{font-size:17px}
+.feature-card p{font-size:11px;line-height:1.8}
+.feature-footer{font-size:8px}
+.bottom-grid{gap:14px;margin-top:16px}
+.info-panel{border-radius:16px;padding:21px}
+.panel-title h3,.help-panel h3{font-size:16px}
+.journey-line{gap:20px}
+.help-panel p{font-size:11px;line-height:1.8}
+:root[data-theme="light"] .sidebar{
+  background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(246,245,251,.88))!important;
+}
+:root[data-theme="light"] .search-pill{background:rgba(30,25,50,.035)}
+:root[data-theme="light"] .floating-tag{background:rgba(255,255,255,.7);color:#272333;border-color:rgba(30,25,50,.1)}
+@media(max-width:1050px){
+  .sidebar{width:230px}
+  .main-area{margin-left:230px}
+  .page-content{padding-left:24px;padding-right:24px}
+  .hero-art{right:5%;opacity:.85}
+}
+@media(max-width:760px){
+  .topbar{height:60px;padding:0 15px}
+  .topbar-actions{gap:9px}
+  .search-pill{width:36px;justify-content:center;padding:0;border-radius:10px}
+  .search-pill span,.search-pill kbd{display:none}
+  .breadcrumb{font-size:10px;gap:7px}
+  .page-content{padding:22px 15px 34px}
+  .app-footer{padding:14px 16px;gap:10px;font-size:8px}
+  .welcome-row{align-items:flex-start;margin-bottom:20px}
+  .welcome-row h1{font-size:27px;line-height:1.2}
+  .welcome-row p{max-width:290px;font-size:11px}
+  .hero-card{min-height:260px;padding:25px 21px;margin-bottom:30px}
+  .hero-copy{max-width:78%}
+  .hero-copy h2{font-size:34px}
+  .hero-copy p{max-width:270px;font-size:10px}
+  .hero-art{right:-45px;width:180px;height:180px;opacity:.35}
+  .hero-index{right:17px;bottom:15px}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:32px}
+  .stat-card{min-height:132px;padding:14px}
+  .feature-grid{grid-template-columns:1fr;gap:10px}
+  .feature-card{min-height:160px}
+  .bottom-grid{grid-template-columns:1fr}
+  .section-heading{align-items:flex-start}
+}
+@media(max-width:380px){
+  .welcome-row h1{font-size:23px}
+  .hero-copy{max-width:88%}
+  .hero-copy h2{font-size:29px}
+  .hero-art{opacity:.22}
+  .stats-grid{gap:8px}
+  .stat-card{padding:12px}
+}
