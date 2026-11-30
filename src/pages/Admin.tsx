@@ -1447,7 +1447,7 @@ export function Admin() {
                         updateForm("is_secret", event.target.checked)
                       }
                     />
-                    Secret
+                    Hide until earned (Secret)
                   </label>
                   <label className="admin-check">
                     <input
