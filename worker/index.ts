@@ -151,6 +151,133 @@ async function getRobloxProfile(id: number) {
   };
 }
 
+async function getRobloxBadgeCount(userId: number): Promise<number> {
+  let count = 0;
+  let cursor: string | null = null;
+  let pages = 0;
+
+  do {
+    const params = new URLSearchParams({
+      limit: "100",
+      sortOrder: "Asc",
+    });
+    if (cursor) params.set("cursor", cursor);
+
+    const response = await fetch(
+      `https://badges.roblox.com/v1/users/${userId}/badges?${params.toString()}`
+    );
+
+    if (!response.ok) {
+      throw new Error(`Roblox badge lookup failed (${response.status}).`);
+    }
+
+    const page = await response.json() as {
+      data?: unknown[];
+      nextPageCursor?: string | null;
+    };
+
+    count += page.data?.length || 0;
+    cursor = page.nextPageCursor || null;
+    pages += 1;
+
+    if (pages >= 1000 && cursor) {
+      throw new Error("Roblox badge count exceeded the safe pagination limit.");
+    }
+  } while (cursor);
+
+  return count;
+}
+
+async function awardRobloxMilestones(
+  env: Env,
+  memberId: string,
+  robloxUserId: number | string,
+  definitions: {
+    id: string;
+    requirement_value: Record<string, unknown>;
+  }[]
+): Promise<number> {
+  const milestones = definitions.filter((achievement) => {
+    const target = Number(achievement.requirement_value?.count);
+    return Number.isSafeInteger(target) && target > 0;
+  });
+
+  if (milestones.length === 0) return 0;
+
+  const badgeCount = await getRobloxBadgeCount(Number(robloxUserId));
+  const eligible = milestones.filter(
+    (achievement) => badgeCount >= Number(achievement.requirement_value.count)
+  );
+
+  if (eligible.length === 0) return 0;
+
+  const response = await supabaseRequest(
+    env,
+    "user_achievements?on_conflict=user_id,achievement_id",
+    "POST",
+    eligible.map((achievement) => ({
+      user_id: memberId,
+      achievement_id: achievement.id,
+      metadata: {
+        award_source: "roblox_badge_count",
+        roblox_badge_count: badgeCount,
+      },
+    })),
+    "resolution=ignore-duplicates,return=representation"
+  );
+
+  if (!response.ok) {
+    throw new Error("Could not save Roblox badge-count achievements.");
+  }
+
+  const awarded = await response.json() as unknown[];
+  return awarded.length;
+}
+
+async function runRobloxMilestoneSweep(env: Env): Promise<number> {
+  const [profilesResponse, definitionsResponse] = await Promise.all([
+    supabaseRequest(
+      env,
+      "profiles?select=id,roblox_user_id&roblox_user_id=not.is.null&limit=1000"
+    ),
+    supabaseRequest(
+      env,
+      "achievement_definitions?select=id,requirement_value&requirement_type=eq.roblox_badge_count&award_mode=eq.automatic&is_active=eq.true"
+    ),
+  ]);
+
+  if (!profilesResponse.ok || !definitionsResponse.ok) {
+    throw new Error("Could not load profiles or Roblox milestone definitions.");
+  }
+
+  const profiles = await profilesResponse.json() as {
+    id: string;
+    roblox_user_id: number | string;
+  }[];
+  const definitions = await definitionsResponse.json() as {
+    id: string;
+    requirement_value: Record<string, unknown>;
+  }[];
+
+  if (profiles.length === 0 || definitions.length === 0) return 0;
+
+  let awarded = 0;
+  for (let i = 0; i < profiles.length; i += 5) {
+    const batch = profiles.slice(i, i + 5);
+    const results = await Promise.allSettled(
+      batch.map((profile) =>
+        awardRobloxMilestones(env, profile.id, profile.roblox_user_id, definitions)
+      )
+    );
+
+    for (const result of results) {
+      if (result.status === "fulfilled") awarded += result.value;
+    }
+  }
+
+  return awarded;
+}
+
 function validUsername(value: unknown): value is string {
   return typeof value === "string" &&
     value.length >= 3 &&
@@ -335,6 +462,14 @@ async function supabaseRequest(
 }
 
 export default {
+  async scheduled(
+    _controller: ScheduledController,
+    env: Env,
+    _ctx: ExecutionContext
+  ): Promise<void> {
+    await runRobloxMilestoneSweep(env);
+  },
+
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const origin = url.origin;
@@ -915,7 +1050,7 @@ export default {
           await Promise.all([
             supabaseRequest(
               env,
-              "achievement_definitions?select=id,requirement_type,award_mode,is_active&is_active=eq.true&award_mode=eq.automatic"
+              "achievement_definitions?select=id,requirement_type,requirement_value,award_mode,is_active&is_active=eq.true&award_mode=eq.automatic"
             ),
             supabaseRequest(
               env,
@@ -930,6 +1065,7 @@ export default {
         const definitions = await definitionsResponse.json() as {
           id: string;
           requirement_type: string;
+          requirement_value: Record<string, unknown>;
           award_mode: string;
           is_active: boolean;
         }[];
@@ -961,8 +1097,29 @@ export default {
           return false;
         });
 
+        let robloxBadgeAwards = 0;
+        if (profile?.roblox_user_id) {
+          try {
+            robloxBadgeAwards = await awardRobloxMilestones(
+              env,
+              memberId,
+              profile.roblox_user_id,
+              definitions
+                .filter((achievement) => achievement.requirement_type === "roblox_badge_count")
+                .map((achievement) => ({
+                  id: achievement.id,
+                  requirement_value: achievement.requirement_value,
+                }))
+            );
+          } catch {
+            return json({
+              error: "Could not check Roblox badge-count milestones. Please try again later.",
+            }, 502, origin);
+          }
+        }
+
         if (eligible.length === 0) {
-          return json({ success: true, awarded: 0 }, 200, origin);
+          return json({ success: true, awarded: robloxBadgeAwards }, 200, origin);
         }
 
         const awardResponse = await supabaseRequest(
@@ -984,7 +1141,7 @@ export default {
 
         return json({
           success: true,
-          awarded: awarded.length,
+          awarded: awarded.length + robloxBadgeAwards,
         }, 200, origin);
       }
 
