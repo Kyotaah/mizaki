@@ -24,15 +24,18 @@ export function Settings({ session }: { session: AppSession }) {
   });
   const [accent, setAccent] = useState(() => localStorage.getItem("mizaki-accent") || accents[0].value);
   const [reducedMotion, setReducedMotion] = useState(() => localStorage.getItem("mizaki-reduced-motion") === "true");
+  const [glassEffects, setGlassEffects] = useState(() => localStorage.getItem("mizaki-glass-effects") !== "false");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.setProperty("--accent", accent);
     document.documentElement.dataset.reducedMotion = String(reducedMotion);
+    document.documentElement.dataset.glassEffects = String(glassEffects);
     localStorage.setItem("mizaki-theme", theme);
     localStorage.setItem("mizaki-accent", accent);
     localStorage.setItem("mizaki-reduced-motion", String(reducedMotion));
-  }, [theme, accent, reducedMotion]);
+    localStorage.setItem("mizaki-glass-effects", String(glassEffects));
+  }, [theme, accent, reducedMotion, glassEffects]);
 
   return <div className="inner-page">
     <div className="page-heading"><div><span className="eyebrow">MAKE IT YOURS</span><h1>Settings</h1><p>Manage your MIZAKI experience and account preferences.</p></div><div className="profile-shield"><SlidersHorizontal size={22}/></div></div>
@@ -44,6 +47,7 @@ export function Settings({ session }: { session: AppSession }) {
         <span className="theme-check">{theme === item.id && <Check size={14}/>}</span>
       </button>)}</div>
       <div className="settings-subsection"><b>Accent color</b><p>Give buttons and highlights your favorite color.</p><div className="accent-options">{accents.map((item) => <button key={item.value} type="button" className={`accent-swatch ${accent === item.value ? "selected" : ""}`} style={{ "--swatch": item.value } as React.CSSProperties} onClick={() => setAccent(item.value)} aria-label={item.name} aria-pressed={accent === item.value}>{accent === item.value && <Check size={15}/>}</button>)}</div></div>
+      <div className="settings-subsection motion-setting"><div><b>Liquid glass effects</b><p>Add subtle translucent surfaces and soft blur to panels.</p></div><button type="button" role="switch" aria-checked={glassEffects} className={`settings-switch ${glassEffects ? "on" : ""}`} onClick={() => setGlassEffects(!glassEffects)}><i/></button></div>
       <div className="settings-subsection motion-setting"><div><b>Reduced motion</b><p>Limit animations and transitions across MIZAKI.</p></div><button type="button" role="switch" aria-checked={reducedMotion} className={`settings-switch ${reducedMotion ? "on" : ""}`} onClick={() => setReducedMotion(!reducedMotion)}><i/></button></div>
     </section>
     <div className="settings-list">
