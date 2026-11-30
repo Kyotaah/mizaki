@@ -171,7 +171,11 @@ export function Achievements() {
             ...item,
             progress: progressMap.get(item.id) || 0,
             goal,
-            progressTracked: item.requirement_type === "roblox_badge_count",
+            progressTracked: [
+              "roblox_badge_count",
+              "profile_complete",
+              "roblox_linked",
+            ].includes(item.requirement_type),
             unlocked: unlockedIds.has(item.id),
           };
         });
