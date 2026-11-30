@@ -51,9 +51,13 @@ export default function App() {
 
   if (!ready) {
     return (
-      <div className="boot-screen">
-        <div className="brand-mark">M</div>
-        <span>Preparing your space…</span>
+      <div className="boot-screen" role="status" aria-live="polite">
+        <div className="boot-loader">
+          <div className="brand-mark">M</div>
+          <div className="boot-spinner" aria-hidden="true" />
+        </div>
+        <span className="boot-label">Preparing your space…</span>
+        <div className="boot-progress" aria-hidden="true"><i /></div>
       </div>
     );
   }
