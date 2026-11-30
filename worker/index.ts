@@ -152,6 +152,42 @@ async function getRobloxProfile(id: number) {
   };
 }
 
+async function fetchRobloxInventoryPage(url: string, apiKey: string): Promise<Response> {
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        headers: { "x-api-key": apiKey },
+        signal: AbortSignal.timeout(15000),
+      });
+
+      if (
+        response.ok ||
+        (response.status < 500 && response.status !== 429) ||
+        attempt === maxAttempts
+      ) {
+        return response;
+      }
+
+      console.warn(
+        `[Roblox milestone sweep] Inventory API returned ${response.status}; retrying attempt ${attempt + 1}/${maxAttempts}.`
+      );
+    } catch (error) {
+      if (attempt === maxAttempts) throw error;
+
+      console.warn(
+        `[Roblox milestone sweep] Inventory API request failed; retrying attempt ${attempt + 1}/${maxAttempts}.`,
+        error instanceof Error ? error.message : "Unknown request error."
+      );
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+  }
+
+  throw new Error("Roblox Inventory API request failed after retries.");
+}
+
 async function getRobloxBadgeCount(userId: number, apiKey: string): Promise<number> {
   let count = 0;
   let pageToken: string | null = null;
@@ -164,13 +200,9 @@ async function getRobloxBadgeCount(userId: number, apiKey: string): Promise<numb
     });
     if (pageToken) params.set("pageToken", pageToken);
 
-    const response = await fetch(
+    const response = await fetchRobloxInventoryPage(
       `https://apis.roblox.com/cloud/v2/users/${userId}/inventory-items?${params.toString()}`,
-      {
-        headers: {
-          "x-api-key": apiKey,
-        },
-      }
+      apiKey
     );
 
     if (!response.ok) {
