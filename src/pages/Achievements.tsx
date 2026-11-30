@@ -91,8 +91,14 @@ export function Achievements() {
         });
 
         if (!checkResponse.ok) {
-          const result = await checkResponse.json() as { error?: string };
-          throw new Error(result.error || "Achievement check failed.");
+          const result = await checkResponse.json() as {
+            error?: string;
+            details?: string;
+          };
+          const message = result.error || "Achievement check failed.";
+          throw new Error(
+            result.details ? `${message}\nDetails: ${result.details}` : message
+          );
         }
 
         const [definitions, unlocked, progress, secretsResponse] =
