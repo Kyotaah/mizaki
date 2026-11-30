@@ -46,43 +46,21 @@ export async function signUp(
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { username, display_name: displayName || username } },
+    options: {
+      emailRedirectTo: `${window.location.origin}/auth/verify`,
+      data: { username, display_name: displayName || username },
+    },
   });
   if (error) throw error;
 }
 
-export async function verifySignupOtp(email: string, token: string): Promise<void> {
+export async function resendSignupConfirmation(email: string): Promise<void> {
   if (!supabase) throw new Error("Supabase is not configured.");
-  const { data, error } = await supabase.auth.verifyOtp({
-    email,
-    token,
+  const { error } = await supabase.auth.resend({
     type: "signup",
+    email,
+    options: { emailRedirectTo: `${window.location.origin}/auth/verify` },
   });
-  if (error) throw error;
-  if (!data.user) throw new Error("Email verified, but the account details could not be loaded.");
-
-  const username = String(data.user.user_metadata?.username || "");
-  const displayName = String(data.user.user_metadata?.display_name || username);
-  if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
-    throw new Error("Your username details are missing. Please contact support before signing in.");
-  }
-
-  const { error: profileError } = await supabase.from("profiles").upsert({
-    id: data.user.id,
-    username,
-    display_name: displayName,
-    bio: "Building my gaming identity on MIZAKI.",
-  }, { onConflict: "id" });
-
-  if (profileError) {
-    if (profileError.code === "23505") throw new Error("Email verified, but that username was just taken. Please contact support to recover your profile.");
-    throw profileError;
-  }
-}
-
-export async function resendSignupOtp(email: string): Promise<void> {
-  if (!supabase) throw new Error("Supabase is not configured.");
-  const { error } = await supabase.auth.resend({ type: "signup", email });
   if (error) throw error;
 }
 
