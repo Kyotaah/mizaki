@@ -23,11 +23,13 @@ export default function App() {
     const savedTheme = localStorage.getItem("mizaki-theme");
     const savedAccent = localStorage.getItem("mizaki-accent");
     const reducedMotion = localStorage.getItem("mizaki-reduced-motion");
+    const glassEffects = localStorage.getItem("mizaki-glass-effects");
     if (savedTheme && ["dark", "midnight", "amoled", "light"].includes(savedTheme)) {
       document.documentElement.dataset.theme = savedTheme;
     }
     if (savedAccent) document.documentElement.style.setProperty("--accent", savedAccent);
     document.documentElement.dataset.reducedMotion = String(reducedMotion === "true");
+    document.documentElement.dataset.glassEffects = String(glassEffects !== "false");
   }, []);
 
   useEffect(() => {
