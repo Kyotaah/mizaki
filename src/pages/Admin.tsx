@@ -1306,7 +1306,7 @@ export function Admin() {
                   <option>Rare</option>
                   <option>Epic</option>
                   <option>Legendary</option>
-                  <option>Mythic</option>
+                  <option>Mythical</option>
                   <option>Secret</option>
                 </select>
               </div>
