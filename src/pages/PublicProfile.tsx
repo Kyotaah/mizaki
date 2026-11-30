@@ -1,9 +1,24 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Award, Gamepad2, ShieldCheck, Trophy } from "lucide-react";
+import { Award, BadgeCheck, ExternalLink, Gamepad2, ShieldCheck, Trophy } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import type { MizakiProfile } from "../lib/profile";
+
+type PublicProfileData = MizakiProfile & {
+  roblox_user_id: number | null;
+  roblox_username: string | null;
+  roblox_verified_at: string | null;
+};
+
+type RobloxPublicData = {
+  id: number;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  profileUrl: string;
+  hasVerifiedBadge: boolean;
+};
 
 type PublicAchievement = {
   id: string;
@@ -38,7 +53,8 @@ function renderAchievementIcon(icon: string) {
 
 export function PublicProfile() {
   const { username } = useParams<{ username: string }>();
-  const [profile, setProfile] = useState<MizakiProfile | null>(null);
+  const [profile, setProfile] = useState<PublicProfileData | null>(null);
+  const [robloxPlayer, setRobloxPlayer] = useState<RobloxPublicData | null>(null);
   const [achievements, setAchievements] = useState<PublicAchievement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -56,14 +72,14 @@ export function PublicProfile() {
       try {
         const { data, error: profileError } = await supabase
           .from("profiles")
-          .select("id, username, display_name, bio, avatar_url, banner_url")
+          .select("id, username, display_name, bio, avatar_url, banner_url, roblox_user_id, roblox_username, roblox_verified_at")
           .ilike("username", username)
           .maybeSingle();
 
         if (profileError) throw profileError;
         if (!data) throw new Error("Player not found.");
 
-        const publicProfile = data as MizakiProfile;
+        const publicProfile = data as PublicProfileData;
 
         const [earnedResult, secretsResponse] = await Promise.all([
           supabase
@@ -164,6 +180,21 @@ export function PublicProfile() {
     };
   }, [username]);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function loadRobloxProfile() {
+      if (!profile?.roblox_username) { setRobloxPlayer(null); return; }
+      try {
+        const response = await fetch(`/api/roblox/user?username=${encodeURIComponent(profile.roblox_username)}`);
+        if (!response.ok) return;
+        const data = await response.json() as RobloxPublicData;
+        if (!cancelled) setRobloxPlayer(data);
+      } catch { /* Keep the verified link visible if Roblox is unavailable. */ }
+    }
+    loadRobloxProfile();
+    return () => { cancelled = true; };
+  }, [profile?.roblox_username]);
+
   if (loading) {
     return (
       <div className="inner-page">
@@ -240,6 +271,23 @@ export function PublicProfile() {
           </div>
         </div>
       </section>
+
+      {profile.roblox_user_id && profile.roblox_username && (
+        <section style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", padding: 18, margin: "20px 0", border: "1px solid #3b3150", borderRadius: 16, background: "linear-gradient(120deg, rgba(111,70,151,.18), rgba(25,21,33,.95))" }}>
+          {robloxPlayer?.avatarUrl ? (
+            <img src={robloxPlayer.avatarUrl} alt={`${profile.roblox_username} Roblox avatar`} loading="lazy" style={{ width: 76, height: 76, borderRadius: 16, objectFit: "cover" }} />
+          ) : (
+            <div style={{ width: 76, height: 76, borderRadius: 16, display: "grid", placeItems: "center", background: "#30233e", color: "#d9baff", fontSize: 28, fontWeight: 800 }}>R</div>
+          )}
+          <div style={{ flex: "1 1 180px", minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 7, color: "#b99ae0", fontSize: 11, fontWeight: 800, letterSpacing: 1.2 }}><ShieldCheck size={15} /> VERIFIED ROBLOX ACCOUNT</div>
+            <h2 style={{ margin: "7px 0 2px", fontSize: 20 }}>{robloxPlayer?.displayName || profile.roblox_username}{robloxPlayer?.hasVerifiedBadge && <BadgeCheck size={17} style={{ display: "inline", marginLeft: 6, verticalAlign: "middle" }} />}</h2>
+            <div style={{ color: "#aaa1b8", fontSize: 13 }}>@{profile.roblox_username}</div>
+            <div style={{ color: "#81788d", fontSize: 11, marginTop: 5 }}>ROBLOX ID: {profile.roblox_user_id}</div>
+          </div>
+          <a href={`https://www.roblox.com/users/${profile.roblox_user_id}/profile`} target="_blank" rel="noreferrer" style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "11px 14px", borderRadius: 10, background: "#342044", color: "#e8d5ff", textDecoration: "none", fontWeight: 700, fontSize: 12 }}>Roblox profile <ExternalLink size={14} /></a>
+        </section>
+      )}
 
       <section className="public-achievements-section">
         <div className="achievement-section-heading">
