@@ -1414,6 +1414,42 @@ export default {
           return false;
         });
 
+        // Persist 0/1 progress for event-based requirements.
+        const eventProgress = definitions
+          .filter((achievement) =>
+            achievement.requirement_type === "profile_complete" ||
+            achievement.requirement_type === "roblox_linked"
+          )
+          .map((achievement) => ({
+            user_id: memberId,
+            achievement_id: achievement.id,
+            current_value: achievement.requirement_type === "profile_complete"
+              ? Number(Boolean(
+                  profile?.username?.trim() &&
+                  profile?.display_name?.trim()
+                ))
+              : Number(Boolean(profile?.roblox_user_id)),
+            updated_at: new Date().toISOString(),
+          }));
+
+        if (eventProgress.length > 0) {
+          const progressResponse = await supabaseRequest(
+            env,
+            "achievement_progress?on_conflict=user_id,achievement_id",
+            "POST",
+            eventProgress,
+            "resolution=merge-duplicates,return=minimal"
+          );
+
+          if (!progressResponse.ok) {
+            const details = await progressResponse.text();
+            return json({
+              error: "Could not save profile and Roblox-link progress.",
+              details: details.slice(0, 500),
+            }, 500, origin);
+          }
+        }
+
         let robloxBadgeAwards = 0;
         if (profile?.roblox_user_id) {
           try {
