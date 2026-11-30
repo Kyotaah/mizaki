@@ -1022,6 +1022,7 @@ export default {
 
         let gameName: string | null = null;
         let gameUrl: string | null = null;
+        let gameThumbnailUrl: string | null = null;
         const universeId = presence.universeId;
 
         if (presence.userPresenceType === 2 && universeId) {
@@ -1037,6 +1038,20 @@ export default {
               gameName = game?.name ?? null;
               const placeId = game?.rootPlaceId ?? presence.rootPlaceId ?? presence.placeId;
               if (placeId) gameUrl = `https://www.roblox.com/games/${placeId}`;
+
+              try {
+                const thumbnailResponse = await fetch(
+                  `https://thumbnails.roblox.com/v1/games/icons?universeIds=${universeId}&size=512x512&format=Png&isCircular=false`
+                );
+                if (thumbnailResponse.ok) {
+                  const thumbnailData = await thumbnailResponse.json() as {
+                    data?: { imageUrl?: string; state?: string }[];
+                  };
+                  gameThumbnailUrl = thumbnailData.data?.[0]?.imageUrl ?? null;
+                }
+              } catch {
+                // The activity text remains available if the thumbnail service fails.
+              }
             }
           } catch {
             // Presence is still useful even if game metadata is unavailable.
@@ -1058,6 +1073,7 @@ export default {
           lastLocation: status === "in_game" ? presence.lastLocation ?? null : null,
           gameName,
           gameUrl,
+          gameThumbnailUrl,
         }, 200, origin);
       }
 
