@@ -1,81 +1,69 @@
-# MIZAKI HUB — Phase 1 Foundation
+# MIZAKI
 
-A mobile-first gaming hub foundation built with React, TypeScript, Vite, Supabase-ready authentication, and Cloudflare Pages deployment.
+A community platform for Roblox players, developers and scripters: profiles you can verify against your real Roblox account, achievements, and **servers with live text channels** that work the same on phone and desktop.
 
-## What's included
+Everything runs on free tiers (Cloudflare Workers + Supabase). Nothing here needs a paid plan.
 
-- Minimal dark MIZAKI visual identity
-- Responsive desktop and mobile navigation
-- Dashboard and roadmap overview
-- Account/profile screens
-- Supabase email/password authentication integration
-- Supabase profile persistence with Row Level Security schema
-- Local preview mode when Supabase is not configured
-- PWA manifest and Cloudflare Pages SPA fallback
-- No paid service is required to run the frontend locally or deploy the static shell
+## What you can do
 
-## Requirements
+| Area | What it does |
+| --- | --- |
+| Accounts and profiles | Email sign-up, avatar and banner, bio, public profile at `/u/<username>` |
+| Roblox verification | Link a Roblox account by putting a one-time code in your Roblox "About" blurb. An account can only be linked to one MIZAKI member. |
+| Achievements | Milestones awarded automatically (including Roblox badge counts), secret achievements, and an admin "Achievement Studio" |
+| Servers (beta) | Create or join servers with an invite link or code, Discover public servers, text channels with realtime messages, edit/delete your own messages, load older history |
+| Roles and moderation | Owner, Admin, Moderator and Member roles with ranks. Nobody can promote, demote, kick or edit anyone at or above their own rank. |
+| Mobile and desktop | Drawers for servers, channels and members on small screens; a three-column layout on large ones; four themes (dark, midnight, AMOLED, light) |
 
-- Node.js 20.19+ or 22.12+
-- npm
-- A GitHub account for the easiest Cloudflare Pages deployment
-- Optional: free Supabase project for real accounts and cloud profiles
+Not built yet: voice channels, direct messages, file uploads in chat, notifications.
 
-## Run locally
+## How it fits together
+
+```
+Browser (React + Vite)  ──►  Supabase (Auth, Postgres + Row Level Security, Realtime)
+        │
+        └──►  /api/*  Cloudflare Worker  ──►  Roblox APIs, Supabase (service key)
+                      └─ hourly cron: slowly refreshes Roblox badge milestones
+```
+
+- **`src/`** – the app. Pages are lazy-loaded so the first load stays small. Chat talks straight to Supabase; security is enforced by the database, not the browser.
+- **`worker/`** – the `/api/*` back end (Roblox lookups, verification, achievement checks, admin tools) and the cron job. It is split into `routes/`, `lib/` and `jobs/`, and has its own tests.
+- **`supabase/migrations/`** – the database, as ordered SQL files. These are the source of truth.
+
+## Run it locally
+
+Requires Node 20.19+ (Node 22 to run the Worker tests).
 
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env     # add your Supabase URL and anon key (optional)
 npm run dev
 ```
 
-Open the local URL printed by Vite. On Android, use a browser-based development environment such as StackBlitz or a GitHub Codespace; the project itself is not an Android APK.
+Without Supabase keys the app starts in a local preview mode (fake accounts stored in your browser only; servers and chat need a real account).
 
-## Enable real authentication and profiles
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run typecheck` | Type-check the app and the Worker |
+| `npm test` | Worker unit tests (rate limiting, validation, Roblox sweep, API routes) |
+| `npm run build` | Type-check and build to `dist/` |
+| `npm run check` | All of the above |
 
-1. Create a Supabase project.
-2. Open Project Settings → API.
-3. Copy the Project URL and publishable/anon key.
-4. Put them in `.env`:
+## Deploying
 
-```env
-VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-VITE_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
-```
+See **[SETUP.md](./SETUP.md)** for the exact click-by-click steps for Supabase and Cloudflare.
 
-5. In Supabase SQL Editor, run `supabase/schema.sql`.
-6. In Authentication → URL Configuration, add your local and deployed site URLs to the allowed redirect URLs.
-7. Restart the dev server or redeploy after setting environment variables.
+## Security notes
 
-Only use the publishable/anon key in this frontend. NEVER expose a Supabase `service_role` key in browser code or GitHub.
+- The browser only ever holds the Supabase **anon** key. The **secret** key and the Roblox key live as Cloudflare secrets and never reach the browser.
+- Profiles can no longer write their own Roblox link fields from the client; only the Worker can, after the verification code is confirmed.
+- Chat rules (who can read, post, edit, delete, kick, promote) are Postgres Row Level Security policies plus triggers, so a modified client cannot bypass them.
+- Messages are rendered as plain text; only `http(s)` links are made clickable, with `rel="noopener noreferrer nofollow"`.
+- Never share your `.ROBLOSECURITY` cookie or password with anyone. MIZAKI never asks for them.
 
-When Supabase is not configured, the app offers an interactive local preview. Preview accounts are stored in this browser's localStorage and are NOT real accounts, secure authentication, or cloud-synced data.
+## Free-tier behaviour worth knowing
 
-## Deploy to Cloudflare Pages
-
-1. Push this folder to a GitHub repository.
-2. In Cloudflare Dashboard, open Workers & Pages → Create → Pages → Connect to Git.
-3. Select the repository.
-4. Framework preset: **Vite**.
-5. Build command: `npm run build`.
-6. Build output directory: `dist`.
-7. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as build environment variables if using Supabase.
-8. Deploy. Cloudflare will provide a `*.pages.dev` address.
-
-The `public/_redirects` file routes client-side paths back to `index.html`.
-
-## Android-friendly workflow
-
-You can edit files using GitHub's web editor or open the repository in StackBlitz on Android. For a full terminal and build process, use a browser-based development environment. Cloudflare Pages can build from GitHub, so you do not need to run the production build on your phone.
-
-## Phase 1 boundaries
-
-This release is the foundation, not the complete social platform. The following are intentionally not represented as working features yet: live chat, servers, voice/video, Roblox account linking, game statistics, friends, cloud notifications, and moderation tools. They need their own database design, authorization policies, integrations, and testing before launch.
-
-## Next milestones
-
-1. Finish Supabase project setup and test account flows.
-2. Add profile avatar uploads and username validation.
-3. Build Roblox public lookup and Badge Lab.
-4. Design community, channel, membership, and message schema.
-5. Implement realtime text chat with permissions and moderation.
+- A free Supabase project **pauses after about a week without activity**. Open the dashboard and click *Restore* if that happens; data is kept.
+- The Worker stays inside the free plan's per-request limits: the hourly sweep checks a handful of members each run, oldest-checked first, so large communities are covered over time rather than in one burst.
+- Realtime on the free plan has a cap on simultaneous connections (roughly 200). The app only keeps one chat channel open at a time to stay well inside it.

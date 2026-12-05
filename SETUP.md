@@ -1,0 +1,107 @@
+# MIZAKI setup checklist
+
+Everything below is free. Do the steps **in this order** and the live site never breaks halfway: the database change is safe to apply *before* the new code goes live.
+
+> You already have a Supabase project and a Cloudflare Worker named `mizaki`. This guide only covers what is **new or changed**.
+
+---
+
+## 1. Supabase (about 5 minutes)
+
+### 1a. Run the new migration
+
+1. Open your project at [supabase.com/dashboard](https://supabase.com/dashboard).
+2. Left menu → **SQL Editor** → **New query**.
+3. Open `supabase/migrations/20261204100000_security_and_chat_core.sql` from this repo, copy **all** of it, paste it in, and press **Run**.
+4. You should see *Success. No rows returned.* It is safe to run twice.
+
+What it does:
+
+- Locks down the Roblox-link columns so only the Worker can set them (this closes a hole where a member could mark themselves "verified" or claim someone else's Roblox account).
+- Creates the chat tables (servers, roles, members, channels, messages), their security rules, and the `create_server`, `join_server` and `rotate_invite_code` functions.
+- Turns on Realtime for `messages`.
+
+It does **not** touch your existing profiles or achievements data.
+
+### 1b. Check Realtime is on
+
+**Database → Publications** → click `supabase_realtime` → `messages` should be listed. (The migration does this for you; this is just a double-check.)
+
+### 1c. Auth redirect URLs
+
+**Authentication → URL Configuration**
+
+- **Site URL**: your live address (for example `https://mizaki.<your-subdomain>.workers.dev` or your custom domain).
+- **Redirect URLs**: add `https://<your-live-address>/**` and, if you develop locally, `http://localhost:5173/**`.
+
+Invite links (`/join/<code>`) and email confirmation links need this to land on the right page.
+
+### 1d. Where the keys are (for step 2)
+
+**Project Settings → API Keys**
+
+- **Publishable / anon key** → goes in the app *build* (`VITE_SUPABASE_ANON_KEY`).
+- **Secret key** (`sb_secret_…`, or the legacy `service_role` key) → goes in the Worker as the secret `SUPABASE_SECRET_KEY`. Never put it in the app build or in GitHub.
+
+---
+
+## 2. Cloudflare (about 5 minutes)
+
+Open **Workers & Pages → mizaki → Settings**. (Menu labels move around now and then; the names below are what to look for.)
+
+### 2a. Runtime secrets (already set if the site works today)
+
+Under **Variables and Secrets**, make sure these exist as type **Secret**:
+
+| Name | Value |
+| --- | --- |
+| `SUPABASE_SECRET_KEY` | the Supabase secret key from step 1d |
+| `ROBLOX_API_KEY` | your Roblox Open Cloud key. It needs the **`user.inventory-item:read`** permission. |
+
+`SUPABASE_URL` is already in `wrangler.jsonc`, so you don't add it.
+
+### 2b. Build settings
+
+Under **Build** (Workers Builds):
+
+- **Build command**: `npm run build`
+- **Deploy command**: `npx wrangler deploy`
+- **Build variables** (these are separate from the runtime secrets above): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
+
+### 2c. Cron
+
+Nothing to click. The hourly schedule lives in `wrangler.jsonc` and is applied on deploy. Afterwards you can see it under **Settings → Trigger Events**.
+
+---
+
+## 3. Merge and deploy
+
+1. Open the pull request for this work on GitHub and wait for the **CI** check to go green.
+   - The CI run is the first time the app is compiled against the real `react`, `supabase-js` and `react-router` packages. If it shows a type error, send me the message and I'll fix it.
+2. Click **Merge**. Cloudflare builds and deploys automatically.
+
+---
+
+## 4. Check that it worked
+
+1. Visit `https://<your-live-address>/api/health`. You should see `{"ok":true,"supabase":true,"robloxApiKey":true}`. A `false` tells you which secret is missing.
+2. Sign in → **Servers** → **Create a server**. You land in `#general`.
+3. Open the invite link in a private window with a second account. Both sides should see messages appear instantly.
+4. On your phone, open the same page. Servers, channels and members are in slide-over panels; tapping a message shows edit/delete.
+
+---
+
+## Good to know (free tier)
+
+- **Supabase pauses a free project after about a week with no activity.** If the site suddenly shows errors after a quiet week, open the Supabase dashboard and click **Restore project**. No data is lost.
+- **Realtime connection cap**: the free plan allows roughly 200 people connected at once. That is plenty to start; if you outgrow it, chat still works, new people just won't get live updates until others leave.
+- **Limits can change.** Check [Cloudflare Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Supabase pricing](https://supabase.com/pricing) if something stops working unexpectedly.
+- **Clean-up**: old preview/fresh-install notes (`supabase/schema.sql`, Cloudflare *Pages*, `_redirects`) no longer apply. The site is a Worker with static assets, and `supabase/migrations/` is the source of truth.
+
+## Optional: lockfile
+
+The repo has no `package-lock.json`, so installs aren't pinned. When you have a terminal (or a GitHub Codespace), run `npm install`, commit the generated `package-lock.json`, then change `npm install` to `npm ci` in `.github/workflows/ci.yml`.
+
+## Fresh database instead of your live one
+
+Only if you ever start a brand-new Supabase project: run every file in `supabase/migrations/` in filename order. Never do this on your live project.
