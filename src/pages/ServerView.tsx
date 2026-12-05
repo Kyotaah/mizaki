@@ -1,0 +1,831 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { ArrowDown, Hash, Menu, Pencil, Plus, Send, Settings as SettingsIcon, Trash2, UserMinus, Users, X } from "lucide-react";
+import type { AppSession } from "../lib/auth";
+import { hasSupabaseConfig } from "../lib/supabase";
+import {
+  MESSAGE_MAX_LENGTH,
+  PAGE_SIZE,
+  deleteMessage,
+  editMessage,
+  formatClock,
+  friendlyError,
+  groupMessages,
+  listChannels,
+  listMembers,
+  listMyServers,
+  listRoles,
+  loadMessages,
+  loadPeople,
+  removeMember,
+  sendMessage,
+  setMemberRole,
+  splitLinks,
+  subscribeToChannel,
+  type ChannelRow,
+  type MemberRow,
+  type MessageRow,
+  type PersonRow,
+  type RoleRow,
+  type ServerRow,
+} from "../lib/chat";
+import { Avatar } from "../components/Avatar";
+import { ServerSettings } from "../components/ServerSettings";
+
+type Permission =
+  | "can_manage_channels"
+  | "can_manage_members"
+  | "can_manage_roles"
+  | "can_delete_messages"
+  | "can_manage_server";
+
+function mergeMessages(current: MessageRow[], incoming: MessageRow[]): MessageRow[] {
+  const byId = new Map<number, MessageRow>();
+  for (const message of current) byId.set(message.id, message);
+  for (const message of incoming) byId.set(message.id, message);
+  return [...byId.values()].sort((a, b) => a.id - b.id);
+}
+
+function renderContent(text: string) {
+  return splitLinks(text).map((part, index) =>
+    part.href ? (
+      <a key={index} href={part.href} target="_blank" rel="noopener noreferrer nofollow">
+        {part.text}
+      </a>
+    ) : (
+      <span key={index}>{part.text}</span>
+    )
+  );
+}
+
+export function ServerView({ session }: { session: AppSession }) {
+  const { serverId = "", channelId } = useParams<{ serverId: string; channelId: string }>();
+  const navigate = useNavigate();
+  const me = session.user.id;
+
+  const [servers, setServers] = useState<ServerRow[] | null>(null);
+  const [channels, setChannels] = useState<ChannelRow[] | null>(null);
+  const [roles, setRoles] = useState<RoleRow[]>([]);
+  const [members, setMembers] = useState<MemberRow[]>([]);
+  const [people, setPeople] = useState<Record<string, PersonRow>>({});
+  const [loadError, setLoadError] = useState("");
+
+  const [messages, setMessages] = useState<MessageRow[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [chatError, setChatError] = useState("");
+
+  const [draft, setDraft] = useState("");
+  const [sendError, setSendError] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editText, setEditText] = useState("");
+  const [activeMessageId, setActiveMessageId] = useState<number | null>(null);
+
+  const [navOpen, setNavOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [expandedMember, setExpandedMember] = useState<string | null>(null);
+  const [showJump, setShowJump] = useState(false);
+
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const stickRef = useRef(true);
+  const restoreRef = useRef<{ height: number; top: number } | null>(null);
+  const sendingRef = useRef(false);
+  const peopleRef = useRef<Record<string, PersonRow>>({});
+  const requestedRef = useRef<Set<string>>(new Set());
+
+  const ensurePeople = useCallback(async (ids: string[]) => {
+    const missing = [...new Set(ids)].filter((id) => !requestedRef.current.has(id));
+    if (missing.length === 0) return;
+
+    missing.forEach((id) => requestedRef.current.add(id));
+
+    try {
+      const rows = await loadPeople(missing);
+      if (rows.length === 0) return;
+      const next = { ...peopleRef.current };
+      for (const row of rows) next[row.id] = row;
+      peopleRef.current = next;
+      setPeople(next);
+    } catch {
+      missing.forEach((id) => requestedRef.current.delete(id));
+    }
+  }, []);
+
+  const refreshServers = useCallback(async () => {
+    try {
+      setServers(await listMyServers(me));
+    } catch (failure) {
+      setLoadError(friendlyError(failure));
+      setServers((current) => current ?? []);
+    }
+  }, [me]);
+
+  useEffect(() => {
+    if (!hasSupabaseConfig || session.demo) return;
+    void refreshServers();
+  }, [refreshServers, session.demo]);
+
+  const server = servers?.find((item) => item.id === serverId) ?? null;
+  const inServer = server !== null;
+
+  const loadServerData = useCallback(async () => {
+    try {
+      const [channelRows, roleRows, memberRows] = await Promise.all([
+        listChannels(serverId),
+        listRoles(serverId),
+        listMembers(serverId),
+      ]);
+      setChannels(channelRows);
+      setRoles(roleRows);
+      setMembers(memberRows);
+      setLoadError("");
+      void ensurePeople(memberRows.map((member) => member.user_id));
+    } catch (failure) {
+      setLoadError(friendlyError(failure));
+      setChannels((current) => current ?? []);
+    }
+  }, [serverId, ensurePeople]);
+
+  useEffect(() => {
+    setChannels(null);
+    setMembers([]);
+    setRoles([]);
+    setMessages([]);
+    setExpandedMember(null);
+    setNavOpen(false);
+    setMembersOpen(false);
+    setSettingsOpen(false);
+    if (inServer) void loadServerData();
+  }, [serverId, inServer, loadServerData]);
+
+  const channel = channels?.find((item) => item.id === channelId) ?? null;
+  const activeChannelId = channel?.id ?? "";
+
+  useEffect(() => {
+    if (!activeChannelId) return;
+
+    let cancelled = false;
+    let connections = 0;
+
+    setMessages([]);
+    setHasMore(false);
+    setChatError("");
+    setLoadingMessages(true);
+    setEditingId(null);
+    setActiveMessageId(null);
+    setNavOpen(false);
+    stickRef.current = true;
+
+    loadMessages(activeChannelId)
+      .then((rows) => {
+        if (cancelled) return;
+        setMessages((current) => mergeMessages(current, rows));
+        setHasMore(rows.length >= PAGE_SIZE);
+        setLoadingMessages(false);
+        void ensurePeople(rows.map((row) => row.author_id));
+      })
+      .catch((failure) => {
+        if (cancelled) return;
+        setChatError(friendlyError(failure));
+        setLoadingMessages(false);
+      });
+
+    const unsubscribe = subscribeToChannel(activeChannelId, {
+      onInsert: (message) => {
+        if (cancelled) return;
+        setMessages((current) => mergeMessages(current, [message]));
+        void ensurePeople([message.author_id]);
+      },
+      onUpdate: (message) => {
+        if (cancelled) return;
+        setMessages((current) => current.map((item) => (item.id === message.id ? message : item)));
+      },
+      onDelete: (id) => {
+        if (cancelled) return;
+        setMessages((current) => current.filter((item) => item.id !== id));
+      },
+      onConnected: () => {
+        connections += 1;
+        // After a dropped connection comes back, fetch anything that arrived while offline.
+        if (connections > 1 && !cancelled) {
+          loadMessages(activeChannelId)
+            .then((rows) => {
+              if (!cancelled) setMessages((current) => mergeMessages(current, rows));
+            })
+            .catch(() => undefined);
+        }
+      },
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [activeChannelId, ensurePeople]);
+
+  useLayoutEffect(() => {
+    const element = scrollerRef.current;
+    if (!element) return;
+
+    if (restoreRef.current) {
+      const { height, top } = restoreRef.current;
+      element.scrollTop = top + (element.scrollHeight - height);
+      restoreRef.current = null;
+      return;
+    }
+
+    if (stickRef.current) element.scrollTop = element.scrollHeight;
+  }, [messages, loadingMessages]);
+
+  function handleScroll() {
+    const element = scrollerRef.current;
+    if (!element) return;
+    const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 90;
+    stickRef.current = nearBottom;
+    setShowJump(!nearBottom);
+  }
+
+  function jumpToLatest() {
+    const element = scrollerRef.current;
+    if (!element) return;
+    stickRef.current = true;
+    element.scrollTo({ top: element.scrollHeight, behavior: "smooth" });
+  }
+
+  async function loadOlder() {
+    const element = scrollerRef.current;
+    const oldest = messages[0];
+    if (!element || !oldest || loadingOlder || !activeChannelId) return;
+
+    setLoadingOlder(true);
+
+    try {
+      const rows = await loadMessages(activeChannelId, oldest.id);
+      restoreRef.current = { height: element.scrollHeight, top: element.scrollTop };
+      setMessages((current) => mergeMessages(current, rows));
+      setHasMore(rows.length >= PAGE_SIZE);
+      void ensurePeople(rows.map((row) => row.author_id));
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
+
+  function resizeComposer() {
+    const element = composerRef.current;
+    if (!element) return;
+    element.style.height = "auto";
+    element.style.height = `${Math.min(element.scrollHeight, 160)}px`;
+  }
+
+  function handleDraftChange(event: ChangeEvent<HTMLTextAreaElement>) {
+    setDraft(event.target.value);
+    resizeComposer();
+  }
+
+  async function submit() {
+    const text = draft.trim();
+    if (!text || sendingRef.current || !activeChannelId) return;
+
+    if (text.length > MESSAGE_MAX_LENGTH) {
+      setSendError(`Messages can be up to ${MESSAGE_MAX_LENGTH} characters.`);
+      return;
+    }
+
+    sendingRef.current = true;
+    setSendError("");
+    setDraft("");
+    requestAnimationFrame(resizeComposer);
+
+    try {
+      const row = await sendMessage(activeChannelId, me, text);
+      stickRef.current = true;
+      setMessages((current) => mergeMessages(current, [row]));
+    } catch (failure) {
+      setDraft((current) => current || text);
+      setSendError(friendlyError(failure));
+    } finally {
+      sendingRef.current = false;
+      composerRef.current?.focus();
+    }
+  }
+
+  function handleComposerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+
+    // On phones and tablets Enter makes a new line; the Send button sends.
+    const touchDevice = window.matchMedia("(pointer: coarse)").matches;
+    if (touchDevice) return;
+
+    event.preventDefault();
+    void submit();
+  }
+
+  async function saveEdit(message: MessageRow) {
+    const text = editText.trim();
+    if (!text || text === message.content) {
+      setEditingId(null);
+      return;
+    }
+
+    try {
+      const updated = await editMessage(message.id, text);
+      setMessages((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setEditingId(null);
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    }
+  }
+
+  async function removeMessage(message: MessageRow) {
+    if (!window.confirm("Delete this message?")) return;
+
+    try {
+      await deleteMessage(message.id);
+      setMessages((current) => current.filter((item) => item.id !== message.id));
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    }
+  }
+
+  const isOwner = server?.owner_id === me;
+  const myMember = members.find((member) => member.user_id === me);
+  const roleById = useMemo(() => new Map(roles.map((role) => [role.id, role])), [roles]);
+  const memberByUser = useMemo(() => new Map(members.map((member) => [member.user_id, member])), [members]);
+  const myRole = myMember?.role_id ? roleById.get(myMember.role_id) : undefined;
+  const topPosition = roles.reduce((highest, role) => Math.max(highest, role.position), 0);
+  const myPosition = isOwner ? Number.POSITIVE_INFINITY : (myRole?.position ?? -1);
+
+  const can = (permission: Permission): boolean => isOwner || Boolean(myRole?.[permission]);
+
+  const roleColorOf = (userId: string): string | undefined => {
+    const roleId = memberByUser.get(userId)?.role_id;
+    const role = roleId ? roleById.get(roleId) : undefined;
+    return role && !role.is_default ? role.color : undefined;
+  };
+
+  const nameOf = (userId: string): string => {
+    const person = people[userId];
+    return person?.display_name || person?.username || "Member";
+  };
+
+  const groups = useMemo(() => groupMessages(messages), [messages]);
+
+  const sortedMembers = useMemo(() => {
+    return [...members].sort((a, b) => {
+      const aPos = a.role_id ? (roleById.get(a.role_id)?.position ?? 0) : 0;
+      const bPos = b.role_id ? (roleById.get(b.role_id)?.position ?? 0) : 0;
+      if (aPos !== bPos) return bPos - aPos;
+      return nameOf(a.user_id).localeCompare(nameOf(b.user_id));
+    });
+    // nameOf reads `people`, so changes to it must re-sort the list.
+  }, [members, roleById, people]);
+
+  async function refreshMembers() {
+    try {
+      const rows = await listMembers(serverId);
+      setMembers(rows);
+      void ensurePeople(rows.map((row) => row.user_id));
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    }
+  }
+
+  function toggleMembers() {
+    const next = !membersOpen;
+    setMembersOpen(next);
+    setNavOpen(false);
+    if (next) void refreshMembers();
+  }
+
+  async function changeRole(userId: string, roleId: string) {
+    try {
+      await setMemberRole(serverId, userId, roleId);
+      setMembers((current) =>
+        current.map((member) => (member.user_id === userId ? { ...member, role_id: roleId } : member))
+      );
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    }
+  }
+
+  async function kick(userId: string) {
+    if (!window.confirm(`Remove ${nameOf(userId)} from this server?`)) return;
+
+    try {
+      await removeMember(serverId, userId);
+      setMembers((current) => current.filter((member) => member.user_id !== userId));
+      setExpandedMember(null);
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    }
+  }
+
+  function closePanels() {
+    setNavOpen(false);
+    setMembersOpen(false);
+  }
+
+  // ---- Early states -------------------------------------------------------
+
+  if (!hasSupabaseConfig || session.demo) return <Navigate to="/servers" replace />;
+
+  if (servers === null) {
+    return (
+      <div className="chat-state" role="status" aria-live="polite">
+        <div className="boot-spinner" aria-hidden="true" />
+        <span className="boot-label">Opening server…</span>
+      </div>
+    );
+  }
+
+  if (!server) {
+    return (
+      <div className="chat-state">
+        <h1>{loadError ? "Could not open server" : "You are not in this server"}</h1>
+        <p>{loadError || "It may be private, or you may have left. Ask for an invite, or find another server."}</p>
+        <Link className="primary-button chat-state-button" to="/servers">
+          Browse servers
+        </Link>
+      </div>
+    );
+  }
+
+  if (channels && channels.length > 0 && !channel) {
+    return <Navigate to={`/servers/${server.id}/${channels[0].id}`} replace />;
+  }
+
+  const canType = Boolean(channel);
+  const overLimit = draft.length > MESSAGE_MAX_LENGTH;
+  const showCounter = draft.length > MESSAGE_MAX_LENGTH - 300;
+  const assignableRoles = roles.filter((role) =>
+    isOwner ? role.position < topPosition : role.position < myPosition
+  );
+
+  return (
+    <div className="chat-layout">
+      {(navOpen || membersOpen) && <button className="chat-scrim" aria-label="Close panel" onClick={closePanels} />}
+
+      <nav className={`chat-nav ${navOpen ? "open" : ""}`} aria-label="Servers and channels">
+        <div className="server-rail">
+          <Link to="/" className="rail-item rail-home" title="Back to MIZAKI home" aria-label="Back to MIZAKI home">
+            M
+          </Link>
+          <span className="rail-divider" aria-hidden="true" />
+          {servers.map((item) => (
+            <Link
+              key={item.id}
+              to={`/servers/${item.id}`}
+              className={`rail-item ${item.id === server.id ? "active" : ""}`}
+              title={item.name}
+              aria-label={item.name}
+              aria-current={item.id === server.id ? "page" : undefined}
+            >
+              <Avatar name={item.name} src={item.icon_url} size={44} square />
+            </Link>
+          ))}
+          <Link to="/servers" className="rail-item rail-add" title="Create or join a server" aria-label="Create or join a server">
+            <Plus size={20} />
+          </Link>
+        </div>
+
+        <div className="channel-list">
+          <header className="channel-list-head">
+            <h2 title={server.name}>{server.name}</h2>
+            <button className="icon-button" onClick={() => setSettingsOpen(true)} aria-label="Server settings">
+              <SettingsIcon size={17} />
+            </button>
+          </header>
+
+          <ul className="channel-items">
+            {channels === null && [0, 1, 2].map((key) => <li key={key} className="channel-skeleton skeleton" />)}
+            {(channels ?? []).map((item) => (
+              <li key={item.id}>
+                <Link
+                  to={`/servers/${server.id}/${item.id}`}
+                  className={`channel-link ${item.id === activeChannelId ? "active" : ""}`}
+                  aria-current={item.id === activeChannelId ? "page" : undefined}
+                  onClick={() => setNavOpen(false)}
+                >
+                  <Hash size={16} aria-hidden="true" />
+                  <span>{item.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          {can("can_manage_channels") && (
+            <button className="channel-add" onClick={() => setSettingsOpen(true)}>
+              <Plus size={15} /> Add channel
+            </button>
+          )}
+        </div>
+      </nav>
+
+      <section className="chat-main" aria-label={channel ? `Channel ${channel.name}` : "Chat"}>
+        <header className="chat-head">
+          <button className="icon-button chat-nav-toggle" onClick={() => { setNavOpen(true); setMembersOpen(false); }} aria-label="Open servers and channels">
+            <Menu size={19} />
+          </button>
+          <Hash size={18} className="chat-head-hash" aria-hidden="true" />
+          <h1>{channel?.name ?? "No channels"}</h1>
+          {channel?.topic && <p className="chat-topic" title={channel.topic}>{channel.topic}</p>}
+          <button className={`icon-button chat-members-toggle ${membersOpen ? "on" : ""}`} onClick={toggleMembers} aria-label="Show members" aria-pressed={membersOpen}>
+            <Users size={18} />
+          </button>
+        </header>
+
+        {(chatError || loadError) && (
+          <div className="form-alert form-alert-error chat-alert" role="alert">
+            <span>{chatError || loadError}</span>
+            <button className="icon-button" onClick={() => { setChatError(""); setLoadError(""); }} aria-label="Dismiss">
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
+        <div className="chat-scroller" ref={scrollerRef} onScroll={handleScroll} role="log" aria-live="polite" aria-label="Messages">
+          {hasMore && (
+            <button className="load-older" onClick={() => void loadOlder()} disabled={loadingOlder}>
+              {loadingOlder ? "Loading…" : "Load older messages"}
+            </button>
+          )}
+
+          {loadingMessages && messages.length === 0 && (
+            <div className="msg-skeletons" aria-busy="true">
+              {[0, 1, 2, 3].map((key) => (
+                <div key={key} className="msg-skeleton skeleton" />
+              ))}
+            </div>
+          )}
+
+          {!loadingMessages && messages.length === 0 && channel && (
+            <div className="chat-empty">
+              <Hash size={30} aria-hidden="true" />
+              <h2>Welcome to #{channel.name}</h2>
+              <p>This is the start of the channel. Say hello!</p>
+            </div>
+          )}
+
+          {channels && channels.length === 0 && (
+            <div className="chat-empty">
+              <h2>This server has no channels</h2>
+              <p>{can("can_manage_channels") ? "Create the first channel from the settings." : "Ask a moderator to create one."}</p>
+            </div>
+          )}
+
+          {groups.map((group) => {
+            const person = people[group.authorId];
+            const color = roleColorOf(group.authorId);
+
+            return (
+              <div key={group.key}>
+                {group.dayLabel && (
+                  <div className="day-divider">
+                    <span>{group.dayLabel}</span>
+                  </div>
+                )}
+
+                <article className="msg-group">
+                  <Avatar name={nameOf(group.authorId)} src={person?.avatar_url} size={38} />
+                  <div className="msg-body">
+                    <header className="msg-meta">
+                      <strong style={color ? { color } : undefined}>{nameOf(group.authorId)}</strong>
+                      <time dateTime={group.messages[0].created_at}>{formatClock(group.messages[0].created_at)}</time>
+                    </header>
+
+                    {group.messages.map((message) => {
+                      const mine = message.author_id === me;
+                      const canDelete = mine || can("can_delete_messages");
+                      const editing = editingId === message.id;
+
+                      return (
+                        <div
+                          key={message.id}
+                          className={`msg-line ${activeMessageId === message.id ? "active" : ""}`}
+                          onClick={() => setActiveMessageId((current) => (current === message.id ? null : message.id))}
+                        >
+                          {editing ? (
+                            <form
+                              className="edit-form"
+                              onClick={(event) => event.stopPropagation()}
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                void saveEdit(message);
+                              }}
+                            >
+                              <textarea
+                                className="plain-input"
+                                value={editText}
+                                onChange={(event) => setEditText(event.target.value)}
+                                maxLength={MESSAGE_MAX_LENGTH}
+                                rows={2}
+                                autoFocus
+                                aria-label="Edit message"
+                                onKeyDown={(event) => {
+                                  if (event.key === "Escape") setEditingId(null);
+                                  if (event.key === "Enter" && !event.shiftKey && !window.matchMedia("(pointer: coarse)").matches) {
+                                    event.preventDefault();
+                                    void saveEdit(message);
+                                  }
+                                }}
+                              />
+                              <div className="edit-actions">
+                                <button type="button" className="mini-button" onClick={() => setEditingId(null)}>
+                                  Cancel
+                                </button>
+                                <button type="submit" className="mini-button mini-primary">
+                                  Save
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <p className="msg-text">
+                              {renderContent(message.content)}
+                              {message.edited_at && <small className="msg-edited"> (edited)</small>}
+                            </p>
+                          )}
+
+                          {!editing && (mine || canDelete) && (
+                            <div className="msg-actions" onClick={(event) => event.stopPropagation()}>
+                              {mine && (
+                                <button
+                                  className="icon-button"
+                                  aria-label="Edit message"
+                                  onClick={() => {
+                                    setEditingId(message.id);
+                                    setEditText(message.content);
+                                  }}
+                                >
+                                  <Pencil size={14} />
+                                </button>
+                              )}
+                              {canDelete && (
+                                <button className="icon-button" aria-label="Delete message" onClick={() => void removeMessage(message)}>
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </article>
+              </div>
+            );
+          })}
+        </div>
+
+        {showJump && (
+          <button className="jump-button" onClick={jumpToLatest}>
+            <ArrowDown size={15} /> Jump to latest
+          </button>
+        )}
+
+        <form
+          className="composer"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          {sendError && (
+            <div className="composer-error" role="alert">
+              {sendError}
+            </div>
+          )}
+          <div className="composer-row">
+            <textarea
+              ref={composerRef}
+              className="composer-input"
+              value={draft}
+              onChange={handleDraftChange}
+              onKeyDown={handleComposerKey}
+              placeholder={channel ? `Message #${channel.name}` : "No channel selected"}
+              aria-label="Message"
+              rows={1}
+              disabled={!canType}
+              enterKeyHint="send"
+            />
+            <button className="send-button" type="submit" aria-label="Send message" disabled={!canType || !draft.trim() || overLimit}>
+              <Send size={18} />
+            </button>
+          </div>
+          {showCounter && (
+            <div className={`composer-count ${overLimit ? "over" : ""}`} aria-live="polite">
+              {draft.length}/{MESSAGE_MAX_LENGTH}
+            </div>
+          )}
+        </form>
+      </section>
+
+      <aside className={`chat-members ${membersOpen ? "open" : ""}`} aria-label="Members">
+        <header className="members-head">
+          <h2>Members — {members.length}</h2>
+          <button className="icon-button members-close" onClick={() => setMembersOpen(false)} aria-label="Close members">
+            <X size={17} />
+          </button>
+        </header>
+
+        <ul className="member-list">
+          {sortedMembers.map((member) => {
+            const role = member.role_id ? roleById.get(member.role_id) : undefined;
+            const person = people[member.user_id];
+            const targetPosition = role?.position ?? 0;
+            const isServerOwner = member.user_id === server.owner_id;
+            const reachable = !isServerOwner && member.user_id !== me && (isOwner || targetPosition < myPosition);
+            const canAssign = can("can_manage_roles") && reachable && assignableRoles.length > 0;
+            const canKick = can("can_manage_members") && reachable;
+            const expandable = canAssign || canKick;
+            const expanded = expandedMember === member.user_id;
+            const rowContent = (
+              <>
+                <Avatar name={nameOf(member.user_id)} src={person?.avatar_url} size={32} />
+                <span className="member-name">
+                  <b style={role && !role.is_default ? { color: role.color } : undefined}>{nameOf(member.user_id)}</b>
+                  <small>{isServerOwner ? "Owner" : (role?.name ?? "Member")}</small>
+                </span>
+              </>
+            );
+
+            return (
+              <li key={member.user_id} className="member-item">
+                {expandable ? (
+                  <button
+                    className="member-row"
+                    onClick={() => setExpandedMember(expanded ? null : member.user_id)}
+                    aria-expanded={expanded}
+                  >
+                    {rowContent}
+                  </button>
+                ) : (
+                  <div className="member-row">{rowContent}</div>
+                )}
+
+                {expanded && (
+                  <div className="member-tools">
+                    {canAssign && (
+                      <label>
+                        <span>Role</span>
+                        <select
+                          className="plain-input"
+                          value={member.role_id ?? ""}
+                          onChange={(event) => void changeRole(member.user_id, event.target.value)}
+                        >
+                          {assignableRoles.map((option) => (
+                            <option key={option.id} value={option.id}>
+                              {option.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {canKick && (
+                      <button className="danger-button" onClick={() => void kick(member.user_id)}>
+                        <UserMinus size={14} /> Remove
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </aside>
+
+      {settingsOpen && (
+        <ServerSettings
+          server={server}
+          channels={channels ?? []}
+          meId={me}
+          isOwner={isOwner}
+          canManageServer={can("can_manage_server")}
+          canManageChannels={can("can_manage_channels")}
+          onClose={() => setSettingsOpen(false)}
+          onServerUpdated={(updated) =>
+            setServers((current) => (current ?? []).map((item) => (item.id === updated.id ? updated : item)))
+          }
+          onChannelsChanged={() => void loadServerData()}
+          onLeft={() => {
+            setSettingsOpen(false);
+            void refreshServers().then(() => navigate("/servers"));
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,43 +1,22 @@
 # Supabase migrations
 
-This directory is reserved for ordered, timestamped SQL migrations for MIZAKI.
+Ordered, timestamped SQL files. Together they describe the whole MIZAKI database; `supabase/schema.sql` is the old Phase 1 snapshot and is kept only for reference.
 
-## Production database baseline (2026-11-30)
+| File | What it does | Live project |
+| --- | --- | --- |
+| `20261130110000_initial_schema.sql` | Baseline for a **fresh** project: profiles, achievements, Roblox verification tables | Never run on the live project |
+| `20261130130000_expand_achievement_rarities.sql` | More achievement rarity levels | Earlier change, not part of this update |
+| `20261130150000_signup_profile_rules.sql` | Username and display-name rules | Earlier change, not part of this update |
+| `20261204100000_security_and_chat_core.sql` | Locks down Roblox-link columns; adds servers, roles, members, channels, messages, invites, Realtime | **Run this one** (see `SETUP.md`) |
 
-The live Supabase database was audited before introducing migration files. The existing production database is already populated and must not be reset or recreated.
+## Rules
 
-The audit recorded six public tables:
+1. Never reset, drop or recreate the populated production database.
+2. New migrations are written to be re-runnable (`if not exists`, `drop … if exists`, `create or replace`), but still read them before running on production. The baseline file is for empty projects only.
+3. New migrations: new timestamped file, additive where possible, safe for existing rows.
+4. Running a file in the Supabase SQL Editor does not record it in Supabase's own migration history. This repo is the record.
+5. Production row counts at the time of the last audit (2026-11-30): profiles 2, achievement_admins 1, achievement_definitions 14, achievement_progress 0, roblox_link_verifications 0, user_achievements 7. Compare before and after a migration.
 
-- `achievement_admins`
-- `achievement_definitions`
-- `achievement_progress`
-- `profiles`
-- `roblox_link_verifications`
-- `user_achievements`
+## Tested how
 
-Recorded data-preservation checkpoint:
-
-| Table | Rows |
-| --- | ---: |
-| profiles | 2 |
-| achievement_admins | 1 |
-| achievement_definitions | 14 |
-| achievement_progress | 0 |
-| roblox_link_verifications | 0 |
-| user_achievements | 7 |
-| **Total** | **24** |
-
-The audit also captured columns and defaults, constraints, foreign keys, indexes, RLS policies, table privileges, triggers, storage bucket settings, and storage object policies in the project maintenance notes.
-
-## Safety rules
-
-1. Never reset, drop, or recreate the populated production database as part of baseline setup.
-2. Do not run a fresh-install schema against production where these tables already exist.
-3. New migrations must be timestamped, reviewed, additive where possible, and safe for existing data.
-4. Preserve the existing `supabase/schema.sql` until a separately reviewed replacement strategy is agreed.
-5. Before and after each production migration, verify affected schema and row counts.
-6. A SQL file committed here is not automatically applied to Supabase and is not automatically recorded as applied in Supabase migration history.
-
-## Baseline status
-
-The live schema has been inspected, but no executable baseline migration has been added or applied yet. The next step is to prepare a reviewed baseline/fresh-install schema from the audited definitions, then separately plan how production migration history will be reconciled without replaying table-creation statements against existing tables.
+The migrations are applied in order to an empty PostgreSQL 16 database with a small stand-in for Supabase's `auth` and `storage` schemas, then checked by 89 SQL assertions (who can read, post, edit, delete, kick, promote and edit roles, plus the Roblox-link lockdown). That is not a real Supabase project, so check the result after you run it (see `SETUP.md`, step 4).

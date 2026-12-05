@@ -1,36 +1,55 @@
-
-import { useEffect, useState } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import { getDemoSession, sessionFromSupabase, type AppSession } from "./lib/auth";
 import { Shell } from "./components/Shell";
-import { AuthPage } from "./pages/AuthPage";
-import { VerificationPage } from "./pages/VerificationPage";
-import { Dashboard } from "./pages/Dashboard";
-import { Profile } from "./pages/Profile";
-import { Settings } from "./pages/Settings";
-import { RobloxConnect } from "./pages/RobloxConnect";
-import { Achievements } from "./pages/Achievements";
-import { PublicProfile } from "./pages/PublicProfile";
-import { Admin } from "./pages/Admin";
+import { PageLoader } from "./components/PageLoader";
+import { PENDING_INVITE_KEY } from "./lib/invite";
+
+// Each page downloads only when it is opened, which keeps the first load small and fast.
+const AuthPage = lazy(() => import("./pages/AuthPage").then((m) => ({ default: m.AuthPage })));
+const VerificationPage = lazy(() => import("./pages/VerificationPage").then((m) => ({ default: m.VerificationPage })));
+const Dashboard = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })));
+const Profile = lazy(() => import("./pages/Profile").then((m) => ({ default: m.Profile })));
+const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
+const RobloxConnect = lazy(() => import("./pages/RobloxConnect").then((m) => ({ default: m.RobloxConnect })));
+const Achievements = lazy(() => import("./pages/Achievements").then((m) => ({ default: m.Achievements })));
+const PublicProfile = lazy(() => import("./pages/PublicProfile").then((m) => ({ default: m.PublicProfile })));
+const Admin = lazy(() => import("./pages/Admin").then((m) => ({ default: m.Admin })));
+const Servers = lazy(() => import("./pages/Servers").then((m) => ({ default: m.Servers })));
+const ServerView = lazy(() => import("./pages/ServerView").then((m) => ({ default: m.ServerView })));
+const JoinInvite = lazy(() => import("./pages/JoinInvite").then((m) => ({ default: m.JoinInvite })));
+
+/** Sends signed-out visitors to the sign-in page, remembering an invite link they opened. */
+function GuestRedirect() {
+  const { pathname } = useLocation();
+  const invite = pathname.match(/^\/join\/([A-Za-z0-9]+)/);
+
+  if (invite) {
+    try {
+      sessionStorage.setItem(PENDING_INVITE_KEY, invite[1].toLowerCase());
+    } catch {
+      // Storage can be unavailable; the visitor can paste the invite again after signing in.
+    }
+  }
+
+  return <Navigate to="/auth" replace />;
+}
+
+function afterSignInPath(): string {
+  try {
+    const code = sessionStorage.getItem(PENDING_INVITE_KEY);
+    if (code) return `/join/${code}`;
+  } catch {
+    // Ignore unavailable storage.
+  }
+  return "/";
+}
 
 export default function App() {
   const [session, setSession] = useState<AppSession | null>(() => getDemoSession());
   const [ready, setReady] = useState(!supabase);
-
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("mizaki-theme");
-    const savedAccent = localStorage.getItem("mizaki-accent");
-    const reducedMotion = localStorage.getItem("mizaki-reduced-motion");
-    const glassEffects = localStorage.getItem("mizaki-glass-effects");
-    if (savedTheme && ["dark", "midnight", "amoled", "light"].includes(savedTheme)) {
-      document.documentElement.dataset.theme = savedTheme;
-    }
-    if (savedAccent) document.documentElement.style.setProperty("--accent", savedAccent);
-    document.documentElement.dataset.reducedMotion = String(reducedMotion === "true");
-    document.documentElement.dataset.glassEffects = String(glassEffects !== "false");
-  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -63,28 +82,34 @@ export default function App() {
   }
 
   return (
-    <Routes>
-      <Route path="/auth/verify" element={<VerificationPage />} />
-      <Route
-        path="/auth"
-        element={session ? <Navigate to="/" replace /> : <AuthPage />}
-      />
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route path="/auth/verify" element={<VerificationPage />} />
+        <Route
+          path="/auth"
+          element={session ? <Navigate to={afterSignInPath()} replace /> : <AuthPage />}
+        />
 
-      <Route path="/u/:username" element={<PublicProfile />} />
+        <Route path="/u/:username" element={<PublicProfile />} />
 
-      <Route
-        path="/"
-        element={session ? <Shell session={session} /> : <Navigate to="/auth" replace />}
-      >
-        <Route index element={<Dashboard session={session!} />} />
-        <Route path="profile" element={<Profile session={session!} />} />
-        <Route path="settings" element={<Settings session={session!} />} />
-        <Route path="roblox" element={<RobloxConnect />} />
-        <Route path="achievements" element={<Achievements />} />
-        <Route path="admin" element={<Admin />} />
-      </Route>
+        <Route
+          path="/"
+          element={session ? <Shell session={session} /> : <GuestRedirect />}
+        >
+          <Route index element={<Dashboard session={session!} />} />
+          <Route path="profile" element={<Profile session={session!} />} />
+          <Route path="settings" element={<Settings session={session!} />} />
+          <Route path="roblox" element={<RobloxConnect />} />
+          <Route path="achievements" element={<Achievements />} />
+          <Route path="admin" element={<Admin />} />
+          <Route path="servers" element={<Servers session={session!} />} />
+          <Route path="servers/:serverId" element={<ServerView session={session!} />} />
+          <Route path="servers/:serverId/:channelId" element={<ServerView session={session!} />} />
+          <Route path="join/:code" element={<JoinInvite session={session!} />} />
+        </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
