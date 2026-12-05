@@ -25,6 +25,14 @@
   "vars": {
     "SUPABASE_URL": "https://fzlxobdhqhiujpzxzsdw.supabase.co"
   },
+  // Branch builds on Cloudflare run `wrangler preview`, which needs this block.
+  // MIZAKI uses a single free Supabase project, so previews point at the same one.
+  // Previews have no secrets by default, so /api/* admin and Roblox routes stay off there.
+  "previews": {
+    "vars": {
+      "SUPABASE_URL": "https://fzlxobdhqhiujpzxzsdw.supabase.co"
+    }
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
