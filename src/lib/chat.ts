@@ -1,0 +1,446 @@
+import { supabase } from "./supabase";
+
+export type ServerRow = {
+  id: string;
+  name: string;
+  description: string;
+  icon_url: string | null;
+  owner_id: string;
+  is_public: boolean;
+  invite_code: string;
+  created_at: string;
+};
+
+export type RoleRow = {
+  id: string;
+  server_id: string;
+  name: string;
+  color: string;
+  position: number;
+  is_default: boolean;
+  can_manage_channels: boolean;
+  can_manage_members: boolean;
+  can_manage_roles: boolean;
+  can_delete_messages: boolean;
+  can_manage_server: boolean;
+};
+
+export type ChannelRow = {
+  id: string;
+  server_id: string;
+  name: string;
+  topic: string;
+  position: number;
+};
+
+export type MemberRow = {
+  server_id: string;
+  user_id: string;
+  role_id: string | null;
+  joined_at: string;
+};
+
+export type MessageRow = {
+  id: number;
+  channel_id: string;
+  server_id: string;
+  author_id: string;
+  content: string;
+  reply_to: number | null;
+  created_at: string;
+  edited_at: string | null;
+};
+
+export type PersonRow = {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+};
+
+export const MESSAGE_MAX_LENGTH = 2000;
+export const PAGE_SIZE = 50;
+
+const SERVER_FIELDS = "id, name, description, icon_url, owner_id, is_public, invite_code, created_at";
+const ROLE_FIELDS =
+  "id, server_id, name, color, position, is_default, can_manage_channels, can_manage_members, can_manage_roles, can_delete_messages, can_manage_server";
+const MESSAGE_FIELDS = "id, channel_id, server_id, author_id, content, reply_to, created_at, edited_at";
+
+function client() {
+  if (!supabase) {
+    throw new Error("Chat needs a connected Supabase project. See the setup guide in the README.");
+  }
+  return supabase;
+}
+
+/** Turns database errors into short, friendly sentences. */
+export function friendlyError(error: unknown): string {
+  const message =
+    typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message: unknown }).message)
+      : "";
+
+  if (/row-level security|permission denied/i.test(message)) {
+    return "You do not have permission to do that.";
+  }
+  if (/duplicate key|already exists/i.test(message)) {
+    return "That name is already taken here.";
+  }
+  if (/violates check constraint/i.test(message)) {
+    return "That value is not allowed. Check the length and characters.";
+  }
+  if (/failed to fetch|networkerror|load failed/i.test(message)) {
+    return "Cannot reach MIZAKI right now. Check your connection.";
+  }
+
+  return message || "Something went wrong. Please try again.";
+}
+
+export async function listMyServers(userId: string): Promise<ServerRow[]> {
+  const db = client();
+
+  const { data: memberships, error } = await db
+    .from("server_members")
+    .select("server_id")
+    .eq("user_id", userId);
+
+  if (error) throw error;
+
+  const ids = ((memberships ?? []) as { server_id: string }[]).map((row) => row.server_id);
+  if (ids.length === 0) return [];
+
+  const { data, error: serverError } = await db
+    .from("servers")
+    .select(SERVER_FIELDS)
+    .in("id", ids)
+    .order("created_at", { ascending: true });
+
+  if (serverError) throw serverError;
+  return (data ?? []) as ServerRow[];
+}
+
+export async function discoverServers(): Promise<ServerRow[]> {
+  const { data, error } = await client()
+    .from("servers")
+    .select(SERVER_FIELDS)
+    .eq("is_public", true)
+    .order("created_at", { ascending: false })
+    .limit(30);
+
+  if (error) throw error;
+  return (data ?? []) as ServerRow[];
+}
+
+export async function createServer(name: string, description: string, isPublic: boolean): Promise<string> {
+  const { data, error } = await client().rpc("create_server", {
+    p_name: name,
+    p_description: description,
+    p_is_public: isPublic,
+  });
+
+  if (error) throw error;
+  return data as string;
+}
+
+export async function joinServer(invite: string): Promise<string> {
+  const { data, error } = await client().rpc("join_server", { p_invite: invite });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function rotateInvite(serverId: string): Promise<string> {
+  const { data, error } = await client().rpc("rotate_invite_code", { p_server: serverId });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function leaveServer(serverId: string, userId: string): Promise<void> {
+  const { error } = await client()
+    .from("server_members")
+    .delete()
+    .eq("server_id", serverId)
+    .eq("user_id", userId);
+
+  if (error) throw error;
+}
+
+export async function deleteServer(serverId: string): Promise<void> {
+  const { error } = await client().from("servers").delete().eq("id", serverId);
+  if (error) throw error;
+}
+
+export async function updateServer(
+  serverId: string,
+  changes: { name?: string; description?: string; is_public?: boolean }
+): Promise<ServerRow> {
+  const { data, error } = await client()
+    .from("servers")
+    .update(changes)
+    .eq("id", serverId)
+    .select(SERVER_FIELDS)
+    .single();
+
+  if (error) throw error;
+  return data as ServerRow;
+}
+
+export async function listChannels(serverId: string): Promise<ChannelRow[]> {
+  const { data, error } = await client()
+    .from("channels")
+    .select("id, server_id, name, topic, position")
+    .eq("server_id", serverId)
+    .order("position", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) throw error;
+  return (data ?? []) as ChannelRow[];
+}
+
+export function normalizeChannelName(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[\s_]+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, 30);
+}
+
+export async function createChannel(serverId: string, name: string, topic: string, position: number): Promise<ChannelRow> {
+  const { data, error } = await client()
+    .from("channels")
+    .insert({ server_id: serverId, name, topic, position })
+    .select("id, server_id, name, topic, position")
+    .single();
+
+  if (error) throw error;
+  return data as ChannelRow;
+}
+
+export async function deleteChannel(channelId: string): Promise<void> {
+  const { error } = await client().from("channels").delete().eq("id", channelId);
+  if (error) throw error;
+}
+
+export async function listRoles(serverId: string): Promise<RoleRow[]> {
+  const { data, error } = await client()
+    .from("server_roles")
+    .select(ROLE_FIELDS)
+    .eq("server_id", serverId)
+    .order("position", { ascending: true });
+
+  if (error) throw error;
+  return (data ?? []) as RoleRow[];
+}
+
+export async function listMembers(serverId: string): Promise<MemberRow[]> {
+  const { data, error } = await client()
+    .from("server_members")
+    .select("server_id, user_id, role_id, joined_at")
+    .eq("server_id", serverId)
+    .order("joined_at", { ascending: true })
+    .limit(500);
+
+  if (error) throw error;
+  return (data ?? []) as MemberRow[];
+}
+
+export async function setMemberRole(serverId: string, userId: string, roleId: string): Promise<void> {
+  const { error } = await client()
+    .from("server_members")
+    .update({ role_id: roleId })
+    .eq("server_id", serverId)
+    .eq("user_id", userId);
+
+  if (error) throw error;
+}
+
+export async function removeMember(serverId: string, userId: string): Promise<void> {
+  await leaveServer(serverId, userId);
+}
+
+export async function loadMessages(channelId: string, beforeId?: number): Promise<MessageRow[]> {
+  let query = client()
+    .from("messages")
+    .select(MESSAGE_FIELDS)
+    .eq("channel_id", channelId)
+    .order("id", { ascending: false })
+    .limit(PAGE_SIZE);
+
+  if (beforeId !== undefined) query = query.lt("id", beforeId);
+
+  const { data, error } = await query;
+  if (error) throw error;
+
+  return ((data ?? []) as MessageRow[]).reverse();
+}
+
+export async function sendMessage(channelId: string, authorId: string, content: string): Promise<MessageRow> {
+  const { data, error } = await client()
+    .from("messages")
+    .insert({ channel_id: channelId, author_id: authorId, content })
+    .select(MESSAGE_FIELDS)
+    .single();
+
+  if (error) throw error;
+  return data as MessageRow;
+}
+
+export async function editMessage(id: number, content: string): Promise<MessageRow> {
+  const { data, error } = await client()
+    .from("messages")
+    .update({ content })
+    .eq("id", id)
+    .select(MESSAGE_FIELDS)
+    .single();
+
+  if (error) throw error;
+  return data as MessageRow;
+}
+
+export async function deleteMessage(id: number): Promise<void> {
+  const { error } = await client().from("messages").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function loadPeople(ids: string[]): Promise<PersonRow[]> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return [];
+
+  const { data, error } = await client()
+    .from("profiles")
+    .select("id, username, display_name, avatar_url")
+    .in("id", unique);
+
+  if (error) throw error;
+  return (data ?? []) as PersonRow[];
+}
+
+export type MessageHandlers = {
+  onInsert: (message: MessageRow) => void;
+  onUpdate: (message: MessageRow) => void;
+  onDelete: (id: number) => void;
+  /** Called every time the connection (re)opens, so the UI can fill in anything it missed. */
+  onConnected: () => void;
+};
+
+/**
+ * Subscribes to live changes for one channel. Returns a function that unsubscribes.
+ *
+ * Inserts and updates are filtered by channel on the server (and row-level security means a
+ * client only ever receives rows from servers it belongs to). Deletes cannot be filtered by
+ * Supabase Realtime and carry only the message id, so they are matched by id on the client.
+ */
+export function subscribeToChannel(channelId: string, handlers: MessageHandlers): () => void {
+  const db = client();
+
+  const channel = db
+    .channel(`messages:${channelId}:${Math.random().toString(36).slice(2, 8)}`)
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "messages", filter: `channel_id=eq.${channelId}` },
+      (payload) => handlers.onInsert(payload.new as MessageRow)
+    )
+    .on(
+      "postgres_changes",
+      { event: "UPDATE", schema: "public", table: "messages", filter: `channel_id=eq.${channelId}` },
+      (payload) => handlers.onUpdate(payload.new as MessageRow)
+    )
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, (payload) => {
+      const id = (payload.old as { id?: number }).id;
+      if (typeof id === "number") handlers.onDelete(id);
+    })
+    .subscribe((status: string) => {
+      if (status === "SUBSCRIBED") handlers.onConnected();
+    });
+
+  return () => {
+    void db.removeChannel(channel);
+  };
+}
+
+/** Splits text into plain and link parts. Only http(s) links are ever turned into anchors. */
+export type TextPart = { text: string; href?: string };
+
+export function splitLinks(text: string): TextPart[] {
+  const parts: TextPart[] = [];
+  const pattern = /https?:\/\/[^\s<>"']+/gi;
+  let last = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(text)) !== null) {
+    let url = match[0];
+    // Trailing punctuation usually belongs to the sentence, not the link.
+    const trimmed = url.replace(/[.,;:!?)\]}]+$/, "");
+    const trailing = url.slice(trimmed.length);
+    url = trimmed;
+
+    if (match.index > last) parts.push({ text: text.slice(last, match.index) });
+    parts.push({ text: url, href: url });
+    if (trailing) parts.push({ text: trailing });
+    last = match.index + match[0].length;
+  }
+
+  if (last < text.length) parts.push({ text: text.slice(last) });
+  return parts;
+}
+
+export function initialsOf(name: string): string {
+  const cleaned = name.trim();
+  return (cleaned.slice(0, 1) || "?").toUpperCase();
+}
+
+export function formatClock(iso: string): string {
+  return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+}
+
+export function formatDayLabel(iso: string): string {
+  const date = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+
+  const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
+  if (sameDay(date, today)) return "Today";
+  if (sameDay(date, yesterday)) return "Yesterday";
+
+  return new Intl.DateTimeFormat(undefined, { month: "long", day: "numeric", year: "numeric" }).format(date);
+}
+
+export type MessageGroup = {
+  key: string;
+  dayLabel: string | null;
+  authorId: string;
+  messages: MessageRow[];
+};
+
+/** Groups consecutive messages from one author (within 5 minutes) and marks day changes. */
+export function groupMessages(messages: MessageRow[]): MessageGroup[] {
+  const groups: MessageGroup[] = [];
+  let previous: MessageRow | null = null;
+
+  for (const message of messages) {
+    const last = groups[groups.length - 1];
+    const newDay =
+      !previous || new Date(previous.created_at).toDateString() !== new Date(message.created_at).toDateString();
+    const closeInTime =
+      previous !== null &&
+      new Date(message.created_at).getTime() - new Date(previous.created_at).getTime() < 5 * 60 * 1000;
+
+    if (last && !newDay && closeInTime && last.authorId === message.author_id) {
+      last.messages.push(message);
+    } else {
+      groups.push({
+        key: String(message.id),
+        dayLabel: newDay ? formatDayLabel(message.created_at) : null,
+        authorId: message.author_id,
+        messages: [message],
+      });
+    }
+
+    previous = message;
+  }
+
+  return groups;
+}
