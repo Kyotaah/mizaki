@@ -4,6 +4,20 @@ A community platform for Roblox players, developers and scripters: profiles you 
 
 Everything runs on free tiers (Cloudflare Workers + Supabase). Nothing here needs a paid plan.
 
+## Design
+
+The interface follows iOS conventions: large titles that fold into the top bar, grouped lists, frosted glass bars, a floating tab bar on phones, bottom sheets you can drag down, and spring animations. It adapts from phone to desktop and has four themes (Dark, Midnight, AMOLED, Light) plus a choice of accent colours, all in Settings.
+
+| Where | What lives there |
+| --- | --- |
+| `src/styles/tokens.css` | Colours, type scale, spacing, motion curves and the four themes |
+| `src/styles/components.css` | Buttons, lists, switches, sheets and the other building blocks |
+| `src/styles/shell.css`, `pages.css`, `chat.css`, `admin.css` | The app frame and page styles |
+| `src/components/Glyph.tsx` | The custom icon set used for achievements (no emoji anywhere) |
+| `public/fonts/` | Self-hosted Inter, so no external font requests are made |
+
+Achievement icons are stored as `glyph:<name>` (for example `glyph:trophy`), or an image link. Older rows that stored an emoji still display as the closest custom glyph.
+
 ## What you can do
 
 | Area | What it does |

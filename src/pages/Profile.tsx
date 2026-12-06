@@ -2,16 +2,15 @@
 import { useEffect, useState } from "react";
 import type { FormEvent, ChangeEvent } from "react";
 import { Link } from "react-router-dom";
+import { PageHeader } from "../components/PageHeader";
 import {
   Camera,
-  ExternalLink,
+  ChevronRight,
   Gamepad2,
-  Save,
-  ShieldCheck,
-  UserRound,
   ImagePlus,
-  X,
   Trash2,
+  UserRound,
+  X,
 } from "lucide-react";
 
 import type { AppSession } from "../lib/auth";
@@ -36,8 +35,16 @@ export function Profile({ session }: { session: AppSession }) {
 
   if (!profile) {
     return (
-      <div className="loading-card">
-        {notice ? `Profile error: ${notice}` : "Loading player profile…"}
+      <div className="profile-page">
+        <PageHeader title="Profile" />
+        {notice ? (
+          <div className="banner banner-error">Couldn't load your profile. {notice}</div>
+        ) : (
+          <div className="profile-layout" aria-busy="true" aria-label="Loading your profile">
+            <div className="skeleton skeleton-card" />
+            <div className="skeleton skeleton-card" />
+          </div>
+        )}
       </div>
     );
   }
@@ -120,45 +127,21 @@ export function Profile({ session }: { session: AppSession }) {
     if (file) void uploadMedia(file, type);
   }
 
+  const failed = /fail|could not|couldn't|unable|error|invalid|denied|too large|not allowed/i.test(notice);
+
   return (
-    <div className="inner-page">
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">PLAYER IDENTITY</span>
-          <h1>My profile</h1>
-          <p>Shape how other players see you across MIZAKI.</p>
-        </div>
-        <div className="profile-shield">
-          <ShieldCheck size={22} />
-        </div>
-      </div>
+    <div className="profile-page">
+      <PageHeader title="Profile" subtitle="This is how other players see you across MIZAKI." />
 
       <div className="profile-layout">
-        <div className="profile-preview-card">
+        <section className="profile-preview-card" aria-label="Profile preview">
           <div
             className="profile-cover"
-            style={
-              profile.banner_url
-                ? {
-                    backgroundImage: `url("${profile.banner_url}")`,
-                    backgroundSize: "cover",
-                    backgroundPosition: "center",
-                  }
-                : undefined
-            }
+            style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
           >
-            <label
-              className="profile-media-button"
-              style={{
-                position: "absolute",
-                right: 12,
-                top: 12,
-                cursor: busy ? "not-allowed" : "pointer",
-                opacity: busy ? 0.5 : 1,
-              }}
-            >
+            <label className={`chip chip-glass profile-cover-button ${busy ? "is-disabled" : ""}`}>
               <ImagePlus size={15} />
-              Change banner
+              {profile.banner_url ? "Change banner" : "Add banner"}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
@@ -167,215 +150,128 @@ export function Profile({ session }: { session: AppSession }) {
                 onChange={(e) => handleFileChange(e, "banner")}
               />
             </label>
-
-            {profile.banner_url && (
-              <button
-                type="button"
-                onClick={() => void removeMedia("banner")}
-                disabled={busy}
-                aria-label="Remove banner"
-                style={{
-                  position: "absolute",
-                  right: 12,
-                  bottom: 12,
-                  cursor: "pointer",
-                }}
-              >
-                <Trash2 size={15} /> Remove
-              </button>
-            )}
           </div>
 
-          <div className="profile-avatar">
-            {profile.avatar_url ? (
-              <button
-                type="button"
-                onClick={() => setZoomedImage(profile.avatar_url)}
-                aria-label="Zoom avatar"
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  padding: 0,
-                  border: 0,
-                  background: "transparent",
-                  cursor: "zoom-in",
-                  overflow: "hidden",
-                  borderRadius: "inherit",
-                }}
-              >
-                <img
-                  src={profile.avatar_url}
-                  alt="Profile avatar"
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                  }}
+          <div className="profile-avatar-wrap">
+            <div className="profile-avatar">
+              {profile.avatar_url ? (
+                <button
+                  type="button"
+                  className="profile-avatar-image"
+                  onClick={() => setZoomedImage(profile.avatar_url)}
+                  aria-label="View avatar full size"
+                >
+                  <img src={profile.avatar_url} alt="" />
+                </button>
+              ) : (
+                <span className="profile-avatar-letter">{(profile.display_name || "M").slice(0, 1).toUpperCase()}</span>
+              )}
+              <label className={`profile-avatar-edit ${busy ? "is-disabled" : ""}`} title="Change avatar">
+                <Camera size={14} />
+                <span className="sr-only">Change avatar</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  disabled={busy}
+                  hidden
+                  onChange={(e) => handleFileChange(e, "avatar")}
                 />
-              </button>
-            ) : (
-              (profile.display_name || "M").slice(0, 1).toUpperCase()
-            )}
-
-            <label
-              title="Change avatar"
-              style={{ cursor: busy ? "not-allowed" : "pointer" }}
-            >
-              <Camera size={13} />
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                disabled={busy}
-                hidden
-                onChange={(e) => handleFileChange(e, "avatar")}
-              />
-            </label>
+              </label>
+            </div>
           </div>
 
           <div className="profile-preview-body">
             <h2>{profile.display_name}</h2>
             <span className="profile-handle">@{profile.username}</span>
-            <p>{profile.bio || "No bio yet."}</p>
-
+            <p>{profile.bio || "No bio yet. Add one so players know who you are."}</p>
             <div className="profile-preview-meta">
-              <span>
-                <UserRound size={14} /> MIZAKI PLAYER
-              </span>
-              <span>
-                <Gamepad2 size={14} /> GAMER
-              </span>
+              <span className="chip"><UserRound size={14} /> MIZAKI player</span>
+              <span className="chip"><Gamepad2 size={14} /> Gamer</span>
             </div>
+          </div>
 
-            <Link
-              to={`/u/${encodeURIComponent(profile.username)}`}
-              className="profile-preview-foot"
-              style={{ textDecoration: "none" }}
-            >
-              VIEW PUBLIC PROFILE <ExternalLink size={14} />
+          <div className="group profile-links">
+            <Link to={`/u/${encodeURIComponent(profile.username)}`} className="row">
+              <span className="row-body"><span className="row-title">View public profile</span></span>
+              <ChevronRight size={16} className="row-chevron" />
             </Link>
-
+            {profile.banner_url && (
+              <button type="button" className="row row-danger" onClick={() => void removeMedia("banner")} disabled={busy}>
+                <span className="row-body"><span className="row-title">Remove banner</span></span>
+                <Trash2 size={16} />
+              </button>
+            )}
             {profile.avatar_url && (
-              <button
-                type="button"
-                onClick={() => void removeMedia("avatar")}
-                disabled={busy}
-                style={{ marginTop: 12, cursor: "pointer" }}
-              >
-                <Trash2 size={14} /> Remove avatar
+              <button type="button" className="row row-danger" onClick={() => void removeMedia("avatar")} disabled={busy}>
+                <span className="row-body"><span className="row-title">Remove avatar</span></span>
+                <Trash2 size={16} />
               </button>
             )}
           </div>
-        </div>
+        </section>
 
-        <form className="edit-profile-card" onSubmit={submit}>
-          <div className="panel-title">
-            <div>
-              <span className="eyebrow">PERSONAL DETAILS</span>
-              <h3>Edit profile</h3>
-            </div>
-            <span className="private-label">
-              <ShieldCheck size={13} /> PRIVATE
-            </span>
+        <form className="profile-form" onSubmit={submit}>
+          <h2 className="group-title">Your details</h2>
+          <div className="group form-group">
+            <label className="form-row" htmlFor="pf-name">
+              <span>Name</span>
+              <input
+                id="pf-name"
+                maxLength={32}
+                value={profile.display_name}
+                onChange={(e) => setProfile({ ...profile, display_name: e.target.value })}
+                placeholder="Display name"
+                required
+              />
+            </label>
+            <label className="form-row" htmlFor="pf-username">
+              <span>Username</span>
+              <span className="at-prefix">@</span>
+              <input
+                id="pf-username"
+                maxLength={24}
+                minLength={3}
+                pattern="[a-zA-Z0-9_]+"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={profile.username}
+                onChange={(e) => setProfile({ ...profile, username: e.target.value.toLowerCase() })}
+                placeholder="username"
+                required
+              />
+            </label>
           </div>
+          <p className="group-footer">Usernames use letters, numbers and underscores only.</p>
 
-          <label>Display name</label>
-          <input
-            className="text-input"
-            maxLength={32}
-            value={profile.display_name}
-            onChange={(e) =>
-              setProfile({ ...profile, display_name: e.target.value })
-            }
-            required
-          />
-
-          <label>Username</label>
-          <div className="username-input">
-            <span>@</span>
-            <input
-              className="text-input"
-              maxLength={24}
-              minLength={3}
-              pattern="[a-zA-Z0-9_]+"
-              value={profile.username}
-              onChange={(e) =>
-                setProfile({
-                  ...profile,
-                  username: e.target.value.toLowerCase(),
-                })
-              }
-              required
+          <h2 className="group-title profile-form-gap">About you</h2>
+          <div className="group">
+            <textarea
+              className="bio-input"
+              aria-label="About you"
+              maxLength={160}
+              value={profile.bio}
+              onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+              placeholder="Tell players a little about yourself…"
             />
           </div>
+          <p className="group-footer char-count" aria-live="polite">{profile.bio.length} of 160</p>
 
-          <small className="field-help">
-            Letters, numbers and underscores only.
-          </small>
+          {notice && (
+            <div className={`banner ${failed ? "banner-error" : "banner-success"}`} role="status">{notice}</div>
+          )}
 
-          <label>About you</label>
-          <textarea
-            className="text-input bio-input"
-            maxLength={160}
-            value={profile.bio}
-            onChange={(e) =>
-              setProfile({ ...profile, bio: e.target.value })
-            }
-            placeholder="Tell players a little about yourself…"
-          />
-
-          <div className="char-count">{profile.bio.length}/160</div>
-
-          {notice && <div className="form-message">{notice}</div>}
-
-          <button className="primary-button save-button" disabled={busy}>
-            <Save size={16} />
+          <button className="btn btn-primary btn-block btn-lg profile-save" disabled={busy}>
             {busy ? "Working…" : "Save changes"}
           </button>
         </form>
       </div>
 
       {zoomedImage && (
-        <div
-          role="presentation"
-          onClick={() => setZoomedImage(null)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 9999,
-            background: "rgba(0,0,0,0.88)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 24,
-            cursor: "zoom-out",
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setZoomedImage(null)}
-            aria-label="Close image preview"
-            style={{
-              position: "absolute",
-              top: 20,
-              right: 20,
-              cursor: "pointer",
-            }}
-          >
-            <X size={24} />
+        <div className="lightbox" role="dialog" aria-modal="true" aria-label="Avatar" onClick={() => setZoomedImage(null)}>
+          <button type="button" className="icon-button lightbox-close" onClick={() => setZoomedImage(null)} aria-label="Close image preview">
+            <X size={20} />
           </button>
-
-          <img
-            src={zoomedImage}
-            alt="Enlarged profile image"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              maxWidth: "100%",
-              maxHeight: "85vh",
-              objectFit: "contain",
-              borderRadius: 12,
-              cursor: "default",
-            }}
-          />
+          <img src={zoomedImage} alt="Enlarged profile avatar" onClick={(e) => e.stopPropagation()} />
         </div>
       )}
     </div>

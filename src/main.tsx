@@ -4,8 +4,11 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { applySavedTheme } from "./lib/theme";
-import "./styles.css";
-import "./chat.css";
+import "./styles/tokens.css";
+import "./styles/components.css";
+import "./styles/shell.css";
+import "./styles/pages.css";
+import "./styles/chat.css";
 
 applySavedTheme();
 

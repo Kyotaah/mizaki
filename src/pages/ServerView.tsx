@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowDown, Hash, Menu, Pencil, Plus, Send, Settings as SettingsIcon, Trash2, UserMinus, Users, X } from "lucide-react";
+import { ArrowUp, ArrowDown, ChevronLeft, Hash, Lock, Pencil, Plus, Settings as SettingsIcon, Trash2, UserMinus, Users, X } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { hasSupabaseConfig } from "../lib/supabase";
 import {
@@ -445,19 +445,20 @@ export function ServerView({ session }: { session: AppSession }) {
 
   if (servers === null) {
     return (
-      <div className="chat-state" role="status" aria-live="polite">
+      <div className="status-inline" role="status" aria-live="polite">
         <div className="boot-spinner" aria-hidden="true" />
-        <span className="boot-label">Opening server…</span>
+        <p>Opening server…</p>
       </div>
     );
   }
 
   if (!server) {
     return (
-      <div className="chat-state">
-        <h1>{loadError ? "Could not open server" : "You are not in this server"}</h1>
+      <div className="status-inline">
+        <span className="tile tile-xl tile-gray"><Lock size={26} /></span>
+        <h1>{loadError ? "Couldn't open server" : "You're not in this server"}</h1>
         <p>{loadError || "It may be private, or you may have left. Ask for an invite, or find another server."}</p>
-        <Link className="primary-button chat-state-button" to="/servers">
+        <Link className="btn btn-primary btn-lg" to="/servers">
           Browse servers
         </Link>
       </div>
@@ -529,7 +530,7 @@ export function ServerView({ session }: { session: AppSession }) {
 
           {can("can_manage_channels") && (
             <button className="channel-add" onClick={() => setSettingsOpen(true)}>
-              <Plus size={15} /> Add channel
+              <Plus size={16} /> Add channel
             </button>
           )}
         </div>
@@ -537,22 +538,23 @@ export function ServerView({ session }: { session: AppSession }) {
 
       <section className="chat-main" aria-label={channel ? `Channel ${channel.name}` : "Chat"}>
         <header className="chat-head">
-          <button className="icon-button chat-nav-toggle" onClick={() => { setNavOpen(true); setMembersOpen(false); }} aria-label="Open servers and channels">
-            <Menu size={19} />
+          <button className="icon-button flat chat-nav-toggle" onClick={() => { setNavOpen(true); setMembersOpen(false); }} aria-label="Open servers and channels">
+            <ChevronLeft size={24} />
           </button>
-          <Hash size={18} className="chat-head-hash" aria-hidden="true" />
-          <h1>{channel?.name ?? "No channels"}</h1>
-          {channel?.topic && <p className="chat-topic" title={channel.topic}>{channel.topic}</p>}
-          <button className={`icon-button chat-members-toggle ${membersOpen ? "on" : ""}`} onClick={toggleMembers} aria-label="Show members" aria-pressed={membersOpen}>
+          <div className="chat-head-text">
+            <h1><Hash size={17} className="chat-head-hash" aria-hidden="true" />{channel?.name ?? "No channels"}</h1>
+            {channel?.topic ? <p className="chat-topic" title={channel.topic}>{channel.topic}</p> : <p className="chat-topic">{server.name}</p>}
+          </div>
+          <button className={`icon-button flat chat-members-toggle ${membersOpen ? "on" : ""}`} onClick={toggleMembers} aria-label="Show members" aria-pressed={membersOpen}>
             <Users size={18} />
           </button>
         </header>
 
         {(chatError || loadError) && (
-          <div className="form-alert form-alert-error chat-alert" role="alert">
-            <span>{chatError || loadError}</span>
-            <button className="icon-button" onClick={() => { setChatError(""); setLoadError(""); }} aria-label="Dismiss">
-              <X size={14} />
+          <div className="banner banner-error chat-alert" role="alert">
+            <div>{chatError || loadError}</div>
+            <button className="icon-button flat" onClick={() => { setChatError(""); setLoadError(""); }} aria-label="Dismiss">
+              <X size={16} />
             </button>
           </div>
         )}
@@ -599,7 +601,7 @@ export function ServerView({ session }: { session: AppSession }) {
                   </div>
                 )}
 
-                <article className="msg-group">
+                <article className={`msg-group ${group.authorId === me ? "mine" : ""}`}>
                   <Avatar name={nameOf(group.authorId)} src={person?.avatar_url} size={38} />
                   <div className="msg-body">
                     <header className="msg-meta">
@@ -628,7 +630,7 @@ export function ServerView({ session }: { session: AppSession }) {
                               }}
                             >
                               <textarea
-                                className="plain-input"
+                                className="text-input edit-input"
                                 value={editText}
                                 onChange={(event) => setEditText(event.target.value)}
                                 maxLength={MESSAGE_MAX_LENGTH}
@@ -644,10 +646,10 @@ export function ServerView({ session }: { session: AppSession }) {
                                 }}
                               />
                               <div className="edit-actions">
-                                <button type="button" className="mini-button" onClick={() => setEditingId(null)}>
+                                <button type="button" className="btn btn-gray btn-sm" onClick={() => setEditingId(null)}>
                                   Cancel
                                 </button>
-                                <button type="submit" className="mini-button mini-primary">
+                                <button type="submit" className="btn btn-primary btn-sm">
                                   Save
                                 </button>
                               </div>
@@ -663,7 +665,7 @@ export function ServerView({ session }: { session: AppSession }) {
                             <div className="msg-actions" onClick={(event) => event.stopPropagation()}>
                               {mine && (
                                 <button
-                                  className="icon-button"
+                                  className="msg-action"
                                   aria-label="Edit message"
                                   onClick={() => {
                                     setEditingId(message.id);
@@ -674,7 +676,7 @@ export function ServerView({ session }: { session: AppSession }) {
                                 </button>
                               )}
                               {canDelete && (
-                                <button className="icon-button" aria-label="Delete message" onClick={() => void removeMessage(message)}>
+                                <button className="msg-action danger" aria-label="Delete message" onClick={() => void removeMessage(message)}>
                                   <Trash2 size={14} />
                                 </button>
                               )}
@@ -692,7 +694,7 @@ export function ServerView({ session }: { session: AppSession }) {
 
         {showJump && (
           <button className="jump-button" onClick={jumpToLatest}>
-            <ArrowDown size={15} /> Jump to latest
+            <ArrowDown size={15} /> Latest messages
           </button>
         )}
 
@@ -721,8 +723,8 @@ export function ServerView({ session }: { session: AppSession }) {
               disabled={!canType}
               enterKeyHint="send"
             />
-            <button className="send-button" type="submit" aria-label="Send message" disabled={!canType || !draft.trim() || overLimit}>
-              <Send size={18} />
+            <button className={`send-button ${draft.trim() ? "ready" : ""}`} type="submit" aria-label="Send message" disabled={!canType || !draft.trim() || overLimit}>
+              <ArrowUp size={20} strokeWidth={2.6} />
             </button>
           </div>
           {showCounter && (
@@ -735,9 +737,9 @@ export function ServerView({ session }: { session: AppSession }) {
 
       <aside className={`chat-members ${membersOpen ? "open" : ""}`} aria-label="Members">
         <header className="members-head">
-          <h2>Members — {members.length}</h2>
-          <button className="icon-button members-close" onClick={() => setMembersOpen(false)} aria-label="Close members">
-            <X size={17} />
+          <h2>Members <span>{members.length}</span></h2>
+          <button className="icon-button flat members-close" onClick={() => setMembersOpen(false)} aria-label="Close members">
+            <X size={18} />
           </button>
         </header>
 
@@ -782,7 +784,7 @@ export function ServerView({ session }: { session: AppSession }) {
                       <label>
                         <span>Role</span>
                         <select
-                          className="plain-input"
+                          className="text-input"
                           value={member.role_id ?? ""}
                           onChange={(event) => void changeRole(member.user_id, event.target.value)}
                         >
@@ -795,7 +797,7 @@ export function ServerView({ session }: { session: AppSession }) {
                       </label>
                     )}
                     {canKick && (
-                      <button className="danger-button" onClick={() => void kick(member.user_id)}>
+                      <button className="btn btn-danger btn-sm" onClick={() => void kick(member.user_id)}>
                         <UserMinus size={14} /> Remove
                       </button>
                     )}

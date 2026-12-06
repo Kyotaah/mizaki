@@ -1,0 +1,346 @@
+/* ==========================================================================
+   MIZAKI design system — foundations
+   iOS-style tokens: system colours, type scale, materials, springs.
+   Every other stylesheet reads these variables, so the four themes
+   (dark, midnight, amoled, light) and the accent colour work everywhere.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/InterVariable.woff") format("woff");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Type: SF Pro on Apple devices, a self-hosted Inter everywhere else. */
+  --font: -apple-system, BlinkMacSystemFont, "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* Accent. People can change it in Settings, so nothing hard-codes it. */
+  --accent: #b8a2ff;
+  --on-accent: #17102b;
+  --tint: var(--accent);
+  --tint-text: var(--accent);
+  --tint-soft: color-mix(in srgb, var(--accent) 17%, transparent);
+  --tint-softer: color-mix(in srgb, var(--accent) 10%, transparent);
+
+  /* iOS system colours (dark variants) */
+  --blue: #0a84ff;
+  --indigo: #5e5ce6;
+  --purple: #bf5af2;
+  --pink: #ff375f;
+  --red: #ff453a;
+  --orange: #ff9f0a;
+  --yellow: #ffd60a;
+  --green: #30d158;
+  --mint: #63e6e2;
+  --teal: #40c8e0;
+  --gray: #8e8e93;
+
+  /* Dark theme surfaces */
+  --bg: #0a0a0c;
+  --panel: #1c1c1f;
+  --panel2: #2a2a2e;
+  --fill: rgba(120, 120, 128, 0.24);
+  --fill-2: rgba(120, 120, 128, 0.36);
+  --line: rgba(84, 84, 88, 0.55);
+  --label: #ffffff;
+  --white: var(--label);
+  --soft: rgba(235, 235, 245, 0.78);
+  --muted: rgba(235, 235, 245, 0.6);
+  --faint: rgba(235, 235, 245, 0.32);
+  --material: rgba(28, 28, 31, 0.7);
+  --material-thick: rgba(36, 36, 40, 0.86);
+  --scrim: rgba(0, 0, 0, 0.5);
+  --shadow-card: none;
+  --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --highlight: inset 0 0.5px 0 rgba(255, 255, 255, 0.1);
+
+  /* Shape */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+
+  /* Layout */
+  --sidebar-w: 272px;
+  --nav-h: 56px;
+  --tabbar-h: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --page-pad: 16px;
+
+  /* Motion: the iOS sheet curve plus spring approximations (CSS linear()). */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --spring-gentle: linear(0, 0.0453, 0.1514, 0.2843, 0.4219, 0.5509, 0.6639, 0.7583, 0.8338, 0.892, 0.9351, 0.9658, 0.9867, 1.0001, 1.0079, 1.0119, 1.0132, 1.0129, 1.0116, 1.0099, 1.0081, 1.0063, 1.0048, 1.0035, 1.0024, 1.0016, 1);
+  --spring-bouncy: linear(0, 0.1433, 0.4554, 0.7866, 1.0418, 1.184, 1.2208, 1.1847, 1.1142, 1.0418, 0.9872, 0.9579, 0.9513, 0.9603, 0.9761, 0.9919, 1.0036, 1.0096, 1.0107, 1.0085, 1.005, 1.0015, 0.9991, 0.9978, 0.9977, 0.9982, 1);
+  --t-fast: 160ms;
+  --t-base: 280ms;
+  --t-slow: 480ms;
+}
+
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring-gentle: cubic-bezier(0.34, 1.2, 0.64, 1);
+    --spring-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+
+:root[data-theme="midnight"] {
+  --bg: #070b18;
+  --panel: #131b30;
+  --panel2: #1e2945;
+  --fill: rgba(110, 130, 190, 0.22);
+  --fill-2: rgba(110, 130, 190, 0.34);
+  --line: rgba(100, 120, 180, 0.3);
+  --soft: rgba(225, 233, 255, 0.8);
+  --muted: rgba(205, 218, 250, 0.6);
+  --faint: rgba(205, 218, 250, 0.32);
+  --material: rgba(16, 24, 44, 0.72);
+  --material-thick: rgba(22, 31, 56, 0.88);
+}
+
+:root[data-theme="amoled"] {
+  --bg: #000000;
+  --panel: #141416;
+  --panel2: #232326;
+  --material: rgba(18, 18, 20, 0.72);
+  --material-thick: rgba(26, 26, 28, 0.9);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --on-accent: #1a1233;
+  --tint-text: color-mix(in srgb, var(--accent) 58%, #1a1233);
+  --blue: #007aff;
+  --indigo: #5856d6;
+  --purple: #af52de;
+  --pink: #ff2d55;
+  --red: #ff3b30;
+  --orange: #ff9500;
+  --yellow: #ffcc00;
+  --green: #34c759;
+  --mint: #00c7be;
+  --teal: #30b0c7;
+  --gray: #8e8e93;
+  --bg: #f2f2f7;
+  --panel: #ffffff;
+  --panel2: #ffffff;
+  --fill: rgba(120, 120, 128, 0.12);
+  --fill-2: rgba(120, 120, 128, 0.2);
+  --line: rgba(60, 60, 67, 0.16);
+  --label: #0b0b0f;
+  --soft: rgba(60, 60, 67, 0.85);
+  --muted: rgba(60, 60, 67, 0.62);
+  --faint: rgba(60, 60, 67, 0.32);
+  --material: rgba(249, 249, 251, 0.74);
+  --material-thick: rgba(255, 255, 255, 0.9);
+  --scrim: rgba(0, 0, 0, 0.32);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08);
+  --highlight: inset 0 0.5px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* With "glass" turned off in Settings, bars become solid colours. */
+:root[data-glass-effects="false"] {
+  --material: var(--panel);
+  --material-thick: var(--panel);
+}
+
+/* ---------- Reset and base ---------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--bg);
+  color: var(--label);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.4;
+  font-optical-sizing: auto;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-wrap: break-word;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+::selection {
+  background: var(--tint-soft);
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  transform: translateY(-160%);
+  transition: transform var(--t-base) var(--ease);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Type scale (Apple HIG sizes, in px) ---------- */
+
+.t-large { font-size: 34px; line-height: 1.21; font-weight: 700; letter-spacing: -0.024em; }
+.t-title1 { font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+.t-title2 { font-size: 22px; line-height: 1.25; font-weight: 650; letter-spacing: -0.016em; }
+.t-title3 { font-size: 20px; line-height: 1.25; font-weight: 600; letter-spacing: -0.012em; }
+.t-headline { font-size: 17px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
+.t-body { font-size: 16px; line-height: 1.4; }
+.t-sub { font-size: 15px; line-height: 1.35; color: var(--muted); }
+.t-foot { font-size: 13px; line-height: 1.38; color: var(--muted); }
+.t-cap { font-size: 12px; line-height: 1.33; color: var(--muted); }
+
+/* ---------- Motion ---------- */
+
+@keyframes page-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sheet-up {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: none; }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.page-enter {
+  animation: page-in var(--t-slow) var(--ease-out) both;
+}
+
+.skeleton {
+  border-radius: var(--r-sm);
+  background: linear-gradient(100deg, var(--fill) 30%, var(--fill-2) 50%, var(--fill) 70%) 0 0 / 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+.spin { animation: spin 1s linear infinite; }
+
+/* Reduced motion: honour the OS setting and the in-app switch. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-reduced-motion="true"] *,
+:root[data-reduced-motion="true"] *::before,
+:root[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Smooth corners where the browser can draw them. */
+@supports (corner-shape: squircle) {
+  .card,
+  .group,
+  .widget,
+  .sheet,
+  .btn,
+  .field {
+    corner-shape: squircle;
+  }
+}

@@ -4,9 +4,14 @@
   "description": "Your gaming identity. Your communities. Your world.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#0a0a0c",
+  "theme_color": "#0a0a0c",
   "icons": [
-    { "src": "/mizaki-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "/mizaki-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }
