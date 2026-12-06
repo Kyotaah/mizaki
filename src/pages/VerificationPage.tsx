@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, Gamepad2, LoaderCircle, ShieldCheck, XCircle } from "lucide-react";
+import { ArrowRight, Check, LoaderCircle, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 
@@ -63,25 +63,24 @@ export function VerificationPage() {
     return () => { active = false; };
   }, []);
 
+  const title = status === "checking" ? "Verifying your email" : status === "success" ? "You're verified" : "Verification needs attention";
+
   return (
-    <main className="verification-page">
-      <section className="verification-card">
-        <div className="verification-brand"><span className="brand-mark">M</span><b>MIZAKI</b></div>
-        <div className={`verification-emblem ${status}`}>
-          {status === "checking" ? <LoaderCircle size={34} className="verification-spin" /> :
-            status === "success" ? <CheckCircle2 size={38} /> : <XCircle size={38} />}
+    <main className="status-page">
+      <section className="status-card" aria-live="polite">
+        <span className="brand-mark status-brand">M</span>
+        <div className={`status-emblem ${status}`} aria-hidden="true">
+          {status === "checking" ? <LoaderCircle size={34} className="spin" /> :
+            status === "success" ? <Check size={38} strokeWidth={3} /> : <TriangleAlert size={34} />}
         </div>
-        <span className="eyebrow">MIZAKI ACCOUNT SECURITY</span>
-        <h1>{status === "checking" ? "Verifying your email" : status === "success" ? "You're verified!" : "Verification needs attention"}</h1>
+        <h1>{title}</h1>
         <p>{message}</p>
-        {status === "success" && <div className="verification-ready"><ShieldCheck size={17}/> Your player identity is ready</div>}
-        {status === "checking" && <div className="verification-progress"><span /></div>}
         {status === "success" ? (
-          <Link className="primary-button verification-action" to="/">Enter MIZAKI <ArrowRight size={17}/></Link>
+          <Link className="btn btn-primary btn-block btn-lg" to="/">Enter MIZAKI <ArrowRight size={18} /></Link>
         ) : status === "error" ? (
-          <Link className="primary-button verification-action" to="/auth">Return to sign in <ArrowRight size={17}/></Link>
+          <Link className="btn btn-primary btn-block btn-lg" to="/auth">Back to sign in <ArrowRight size={18} /></Link>
         ) : (
-          <div className="verification-wait"><Gamepad2 size={15}/> Securing your player space</div>
+          <div className="progress status-progress"><i /></div>
         )}
       </section>
     </main>

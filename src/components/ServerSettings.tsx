@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, Hash, LogOut, RefreshCw, Trash2, X } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Copy, Hash, LogOut, RefreshCw, Trash2 } from "lucide-react";
+import { Sheet } from "./Sheet";
 import {
   createChannel,
   deleteChannel,
@@ -38,7 +39,6 @@ export function ServerSettings({
   onChannelsChanged,
   onLeft,
 }: Props) {
-  const dialogRef = useRef<HTMLDivElement>(null);
   const [name, setName] = useState(server.name);
   const [description, setDescription] = useState(server.description);
   const [isPublic, setIsPublic] = useState(server.is_public);
@@ -49,17 +49,6 @@ export function ServerSettings({
   const [busy, setBusy] = useState(false);
 
   const inviteLink = `${window.location.origin}/join/${server.invite_code}`;
-
-  useEffect(() => {
-    dialogRef.current?.focus();
-
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   async function run(task: () => Promise<void>, success?: string) {
     if (busy) return;
@@ -155,144 +144,143 @@ export function ServerSettings({
   }
 
   return (
-    <div className="sheet-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div
-        className="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${server.name} settings`}
-        tabIndex={-1}
-        ref={dialogRef}
-      >
-        <header className="sheet-head">
-          <div>
-            <span className="eyebrow">SERVER SETTINGS</span>
-            <h2>{server.name}</h2>
-          </div>
-          <button className="icon-button" onClick={onClose} aria-label="Close settings">
-            <X size={18} />
-          </button>
-        </header>
+    <Sheet title={`${server.name} settings`} onClose={onClose} className="settings-sheet">
+      {error && (
+        <div className="banner banner-error" role="alert">
+          <div>{error}</div>
+        </div>
+      )}
+      {note && (
+        <div className="banner banner-success" role="status">
+          <div>{note}</div>
+        </div>
+      )}
 
-        {error && (
-          <div className="form-alert form-alert-error" role="alert">
-            {error}
-          </div>
-        )}
-        {note && (
-          <div className="form-alert" role="status">
-            {note}
-          </div>
-        )}
-
-        <section className="sheet-section">
-          <h3>Invite people</h3>
-          <div className="copy-row">
-            <input className="plain-input" readOnly value={inviteLink} aria-label="Invite link" onFocus={(e) => e.target.select()} />
-            <button className="mini-button" onClick={() => void copy(inviteLink, "Invite link")}>
-              <Copy size={14} /> Copy
-            </button>
-          </div>
-          <div className="copy-row">
-            <input className="plain-input" readOnly value={server.invite_code} aria-label="Invite code" onFocus={(e) => e.target.select()} />
-            <button className="mini-button" onClick={() => void copy(server.invite_code, "Invite code")}>
-              <Copy size={14} /> Copy
-            </button>
+      <div className="stack">
+        <section aria-labelledby="invite-title">
+          <h3 className="group-title" id="invite-title">Invite people</h3>
+          <div className="group form-group">
+            <label className="form-row" htmlFor="invite-link">
+              <span>Link</span>
+              <input id="invite-link" readOnly value={inviteLink} onFocus={(e) => e.target.select()} />
+              <button type="button" className="btn btn-tinted btn-sm" onClick={() => void copy(inviteLink, "Invite link")}>
+                <Copy size={14} /> Copy
+              </button>
+            </label>
+            <label className="form-row" htmlFor="invite-code-field">
+              <span>Code</span>
+              <input id="invite-code-field" readOnly value={server.invite_code} onFocus={(e) => e.target.select()} />
+              <button type="button" className="btn btn-tinted btn-sm" onClick={() => void copy(server.invite_code, "Invite code")}>
+                <Copy size={14} /> Copy
+              </button>
+            </label>
             {canManageServer && (
-              <button className="mini-button" onClick={rotate} disabled={busy}>
-                <RefreshCw size={14} /> New code
+              <button type="button" className="row" onClick={rotate} disabled={busy}>
+                <span className="row-body"><span className="row-title">Make a new invite code</span><span className="row-sub">The old link stops working.</span></span>
+                <RefreshCw size={16} className="row-chevron" />
               </button>
             )}
           </div>
         </section>
 
         {canManageServer && (
-          <form className="sheet-section" onSubmit={saveGeneral}>
-            <h3>General</h3>
-            <label className="form-label" htmlFor="set-name">
-              Name
-            </label>
-            <input id="set-name" className="plain-input" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} required />
-            <label className="form-label" htmlFor="set-desc">
-              Description
-            </label>
-            <input id="set-desc" className="plain-input" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} />
-            <label className="check-row">
-              <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
-              <span>
-                <b>Listed in Discover</b>
-                <small>Anyone signed in can find and join.</small>
-              </span>
-            </label>
-            <button className="primary-button" type="submit" disabled={busy || name.trim().length < 2}>
+          <form onSubmit={saveGeneral}>
+            <h3 className="group-title">General</h3>
+            <div className="group form-group">
+              <label className="form-row" htmlFor="set-name">
+                <span>Name</span>
+                <input id="set-name" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} required />
+              </label>
+              <label className="form-row" htmlFor="set-desc">
+                <span>About</span>
+                <input id="set-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder="Optional" />
+              </label>
+              <div className="row">
+                <span className="row-body">
+                  <span className="row-title" id="listed-label">Listed in Discover</span>
+                  <span className="row-sub">Anyone signed in can find and join.</span>
+                </span>
+                <button type="button" role="switch" aria-checked={isPublic} aria-labelledby="listed-label" className={`switch ${isPublic ? "on" : ""}`} onClick={() => setIsPublic(!isPublic)}>
+                  <i />
+                </button>
+              </div>
+            </div>
+            <button className="btn btn-primary btn-block settings-save" type="submit" disabled={busy || name.trim().length < 2}>
               Save changes
             </button>
           </form>
         )}
 
         {canManageChannels && (
-          <section className="sheet-section">
-            <h3>Channels</h3>
-            <ul className="settings-channels">
+          <section aria-labelledby="channels-title">
+            <h3 className="group-title" id="channels-title">Channels</h3>
+            <div className="group">
               {channels.map((channel) => (
-                <li key={channel.id}>
-                  <Hash size={15} aria-hidden="true" />
-                  <span>{channel.name}</span>
+                <div key={channel.id} className="row">
+                  <Hash size={17} aria-hidden="true" className="row-lead" />
+                  <span className="row-body"><span className="row-title">{channel.name}</span></span>
                   <button
-                    className="icon-button"
+                    type="button"
+                    className="icon-button flat"
                     onClick={() => removeChannel(channel)}
                     disabled={busy || channels.length <= 1}
                     aria-label={`Delete channel ${channel.name}`}
                     title={channels.length <= 1 ? "A server needs at least one channel" : "Delete channel"}
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={17} />
                   </button>
-                </li>
+                </div>
               ))}
-            </ul>
+            </div>
 
-            <form onSubmit={addChannel}>
-              <label className="form-label" htmlFor="new-channel">
-                New channel
-              </label>
-              <input
-                id="new-channel"
-                className="plain-input"
-                value={channelName}
-                onChange={(e) => setChannelName(e.target.value)}
-                placeholder="script-help"
-                maxLength={30}
-                autoCapitalize="none"
-                spellCheck={false}
-              />
-              <input
-                className="plain-input"
-                value={channelTopic}
-                onChange={(e) => setChannelTopic(e.target.value)}
-                placeholder="Topic (optional)"
-                maxLength={120}
-                aria-label="Channel topic"
-              />
-              <button className="primary-button" type="submit" disabled={busy || !channelName.trim()}>
+            <form onSubmit={addChannel} className="settings-new-channel">
+              <div className="group form-group">
+                <label className="form-row" htmlFor="new-channel">
+                  <span>New</span>
+                  <input
+                    id="new-channel"
+                    value={channelName}
+                    onChange={(e) => setChannelName(e.target.value)}
+                    placeholder="script-help"
+                    maxLength={30}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                </label>
+                <label className="form-row" htmlFor="new-channel-topic">
+                  <span>Topic</span>
+                  <input
+                    id="new-channel-topic"
+                    value={channelTopic}
+                    onChange={(e) => setChannelTopic(e.target.value)}
+                    placeholder="Optional"
+                    maxLength={120}
+                  />
+                </label>
+              </div>
+              <button className="btn btn-primary btn-block settings-save" type="submit" disabled={busy || !channelName.trim()}>
                 Create channel
               </button>
             </form>
           </section>
         )}
 
-        <section className="sheet-section sheet-danger">
-          <h3>{isOwner ? "Danger zone" : "Leave server"}</h3>
-          {isOwner ? (
-            <button className="danger-button" onClick={removeServer} disabled={busy}>
-              <Trash2 size={15} /> Delete server forever
-            </button>
-          ) : (
-            <button className="danger-button" onClick={leave} disabled={busy}>
-              <LogOut size={15} /> Leave server
-            </button>
-          )}
+        <section aria-label={isOwner ? "Danger zone" : "Leave server"}>
+          <div className="group">
+            {isOwner ? (
+              <button type="button" className="row row-danger has-tile" onClick={removeServer} disabled={busy}>
+                <span className="tile tile-red"><Trash2 size={17} /></span>
+                <span className="row-body"><span className="row-title">Delete server forever</span></span>
+              </button>
+            ) : (
+              <button type="button" className="row row-danger has-tile" onClick={leave} disabled={busy}>
+                <span className="tile tile-red"><LogOut size={17} /></span>
+                <span className="row-body"><span className="row-title">Leave server</span></span>
+              </button>
+            )}
+          </div>
         </section>
       </div>
-    </div>
+    </Sheet>
   );
 }

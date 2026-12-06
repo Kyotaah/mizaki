@@ -118,7 +118,7 @@ export function validAchievementInput(
     ) {
       return { error: "Icon must be a non-empty string." };
     }
-    data.icon = typeof input.icon === "string" ? input.icon.trim() : "🏆";
+    data.icon = typeof input.icon === "string" ? input.icon.trim() : "glyph:trophy";
   }
 
   if ("requirement_type" in input || !partial) {

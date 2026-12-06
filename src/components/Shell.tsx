@@ -1,68 +1,168 @@
-import { useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Award, Bell, ChevronDown, Compass, Gamepad2, LayoutDashboard, LogOut, Menu, MessageCircle, Search, Settings as SettingsIcon, ShieldCheck, UserRound, Wrench, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { NavLink, Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Award, ChevronRight, Gamepad2, House, LogOut, MessageCircle, Settings as SettingsIcon, Trophy, UserRound } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { signOut } from "../lib/auth";
+import { haptic } from "../lib/haptics";
+import { Sheet } from "./Sheet";
 
 const navItems = [
-  { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
-  { to: "/servers", label: "Servers", icon: MessageCircle },
-  { to: "/profile", label: "My profile", icon: UserRound },
-  { to: "/roblox", label: "Roblox Connect", icon: Gamepad2 },
-  { to: "/achievements", label: "Achievements", icon: Award },
+  { to: "/", label: "Home", icon: House, end: true, tile: "blue" },
+  { to: "/servers", label: "Servers", icon: MessageCircle, tile: "indigo" },
+  { to: "/roblox", label: "Roblox", icon: Gamepad2, tile: "red" },
+  { to: "/achievements", label: "Achievements", short: "Awards", icon: Trophy, tile: "orange" },
+  { to: "/profile", label: "Profile", icon: UserRound, tile: "teal" },
 ];
 
-const comingSoon = [
-  { label: "Discover games", icon: Compass },
-  { label: "Player toolkit", icon: Wrench },
-  { label: "Game library", icon: Gamepad2 },
-];
+type NavState = { scrolled: boolean; collapsed: boolean; title: string };
 
 export function Shell({ session }: { session: AppSession }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [nav, setNav] = useState<NavState>({ scrolled: false, collapsed: false, title: "" });
   const navigate = useNavigate();
   const { pathname } = useLocation();
   // Inside a server the page uses the whole screen, like a chat app.
   const inChat = /^\/servers\/[^/]+/.test(pathname);
   const name = session.user.email?.split("@")[0] || "Player";
+  const initial = name.slice(0, 1).toUpperCase();
+  const role = session.demo ? "Preview account" : "MIZAKI member";
 
   async function handleSignOut() {
+    setAccountOpen(false);
     await signOut();
     navigate("/auth");
   }
 
+  // The top bar shows the page title in small type once the big one scrolls away.
+  useEffect(() => {
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      const heading = document.querySelector<HTMLElement>(".large-title h1");
+      const scrolled = window.scrollY > 4;
+      const collapsed = heading ? heading.getBoundingClientRect().bottom < 62 : false;
+      const title = heading?.textContent ?? "";
+      setNav((current) =>
+        current.scrolled === scrolled && current.collapsed === collapsed && current.title === title
+          ? current
+          : { scrolled, collapsed, title }
+      );
+    };
+
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    const content = document.querySelector(".page-content");
+    const observer = new MutationObserver(schedule);
+    if (content) observer.observe(content, { childList: true, subtree: true });
+    update();
+
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      observer.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
   return (
     <div className={`app-shell ${inChat ? "is-chat" : ""}`}>
       <a className="skip-link" href="#main-content">Skip to content</a>
-      {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
-      <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
-        <div className="sidebar-brand">
-          <div className="brand-mark">M</div>
-          <div><strong>MIZAKI</strong><span>GAMING, CONNECTED.</span></div>
-          <button className="icon-button mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button>
-        </div>
-        <div className="workspace-switch"><div className="workspace-dot">M</div><div><b>Personal space</b><small>Player workspace</small></div><ChevronDown size={15}/></div>
-        <div className="nav-label">WORKSPACE</div>
-        <nav className="nav-list">
-          {navItems.map(item => <NavLink key={item.to} to={item.to} end={item.end} onClick={() => setMobileOpen(false)} className={({isActive}) => `nav-link ${isActive ? "active" : ""}`}><item.icon size={18}/><span>{item.label}</span></NavLink>)}
-          {comingSoon.map(item => <button key={item.label} className="nav-link nav-disabled" title="Planned for a future phase"><item.icon size={18}/><span>{item.label}</span></button>)}
+
+      <aside className="sidebar" aria-label="Sidebar">
+        <Link to="/" className="brand">
+          <span className="brand-mark">M</span>
+          <strong>MIZAKI</strong>
+        </Link>
+        <nav className="side-nav" aria-label="Main">
+          {navItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) => `side-link ${isActive ? "active" : ""}`}
+            >
+              <span className={`tile tile-${item.tile}`}><item.icon size={17} strokeWidth={2.1} /></span>
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
         </nav>
-        <div className="sidebar-bottom">
-          <div className="beta-card"><div className="beta-icon"><ShieldCheck size={17}/></div><b>Early access</b><p>Servers and chat are live in beta. Your feedback shapes what comes next.</p><span>PHASE 2 · SOCIAL BETA</span></div>
-          <NavLink to="/settings" onClick={() => setMobileOpen(false)} className={({isActive}) => `nav-link ${isActive ? "active" : ""}`}><SettingsIcon size={18}/><span>Settings</span></NavLink>
-          <button className="nav-link signout-link" onClick={handleSignOut}><LogOut size={18}/><span>Sign out</span></button>
-          <div className="user-mini"><div className="avatar">{name.slice(0,1).toUpperCase()}</div><div className="user-mini-text"><b>{name}</b><small>{session.demo ? "Preview account" : "MIZAKI member"}</small></div><button className="icon-button" onClick={handleSignOut} aria-label="Sign out"><LogOut size={16}/></button></div>
-        </div>
+        <button type="button" className="side-account" onClick={() => setAccountOpen(true)} aria-haspopup="dialog">
+          <span className="avatar" style={{ "--size": "36px" } as React.CSSProperties}>{initial}</span>
+          <span className="side-account-text"><b>{name}</b><small>{role}</small></span>
+          <ChevronRight size={16} />
+        </button>
       </aside>
+
       <main className="main-area" id="main-content" tabIndex={-1}>
-        <header className="topbar">
-          <button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20}/></button>
-          <div className="breadcrumb"><span>Workspace</span><b>/</b><strong>MIZAKI Hub</strong></div>
-          <div className="topbar-actions"><div className="search-pill"><Search size={16}/><span>Search MIZAKI</span><kbd>⌘ K</kbd></div><button className="icon-button notification-button" aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-avatar">{name.slice(0,1).toUpperCase()}</div></div>
+        <header className="navbar" data-scrolled={nav.scrolled} data-collapsed={nav.collapsed}>
+          <Link to="/" className="navbar-brand" aria-label="MIZAKI home"><span className="brand-mark">M</span></Link>
+          <span className="navbar-title" aria-hidden="true">{nav.title}</span>
+          <button type="button" className="navbar-account" onClick={() => setAccountOpen(true)} aria-label="Account" aria-haspopup="dialog">
+            <span className="avatar" style={{ "--size": "34px" } as React.CSSProperties}>{initial}</span>
+          </button>
         </header>
-        <div className="page-content"><Outlet/></div>
-        <footer className="app-footer app-footer-main"><span>© 2026 MIZAKI</span><span>Built for players, by players.</span><span className="footer-status"><i/> All systems operational</span></footer>
+        <div className="page-content">
+          <div className="page-enter" key={pathname}><Outlet /></div>
+        </div>
       </main>
+
+      <nav className="tabbar" aria-label="Main">
+        {navItems.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            onClick={() => haptic(6)}
+            className={({ isActive }) => `tab-link ${isActive ? "active" : ""}`}
+          >
+            <item.icon size={24} strokeWidth={1.9} />
+            <span>{"short" in item ? item.short : item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      {accountOpen && (
+        <Sheet title="Account" onClose={() => setAccountOpen(false)}>
+          <div className="account-head">
+            <span className="avatar" style={{ "--size": "56px" } as React.CSSProperties}>{initial}</span>
+            <div><b>{name}</b><span>{role}</span></div>
+          </div>
+          <div className="stack-sm">
+            <div className="group">
+              <Link to="/profile" className="row has-tile" onClick={() => setAccountOpen(false)}>
+                <span className="tile tile-teal"><UserRound size={17} /></span>
+                <span className="row-body"><span className="row-title">Edit profile</span></span>
+                <ChevronRight size={16} className="row-chevron" />
+              </Link>
+              <Link to="/achievements" className="row has-tile" onClick={() => setAccountOpen(false)}>
+                <span className="tile tile-orange"><Award size={17} /></span>
+                <span className="row-body"><span className="row-title">Achievements</span></span>
+                <ChevronRight size={16} className="row-chevron" />
+              </Link>
+              <Link to="/settings" className="row has-tile" onClick={() => setAccountOpen(false)}>
+                <span className="tile tile-gray"><SettingsIcon size={17} /></span>
+                <span className="row-body"><span className="row-title">Settings</span></span>
+                <ChevronRight size={16} className="row-chevron" />
+              </Link>
+            </div>
+            <div className="group">
+              <button type="button" className="row row-danger has-tile" onClick={handleSignOut}>
+                <span className="tile tile-red"><LogOut size={17} /></span>
+                <span className="row-body"><span className="row-title">Sign out</span></span>
+              </button>
+            </div>
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }

@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
-import { Bell, Eye, Lock, ShieldCheck, SlidersHorizontal, Check } from "lucide-react";
+import { Bell, Check, Eye, ShieldCheck, Sparkles, Wind } from "lucide-react";
 import type { AppSession } from "../lib/auth";
+import { PageHeader } from "../components/PageHeader";
+import { haptic } from "../lib/haptics";
+import { syncThemeColor } from "../lib/theme";
 
 type Theme = "dark" | "midnight" | "amoled" | "light";
-const themes: { id: Theme; name: string; detail: string; colors: string[] }[] = [
-  { id: "dark", name: "Dark", detail: "The classic MIZAKI look", colors: ["#111114", "#24202d", "#b8a2ff"] },
-  { id: "midnight", name: "Midnight", detail: "Deep blue and violet tones", colors: ["#101522", "#1b2940", "#8eb8ff"] },
-  { id: "amoled", name: "AMOLED", detail: "Pure black for OLED screens", colors: ["#000000", "#171717", "#c3a8ff"] },
-  { id: "light", name: "Light", detail: "A bright, clean appearance", colors: ["#f4f4f7", "#ffffff", "#7655c8"] },
+
+const themes: { id: Theme; name: string }[] = [
+  { id: "dark", name: "Dark" },
+  { id: "midnight", name: "Midnight" },
+  { id: "amoled", name: "AMOLED" },
+  { id: "light", name: "Light" },
 ];
+
 const accents = [
   { name: "Violet", value: "#b8a2ff" },
   { name: "Blue", value: "#78b7ff" },
@@ -17,43 +22,187 @@ const accents = [
   { name: "Orange", value: "#f0ad76" },
 ];
 
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function save(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage can be blocked in private windows; the look still applies for this visit.
+  }
+}
+
 export function Settings({ session }: { session: AppSession }) {
   const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem("mizaki-theme");
-    return themes.some((item) => item.id === saved) ? saved as Theme : "dark";
+    const saved = read("mizaki-theme");
+    return themes.some((item) => item.id === saved) ? (saved as Theme) : "dark";
   });
-  const [accent, setAccent] = useState(() => localStorage.getItem("mizaki-accent") || accents[0].value);
-  const [reducedMotion, setReducedMotion] = useState(() => localStorage.getItem("mizaki-reduced-motion") === "true");
-  const [glassEffects, setGlassEffects] = useState(() => localStorage.getItem("mizaki-glass-effects") !== "false");
+  const [accent, setAccent] = useState(() => read("mizaki-accent") || accents[0].value);
+  const [reducedMotion, setReducedMotion] = useState(() => read("mizaki-reduced-motion") === "true");
+  const [glassEffects, setGlassEffects] = useState(() => read("mizaki-glass-effects") !== "false");
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.setProperty("--accent", accent);
-    document.documentElement.dataset.reducedMotion = String(reducedMotion);
-    document.documentElement.dataset.glassEffects = String(glassEffects);
-    localStorage.setItem("mizaki-theme", theme);
-    localStorage.setItem("mizaki-accent", accent);
-    localStorage.setItem("mizaki-reduced-motion", String(reducedMotion));
-    localStorage.setItem("mizaki-glass-effects", String(glassEffects));
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    syncThemeColor(theme);
+    root.style.setProperty("--accent", accent);
+    root.dataset.reducedMotion = String(reducedMotion);
+    root.dataset.glassEffects = String(glassEffects);
+    save("mizaki-theme", theme);
+    save("mizaki-accent", accent);
+    save("mizaki-reduced-motion", String(reducedMotion));
+    save("mizaki-glass-effects", String(glassEffects));
   }, [theme, accent, reducedMotion, glassEffects]);
 
-  return <div className="inner-page">
-    <div className="page-heading"><div><span className="eyebrow">MAKE IT YOURS</span><h1>Settings</h1><p>Manage your MIZAKI experience and account preferences.</p></div><div className="profile-shield"><SlidersHorizontal size={22}/></div></div>
-    <section className="settings-section">
-      <div className="settings-section-heading"><div><span className="eyebrow">PERSONALIZATION</span><h2>Appearance</h2><p>Choose the look and feel of your MIZAKI workspace.</p></div><span className="settings-value">SAVED AUTOMATICALLY</span></div>
-      <div className="theme-grid">{themes.map((item) => <button type="button" key={item.id} className={`theme-option ${theme === item.id ? "selected" : ""}`} onClick={() => setTheme(item.id)} aria-pressed={theme === item.id}>
-        <span className={`theme-preview theme-preview-${item.id}`}><i/><i/><i/></span>
-        <span className="theme-option-copy"><b>{item.name}</b><small>{item.detail}</small></span>
-        <span className="theme-check">{theme === item.id && <Check size={14}/>}</span>
-      </button>)}</div>
-      <div className="settings-subsection"><b>Accent color</b><p>Give buttons and highlights your favorite color.</p><div className="accent-options">{accents.map((item) => <button key={item.value} type="button" className={`accent-swatch ${accent === item.value ? "selected" : ""}`} style={{ "--swatch": item.value } as React.CSSProperties} onClick={() => setAccent(item.value)} aria-label={item.name} aria-pressed={accent === item.value}>{accent === item.value && <Check size={15}/>}</button>)}</div></div>
-      <div className="settings-subsection motion-setting"><div><b>Liquid glass effects</b><p>Add subtle translucent surfaces and soft blur to panels.</p></div><button type="button" role="switch" aria-checked={glassEffects} className={`settings-switch ${glassEffects ? "on" : ""}`} onClick={() => setGlassEffects(!glassEffects)}><i/></button></div>
-      <div className="settings-subsection motion-setting"><div><b>Reduced motion</b><p>Limit animations and transitions across MIZAKI.</p></div><button type="button" role="switch" aria-checked={reducedMotion} className={`settings-switch ${reducedMotion ? "on" : ""}`} onClick={() => setReducedMotion(!reducedMotion)}><i/></button></div>
-    </section>
-    <div className="settings-list">
-      <section className="settings-card"><div className="settings-icon"><Bell size={19}/></div><div className="settings-copy"><b>Notifications</b><p>Notification preferences will be available with MIZAKI Social.</p></div><span className="coming-label">COMING SOON</span></section>
-      <section className="settings-card"><div className="settings-icon"><Eye size={19}/></div><div className="settings-copy"><b>Privacy</b><p>Profile visibility and messaging controls are planned for the social release.</p></div><span className="coming-label">COMING SOON</span></section>
-      <section className="settings-card"><div className="settings-icon"><Lock size={19}/></div><div className="settings-copy"><b>Account security</b><p>{session.demo ? "Preview mode has no real account credentials." : "Your account is managed by your connected authentication provider."}</p><span className="settings-value">{session.demo ? "LOCAL PREVIEW" : "AUTHENTICATED ACCOUNT"}</span></div><ShieldCheck className="settings-check" size={19}/></section>
+  const accentName = accents.find((item) => item.value === accent)?.name ?? "Custom";
+
+  return (
+    <div className="settings-page">
+      <PageHeader title="Settings" subtitle="Make MIZAKI look and feel the way you like. Changes save automatically." />
+
+      <div className="stack">
+        <section aria-labelledby="appearance-title">
+          <h2 className="group-title" id="appearance-title">Appearance</h2>
+          <div className="theme-grid" role="group" aria-label="Theme">
+            {themes.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                className={`theme-option ${theme === item.id ? "selected" : ""}`}
+                onClick={() => {
+                  haptic(6);
+                  setTheme(item.id);
+                }}
+                aria-pressed={theme === item.id}
+              >
+                <span className={`theme-preview theme-preview-${item.id}`} aria-hidden="true">
+                  <i className="tp-bar" />
+                  <i className="tp-card" />
+                  <i className="tp-card tp-short" />
+                  <i className="tp-dot" />
+                </span>
+                <span className="theme-name">
+                  {item.name}
+                  <span className="theme-check" aria-hidden="true">{theme === item.id && <Check size={13} strokeWidth={3} />}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="accent-title">
+          <h2 className="group-title" id="accent-title">Accent colour</h2>
+          <div className="group">
+            <div className="row accent-row">
+              <div className="accent-options" role="group" aria-label="Accent colour">
+                {accents.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    className={`accent-swatch ${accent === item.value ? "selected" : ""}`}
+                    style={{ "--swatch": item.value } as React.CSSProperties}
+                    onClick={() => {
+                      haptic(6);
+                      setAccent(item.value);
+                    }}
+                    aria-label={item.name}
+                    aria-pressed={accent === item.value}
+                  >
+                    <Check size={16} strokeWidth={3} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="group-footer">{accentName} is used for buttons, links and highlights.</p>
+        </section>
+
+        <section aria-labelledby="effects-title">
+          <h2 className="group-title" id="effects-title">Effects</h2>
+          <div className="group">
+            <div className="row has-tile">
+              <span className="tile tile-blue"><Sparkles size={17} /></span>
+              <span className="row-body">
+                <span className="row-title" id="glass-label">Glass effects</span>
+                <span className="row-sub">Frosted, see-through bars and panels.</span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={glassEffects}
+                aria-labelledby="glass-label"
+                className={`switch ${glassEffects ? "on" : ""}`}
+                onClick={() => {
+                  haptic(10);
+                  setGlassEffects(!glassEffects);
+                }}
+              >
+                <i />
+              </button>
+            </div>
+            <div className="row has-tile">
+              <span className="tile tile-teal"><Wind size={17} /></span>
+              <span className="row-body">
+                <span className="row-title" id="motion-label">Reduce motion</span>
+                <span className="row-sub">Fewer animations and transitions.</span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={reducedMotion}
+                aria-labelledby="motion-label"
+                className={`switch ${reducedMotion ? "on" : ""}`}
+                onClick={() => {
+                  haptic(10);
+                  setReducedMotion(!reducedMotion);
+                }}
+              >
+                <i />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="account-title">
+          <h2 className="group-title" id="account-title">Account</h2>
+          <div className="group">
+            <div className="row has-tile">
+              <span className="tile tile-green"><ShieldCheck size={17} /></span>
+              <span className="row-body">
+                <span className="row-title">Security</span>
+                <span className="row-sub">
+                  {session.demo
+                    ? "Preview mode has no real account credentials."
+                    : "Your sign-in is handled securely by MIZAKI's account service."}
+                </span>
+              </span>
+              <span className="chip">{session.demo ? "Preview" : "Signed in"}</span>
+            </div>
+            <div className="row has-tile">
+              <span className="tile tile-red"><Bell size={17} /></span>
+              <span className="row-body">
+                <span className="row-title">Notifications</span>
+                <span className="row-sub">Choose what you hear about.</span>
+              </span>
+              <span className="chip">Planned</span>
+            </div>
+            <div className="row has-tile">
+              <span className="tile tile-indigo"><Eye size={17} /></span>
+              <span className="row-body">
+                <span className="row-title">Privacy</span>
+                <span className="row-sub">Control who can find and message you.</span>
+              </span>
+              <span className="chip">Planned</span>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
-  </div>;
+  );
 }

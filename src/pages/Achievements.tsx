@@ -1,7 +1,9 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { Award, LockKeyhole, Search, Sparkles, Trophy } from "lucide-react";
+import { Award, LockKeyhole, Search, Trophy } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { PageHeader } from "../components/PageHeader";
+import { AchievementIcon } from "../components/Glyph";
 
 type Achievement = {
   id: string;
@@ -31,26 +33,8 @@ type AchievementCard = Achievement & {
   unlocked: boolean;
 };
 
-function renderAchievementIcon(icon: string) {
-  const value = icon.trim();
-  const isImageUrl = /^https?:\/\/\S+$/i.test(value);
-
-  if (!isImageUrl) return value;
-
-  return (
-    <img
-      src={value}
-      alt=""
-      loading="lazy"
-      style={{
-        display: "block",
-        width: "100%",
-        height: "100%",
-        objectFit: "contain",
-      }}
-    />
-  );
-}
+const RING_RADIUS = 26;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 export function Achievements() {
   const [achievements, setAchievements] = useState<AchievementCard[]>([]);
@@ -240,117 +224,112 @@ export function Achievements() {
     ? Math.round((earned / achievements.length) * 100)
     : 0;
 
+  // Start the ring empty, then let it fill in once the page is on screen.
+  const [ringReady, setRingReady] = useState(false);
+  useEffect(() => {
+    if (loading) return;
+    const frame = window.requestAnimationFrame(() => setRingReady(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, [loading]);
+
   if (loading) {
     return (
-      <div className="inner-page achievements-page">
-        <h1>Achievements</h1>
-        <p>Loading your collection...</p>
+      <div className="achievements-page">
+        <PageHeader title="Achievements" subtitle="Loading your collection…" />
+        <div className="skeleton skeleton-card" aria-busy="true" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="inner-page achievements-page">
-        <h1>Achievements</h1>
-        <p>{error}</p>
+      <div className="achievements-page">
+        <PageHeader title="Achievements" />
+        <div className="banner banner-error" role="alert">
+          <div>
+            <b>Couldn't load achievements</b>
+            <p className="pre-line">{error}</p>
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="inner-page achievements-page">
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">MIZAKI REWARDS</div>
-          <h1>Achievements</h1>
-          <p>Every milestone tells a story. Start collecting yours.</p>
-        </div>
-        <div className="profile-shield">
-          <Trophy size={21} />
-        </div>
-      </div>
+    <div className="achievements-page">
+      <PageHeader title="Achievements" subtitle="Every milestone tells a story. Start collecting yours." />
 
-      <section className="achievement-summary">
-        <div className="achievement-summary-icon">
-          <Award size={25} />
+      <section className="achievement-summary" aria-label="Your collection">
+        <div className="ring-wrap">
+          <svg className="ring" style={{ "--size": "72px" } as React.CSSProperties} viewBox="0 0 64 64" aria-hidden="true">
+            <circle className="ring-track" cx="32" cy="32" r={RING_RADIUS} />
+            <circle
+              className="ring-value"
+              cx="32"
+              cy="32"
+              r={RING_RADIUS}
+              strokeDasharray={RING_LENGTH}
+              strokeDashoffset={ringReady ? RING_LENGTH * (1 - percentage / 100) : RING_LENGTH}
+            />
+          </svg>
+          <Trophy size={22} className="ring-icon" aria-hidden="true" />
         </div>
         <div className="achievement-summary-copy">
-          <span>YOUR COLLECTION</span>
           <strong>
-            {earned} <small>/ {achievements.length}</small>
+            {earned} <small>of {achievements.length}</small>
           </strong>
-          <p>Achievements unlocked</p>
+          <span>achievements unlocked</span>
         </div>
-        <div className="achievement-summary-progress">
-          <div>
-            <span>Collection progress</span>
-            <b>{percentage}%</b>
-          </div>
-          <div className="achievement-progress-track">
-            <i style={{ width: `${percentage}%` }} />
-          </div>
-        </div>
+        <b className="achievement-percent" aria-label={`${percentage} percent complete`}>{percentage}%</b>
       </section>
 
       <div className="achievement-toolbar">
-        <div className="achievement-search">
-          <Search size={16} />
+        <label className="field achievement-search">
+          <Search size={17} />
           <input
+            type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search achievements..."
+            placeholder="Search achievements"
+            aria-label="Search achievements"
           />
+        </label>
+        <div className="segmented achievement-filter" style={{ "--n": 2, "--i": showUnlocked ? 1 : 0 } as React.CSSProperties}>
+          <button type="button" aria-pressed={!showUnlocked} onClick={() => setShowUnlocked(false)}>All</button>
+          <button type="button" aria-pressed={showUnlocked} onClick={() => setShowUnlocked(true)}>Unlocked</button>
         </div>
-        <button
-          className={`achievement-toggle ${
-            showUnlocked ? "selected" : ""
-          }`}
-          onClick={() => setShowUnlocked(!showUnlocked)}
-        >
-          {showUnlocked ? "Showing unlocked" : "Show unlocked only"}
-        </button>
       </div>
 
-      <div className="achievement-categories">
+      <div className="chip-row" role="group" aria-label="Category">
         {categories.map((item) => (
           <button
             key={item}
+            type="button"
+            className="chip"
+            aria-pressed={category === item}
             onClick={() => setCategory(item)}
-            className={category === item ? "selected" : ""}
           >
             {item}
           </button>
         ))}
       </div>
 
-      <div className="achievement-section-heading">
-        <div>
-          <Sparkles size={15} />
-          <strong>
-            {category === "All" ? "All achievements" : category}
-          </strong>
-        </div>
-        <span>{filtered.length} FOUND</span>
-      </div>
+      <h2 className="section-title achievement-count">
+        {category === "All" ? "All achievements" : category}
+        <span>{filtered.length}</span>
+      </h2>
 
       <div className="achievement-grid">
-        {filtered.map((item) => (
+        {filtered.map((item, index) => (
           <article
-            className={`achievement-card ${
-              item.unlocked ? "is-unlocked" : ""
-            }`}
+            className={`achievement-card ${item.unlocked ? "is-unlocked" : ""}`}
+            data-rarity={item.rarity.toLowerCase()}
             key={item.id}
+            style={{ "--i": Math.min(index, 12) } as React.CSSProperties}
           >
             <div className="achievement-card-top">
-              <div className="achievement-art">
-  {renderAchievementIcon(item.icon)}
-</div>
-              <span
-                className={`achievement-rarity rarity-${item.rarity.toLowerCase()}`}
-              >
-                {item.rarity}
-              </span>
+              <div className="achievement-art"><AchievementIcon icon={item.icon} /></div>
+              <span className={`chip achievement-rarity rarity-${item.rarity.toLowerCase()}`}>{item.rarity}</span>
             </div>
 
             <h3>{item.name}</h3>
@@ -359,41 +338,32 @@ export function Achievements() {
             <div className="achievement-card-bottom">
               <span>
                 {item.unlocked
-                  ? "UNLOCKED"
+                  ? "Unlocked"
                   : item.progressTracked
-                    ? `${item.progress.toLocaleString()} / ${item.goal.toLocaleString()}`
+                    ? `${item.progress.toLocaleString()} of ${item.goal.toLocaleString()}`
                     : item.requirement_type === "manual"
-                      ? "AWARDED BY STAFF"
-                      : "COMPLETE REQUIREMENT"}
+                      ? "Awarded by staff"
+                      : "Complete the requirement"}
               </span>
-              {item.unlocked ? (
-                <Award size={15} />
-              ) : (
-                <LockKeyhole size={14} />
-              )}
+              {item.unlocked ? <Award size={16} className="achievement-state-on" /> : <LockKeyhole size={15} />}
             </div>
 
             {!item.unlocked && item.progressTracked && (
-              <div className="achievement-progress-track small">
-                <i
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      (item.progress / item.goal) * 100
-                    )}%`,
-                  }}
-                />
+              <div className="progress achievement-progress" role="progressbar" aria-valuemin={0} aria-valuemax={item.goal} aria-valuenow={Math.min(item.progress, item.goal)}>
+                <i style={{ width: `${Math.min(100, (item.progress / item.goal) * 100)}%` }} />
               </div>
             )}
           </article>
         ))}
-
-        {filtered.length === 0 && (
-          <div className="achievement-empty">
-            No achievements found. Try another search.
-          </div>
-        )}
       </div>
+
+      {filtered.length === 0 && (
+        <div className="empty">
+          <span className="tile tile-xl tile-orange"><Search size={26} /></span>
+          <b>No achievements found</b>
+          <span>Try a different search or category.</span>
+        </div>
+      )}
     </div>
   );
 }

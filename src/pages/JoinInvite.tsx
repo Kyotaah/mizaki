@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link2Off } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { hasSupabaseConfig } from "../lib/supabase";
 import { friendlyError, joinServer } from "../lib/chat";
@@ -34,10 +35,11 @@ export function JoinInvite({ session }: { session: AppSession }) {
 
   if (error) {
     return (
-      <div className="chat-state">
-        <h1>Could not join</h1>
+      <div className="status-inline">
+        <span className="tile tile-xl tile-red"><Link2Off size={26} /></span>
+        <h1>Couldn't join</h1>
         <p>{error}</p>
-        <Link className="primary-button chat-state-button" to="/servers">
+        <Link className="btn btn-primary btn-lg" to="/servers">
           Browse servers
         </Link>
       </div>
@@ -45,9 +47,9 @@ export function JoinInvite({ session }: { session: AppSession }) {
   }
 
   return (
-    <div className="chat-state" role="status" aria-live="polite">
+    <div className="status-inline" role="status" aria-live="polite">
       <div className="boot-spinner" aria-hidden="true" />
-      <span className="boot-label">Joining server…</span>
+      <p>Joining server…</p>
     </div>
   );
 }

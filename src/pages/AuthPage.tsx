@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { ArrowRight, Check, Eye, EyeOff, Gamepad2, LockKeyhole, Mail, Sparkles, UserRound } from "lucide-react";
+import { ArrowRight, BadgeCheck, Eye, EyeOff, Gamepad2, Info, Mail, Trophy, UserRound, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { hasSupabaseConfig } from "../lib/supabase";
 import { resendSignupConfirmation, signIn, signUp, startDemo } from "../lib/auth";
@@ -82,89 +82,124 @@ export function AuthPage() {
     navigate("/");
   }
 
+  const heading =
+    mode === "signin" ? "Welcome back" :
+    step === "welcome" ? "Find your place" :
+    step === "verify" ? "Check your inbox" : "Create your space";
+  const subheading =
+    mode === "signin" ? "Sign in to pick up where you left off." :
+    step === "welcome" ? "A home for your gaming identity, progress and people." :
+    step === "verify" ? `Open the link we sent to ${email} to activate your account.` : "Choose how other players will know you.";
+
+  const passwordToggle = (
+    <button className="password-toggle" type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((v) => !v)}>
+      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+    </button>
+  );
+
   return (
     <div className="auth-layout">
-      <div className="auth-visual">
-        <div className="auth-brand"><div className="brand-mark">M</div><b>MIZAKI</b></div>
+      <div className="auth-visual" aria-hidden="true">
+        <div className="auth-brand"><span className="brand-mark">M</span><b>MIZAKI</b></div>
         <div className="auth-visual-content">
-          <div className="eyebrow"><Sparkles size={14}/> YOUR NEXT PLAYER ERA</div>
-          <h1>Your gaming life,<br/><span>all in one place.</span></h1>
+          <h1>Your gaming life, all in one place.</h1>
           <p>Track your progress. Find your people. Build your world.</p>
-          <div className="visual-orbit"><div className="orbit-ring ring-one"/><div className="orbit-ring ring-two"/><div className="orbit-core"><Gamepad2 size={34}/></div><div className="orbit-chip chip-one">PLAYER 01</div><div className="orbit-chip chip-two">LEVEL UP</div></div>
         </div>
-        <div className="auth-visual-foot"><span>PLAY.</span><span>CONNECT.</span><span>DISCOVER.</span></div>
+        <div className="showcase">
+          <div className="show-card show-profile">
+            <span className="avatar" style={{ "--size": "52px" } as React.CSSProperties}>N</span>
+            <div><b>Nova</b><span>@novaplays</span></div>
+            <span className="chip chip-green"><BadgeCheck size={14} /> Verified on Roblox</span>
+          </div>
+          <div className="show-card show-toast">
+            <span className="tile tile-orange"><Trophy size={17} /></span>
+            <div><b>Achievement unlocked</b><span>Badge Collector</span></div>
+          </div>
+          <div className="show-card show-chat">
+            <div className="show-bubble"><i className="avatar" style={{ "--size": "26px" } as React.CSSProperties}>R</i><span>Anyone up for a round tonight?</span></div>
+            <div className="show-bubble mine"><span>Count me in</span></div>
+          </div>
+        </div>
       </div>
+
       <div className="auth-form-side">
-        <div className="auth-mobile-brand"><div className="brand-mark">M</div><b>MIZAKI</b></div>
         <div className="auth-card">
+          <div className="auth-mobile-brand"><span className="brand-mark">M</span></div>
           <div className="auth-card-heading">
-            <span className="eyebrow">{mode === "signin" ? "YOUR PLAYER SPACE" : step === "verify" ? "ONE LAST STEP" : "WELCOME TO MIZAKI"}</span>
-            <h2>{mode === "signin" ? "Welcome back." : step === "welcome" ? "Find your place." : step === "verify" ? "Check your inbox." : "Create your space."}</h2>
-            <p>{mode === "signin" ? "Sign in to continue your journey." : step === "welcome" ? "A home for your gaming identity, progress, and people." : step === "verify" ? "Open the verification link we sent to " + email + " to activate your account." : "Choose how players will know you."}</p>
+            <h2>{heading}</h2>
+            <p>{subheading}</p>
           </div>
-          <div className="auth-tabs">
-            <button type="button" className={mode === "signup" ? "selected" : ""} onClick={() => changeMode("signup")}>Create account</button>
-            <button type="button" className={mode === "signin" ? "selected" : ""} onClick={() => changeMode("signin")}>Sign in</button>
-          </div>
+
+          {step !== "verify" && (
+            <div className="segmented auth-tabs" style={{ "--n": 2, "--i": mode === "signup" ? 0 : 1 } as React.CSSProperties}>
+              <button type="button" aria-pressed={mode === "signup"} onClick={() => changeMode("signup")}>Create account</button>
+              <button type="button" aria-pressed={mode === "signin"} onClick={() => changeMode("signin")}>Sign in</button>
+            </div>
+          )}
 
           {mode === "signup" && step === "welcome" && (
             <div className="signup-welcome">
-              <div className="signup-welcome-mark"><Gamepad2 size={30}/></div>
-              <div className="signup-benefits">
-                <div><Check size={15}/><span>Build your player identity</span></div>
-                <div><Check size={15}/><span>Track achievements and progress</span></div>
-                <div><Check size={15}/><span>Connect with the MIZAKI community</span></div>
+              <div className="group">
+                <div className="row has-tile"><span className="tile tile-blue"><UserRound size={17} /></span><span className="row-body"><span className="row-title">Build your player identity</span></span></div>
+                <div className="row has-tile"><span className="tile tile-orange"><Trophy size={17} /></span><span className="row-body"><span className="row-title">Track achievements and progress</span></span></div>
+                <div className="row has-tile"><span className="tile tile-indigo"><Users size={17} /></span><span className="row-body"><span className="row-title">Chat with the MIZAKI community</span></span></div>
               </div>
-              <button className="primary-button auth-submit" type="button" onClick={() => { setStep("details"); setMessage(""); }}>Get started <ArrowRight size={17}/></button>
-              <button className="preview-button" type="button" onClick={preview}>Explore interactive preview <ArrowRight size={16}/></button>
+              <div className="auth-actions">
+                <button className="btn btn-primary btn-block btn-lg" type="button" onClick={() => { setStep("details"); setMessage(""); }}>Get started <ArrowRight size={18} /></button>
+                <button className="btn btn-tinted btn-block btn-lg" type="button" onClick={preview}><Gamepad2 size={18} /> Explore the preview</button>
+              </div>
             </div>
           )}
 
           {mode === "signup" && step === "details" && (
-            <form onSubmit={submitSignup}>
-              <label>Username</label>
-              <div className="field-wrap"><span className="at-prefix">@</span><input autoComplete="username" placeholder="yourusername" value={username} maxLength={20} onChange={e => { const value = e.target.value.replace(/[^a-zA-Z0-9_]/g, ""); setUsername(value); if (!displayName) setDisplayName(value); }} required/></div>
-              <span className="auth-field-help">3–20 characters · letters, numbers, and underscores</span>
-              <label>Display name</label>
-              <div className="field-wrap"><UserRound size={17}/><input autoComplete="nickname" placeholder="How you want to appear" value={displayName} onChange={e => setDisplayName(e.target.value)}/></div>
-              <span className="auth-field-help">Spaces, symbols, and emojis are welcome.</span>
-              <label>Email address</label>
-              <div className="field-wrap"><Mail size={17}/><input type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} required/></div>
-              <label>Password</label>
-              <div className="field-wrap"><LockKeyhole size={17}/><input type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="At least 8 characters" minLength={8} value={password} onChange={e => setPassword(e.target.value)} required/><button className="password-toggle" type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(v => !v)}>{showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}</button></div>
-              {message && <div className="form-message">{message}</div>}
-              <button className="primary-button auth-submit" disabled={busy || !hasSupabaseConfig}>{busy ? "Please wait…" : "Create account"}<ArrowRight size={17}/></button>
-              <button className="auth-back-button" type="button" onClick={() => { setStep("welcome"); setMessage(""); }}>Back</button>
+            <form onSubmit={submitSignup} className="auth-form">
+              <div className="group form-group">
+                <label className="form-row" htmlFor="su-username"><span>Username</span><span className="at-prefix">@</span><input id="su-username" autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="yourusername" value={username} maxLength={20} onChange={(e) => { const value = e.target.value.replace(/[^a-zA-Z0-9_]/g, ""); setUsername(value); if (!displayName) setDisplayName(value); }} required /></label>
+                <label className="form-row" htmlFor="su-display"><span>Display name</span><input id="su-display" autoComplete="nickname" placeholder="How you appear" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></label>
+                <label className="form-row" htmlFor="su-email"><span>Email</span><input id="su-email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+                <label className="form-row" htmlFor="su-pass"><span>Password</span><input id="su-pass" type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="8+ characters" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />{passwordToggle}</label>
+              </div>
+              <p className="group-footer">Usernames are 3–20 letters, numbers or underscores. Your display name can use spaces, symbols and emojis.</p>
+              {message && <div className="banner banner-error">{message}</div>}
+              <div className="auth-actions">
+                <button className="btn btn-primary btn-block btn-lg" disabled={busy || !hasSupabaseConfig}>{busy ? "Please wait…" : "Create account"}</button>
+                <button className="btn btn-plain btn-block" type="button" onClick={() => { setStep("welcome"); setMessage(""); }}>Back</button>
+              </div>
             </form>
           )}
 
           {mode === "signup" && step === "verify" && (
             <div className="signup-sent">
-              <div className="signup-sent-icon"><Mail size={28}/></div>
-              <h3>Check your inbox</h3>
-              <p>We sent a secure verification link to <strong>{email}</strong>.</p>
-              <p>Open the email and tap <strong>Verify my email</strong>. MIZAKI will open its verification checker and finish setting up your account.</p>
-              {notice && <div className="auth-notice">{notice}</div>}
-              {message && <div className="form-message">{message}</div>}
-              <button className="primary-button auth-submit" type="button" disabled={busy} onClick={resendLink}>{busy ? "Sending…" : "Resend verification link"}<ArrowRight size={17}/></button>
-              <button className="auth-back-button" type="button" onClick={() => { setStep("details"); setMessage(""); setNotice(""); }}>Back to account details</button>
+              <span className="tile tile-xl tile-blue"><Mail size={28} /></span>
+              <p>We sent a secure link to <strong>{email}</strong>. Open the email and tap <strong>Verify my email</strong>. MIZAKI finishes setting up your account.</p>
+              {notice && <div className="banner banner-success">{notice}</div>}
+              {message && <div className="banner banner-error">{message}</div>}
+              <div className="auth-actions">
+                <button className="btn btn-primary btn-block btn-lg" type="button" disabled={busy} onClick={resendLink}>{busy ? "Sending…" : "Resend verification link"}</button>
+                <button className="btn btn-plain btn-block" type="button" onClick={() => { setStep("details"); setMessage(""); setNotice(""); }}>Back to account details</button>
+              </div>
             </div>
           )}
 
           {mode === "signin" && (
-            <form onSubmit={submitSignIn}>
-              <label>Email address</label><div className="field-wrap"><Mail size={17}/><input type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} required/></div>
-              <label>Password</label><div className="field-wrap"><LockKeyhole size={17}/><input type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Your password" value={password} onChange={e => setPassword(e.target.value)} required/><button className="password-toggle" type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(v => !v)}>{showPassword ? <EyeOff size={16}/> : <Eye size={16}/>}</button></div>
-              {message && <div className="form-message">{message}</div>}
-              <button className="primary-button auth-submit" disabled={busy || !hasSupabaseConfig}>{busy ? "Please wait…" : "Sign in"}<ArrowRight size={17}/></button>
+            <form onSubmit={submitSignIn} className="auth-form">
+              <div className="group form-group">
+                <label className="form-row" htmlFor="si-email"><span>Email</span><input id="si-email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+                <label className="form-row" htmlFor="si-pass"><span>Password</span><input id="si-pass" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} required />{passwordToggle}</label>
+              </div>
+              {message && <div className="banner banner-error">{message}</div>}
+              <div className="auth-actions">
+                <button className="btn btn-primary btn-block btn-lg" disabled={busy || !hasSupabaseConfig}>{busy ? "Please wait…" : "Sign in"}</button>
+                <button className="btn btn-tinted btn-block btn-lg" type="button" onClick={preview}><Gamepad2 size={18} /> Explore the preview</button>
+              </div>
             </form>
           )}
 
-          {!hasSupabaseConfig && <div className="setup-notice"><b>Authentication setup required</b><span>Connect Supabase to enable real accounts. You can explore the interface in preview mode below.</span></div>}
-          {mode === "signin" && <button className="preview-button" type="button" onClick={preview}>Explore interactive preview <ArrowRight size={16}/></button>}
-          <p className="auth-terms">By continuing, you agree to use MIZAKI respectfully and follow community guidelines.</p>
+          {!hasSupabaseConfig && (
+            <div className="banner setup-banner"><Info size={18} /><div><b>Accounts aren't connected yet</b><p>Connect Supabase to enable real accounts. You can still explore the preview.</p></div></div>
+          )}
+          <p className="auth-terms">By continuing, you agree to use MIZAKI respectfully and follow the community guidelines.</p>
         </div>
-        <div className="auth-bottom-note">A new home for your gaming life <span>✦</span></div>
       </div>
     </div>
   );

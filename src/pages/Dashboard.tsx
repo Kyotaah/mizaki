@@ -1,30 +1,167 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, BadgeCheck, Bell, ChevronRight, CircleHelp, Gamepad2, MessageCircle, Shield, Sparkles, Trophy, Users, Zap } from "lucide-react";
+import { ChevronRight, Gamepad2, MessageCircle, Palette, Trophy, UserRound, Users, Zap, Compass, Mic, Wrench } from "lucide-react";
 import type { AppSession } from "../lib/auth";
+import { supabase } from "../lib/supabase";
+import { listMyServers } from "../lib/chat";
+import { PageHeader } from "../components/PageHeader";
+
+type Stats = {
+  servers: number | null;
+  achievements: number | null;
+  robloxName: string | null | undefined;
+};
+
+function greeting(date: Date): string {
+  const hour = date.getHours();
+  if (hour < 5) return "Up late";
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
 
 export function Dashboard({ session }: { session: AppSession }) {
-  const display = session.user.email?.split("@")[0] || "Player";
-  const today = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(new Date()).toUpperCase();
+  const now = new Date();
+  const name = session.user.email?.split("@")[0] || "player";
+  const caption = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(now);
+  const [stats, setStats] = useState<Stats>({ servers: null, achievements: null, robloxName: undefined });
+
+  useEffect(() => {
+    if (!supabase || session.demo) return;
+    let alive = true;
+    const db = supabase;
+    const userId = session.user.id;
+
+    async function load() {
+      const [servers, achievements, profile] = await Promise.allSettled([
+        listMyServers(userId),
+        db.from("user_achievements").select("achievement_id", { count: "exact", head: true }).eq("user_id", userId),
+        db.from("profiles").select("roblox_username").eq("id", userId).maybeSingle(),
+      ]);
+      if (!alive) return;
+      setStats({
+        servers: servers.status === "fulfilled" ? servers.value.length : null,
+        achievements: achievements.status === "fulfilled" && !achievements.value.error ? achievements.value.count ?? 0 : null,
+        robloxName:
+          profile.status === "fulfilled" && !profile.value.error
+            ? ((profile.value.data as { roblox_username?: string | null } | null)?.roblox_username ?? null)
+            : undefined,
+      });
+    }
+
+    void load();
+    return () => {
+      alive = false;
+    };
+  }, [session.demo, session.user.id]);
+
+  const show = (value: number | null) => (value === null ? "–" : String(value));
+
   return (
-    <div className="dashboard-page">
-      <div className="welcome-row"><div><div className="eyebrow">{today} · YOUR SPACE</div><h1>Good to see you, <span>{display}.</span></h1><p>Your gaming world is getting a new home. Let's make it yours.</p></div><div className="welcome-spark"><Sparkles size={23}/></div></div>
-      {session.demo && <div className="preview-banner"><div className="preview-banner-icon"><Zap size={18}/></div><div><b>You're exploring MIZAKI preview</b><p>Changes here are local to this browser. Connect Supabase to enable real accounts and cloud profiles.</p></div><span>PREVIEW</span></div>}
-      <div className="hero-card"><div className="hero-glow"/><div className="hero-copy"><div className="hero-kicker"><span/> THE NEXT GENERATION GAMING SPACE</div><h2>One hub.<br/><em>Your whole game.</em></h2><p>Your identity, achievements and communities — connected in one beautifully simple place.</p><a href="#roadmap" className="hero-link">Explore what's coming <ArrowUpRight size={16}/></a></div><div className="hero-art"><div className="hero-ring ring-a"/><div className="hero-ring ring-b"/><div className="hero-m">M</div><div className="floating-tag tag-a"><Trophy size={15}/> Progress</div><div className="floating-tag tag-b"><Users size={15}/> Community</div></div><div className="hero-index">01 <span>/ 04</span></div></div>
-      <div className="section-heading"><div><span className="eyebrow">YOUR COMMAND CENTER</span><h2>At a glance</h2></div><span className="muted-caption">Your space is just getting started</span></div>
-      <div className="stats-grid">
-        <div className="stat-card"><div className="stat-icon purple"><Gamepad2 size={19}/></div><span>Games tracked</span><strong>—</strong><small>Connect your gaming profiles</small></div>
-        <div className="stat-card"><div className="stat-icon amber"><Trophy size={19}/></div><span>Achievements</span><strong>—</strong><small>Your milestones will live here</small></div>
-        <div className="stat-card"><div className="stat-icon blue"><Users size={19}/></div><span>Communities</span><strong>—</strong><small>Find your people soon</small></div>
-        <div className="stat-card"><div className="stat-icon green"><BadgeCheck size={19}/></div><span>Player level</span><strong>01</strong><small>Your journey starts here</small></div>
-      </div>
-      <div className="section-heading roadmap-heading" id="roadmap"><div><span className="eyebrow">THE MIZAKI ECOSYSTEM</span><h2>Built around your game</h2></div><span className="live-pill"><i/> IN DEVELOPMENT</span></div>
-      <div className="feature-grid">
-        <Link to="/servers" className="feature-card feature-large"><div className="feature-top"><div className="feature-icon"><MessageCircle size={20}/></div><span className="feature-status">BETA · LIVE</span></div><h3>MIZAKI Social</h3><p>Servers, channels, roles and real-time chat. Create a community or join one with an invite.</p><div className="feature-footer"><span>OPEN SERVERS</span><ChevronRight size={17}/></div></Link>
-        <article className="feature-card"><div className="feature-top"><div className="feature-icon"><Trophy size={20}/></div><span className="feature-status">PLANNED</span></div><h3>Achievement Lab</h3><p>Track Roblox badges, milestones and collections.</p><div className="feature-footer"><span>TRACK · COLLECT · COMPLETE</span><ChevronRight size={17}/></div></article>
-        <article className="feature-card"><div className="feature-top"><div className="feature-icon"><Gamepad2 size={20}/></div><span className="feature-status">PLANNED</span></div><h3>Game Discovery</h3><p>Explore games, guides and player recommendations.</p><div className="feature-footer"><span>EXPLORE · DISCOVER</span><ChevronRight size={17}/></div></article>
-        <article className="feature-card"><div className="feature-top"><div className="feature-icon"><Shield size={20}/></div><span className="feature-status">PLANNED</span></div><h3>Player Toolkit</h3><p>Useful tools for players, creators and collectors.</p><div className="feature-footer"><span>TOOLS · UTILITIES</span><ChevronRight size={17}/></div></article>
-      </div>
-      <div className="bottom-grid"><div className="info-panel"><div className="panel-title"><div><span className="eyebrow">WHAT'S NEXT</span><h3>Our build journey</h3></div><span className="phase-chip">PHASE 02</span></div><div className="journey-line"><div className="journey-step done"><i/><div><b>Visual foundation</b><small>Design system and responsive shell</small></div><span>ACTIVE</span></div><div className="journey-step"><i/><div><b>Player identity</b><small>Accounts and profile setup</small></div><span>NEXT</span></div><div className="journey-step"><i/><div><b>Roblox integration</b><small>Public player and badge tools</small></div><span>UPCOMING</span></div></div></div><div className="info-panel help-panel"><div className="help-icon"><CircleHelp size={21}/></div><h3>Help shape MIZAKI</h3><p>This is an early foundation. Tell us what matters most and help guide what gets built next.</p><a href="mailto:feedback@mizaki.example">Share feedback <ArrowUpRight size={15}/></a><div className="help-decoration"><Bell size={56}/></div></div></div>
+    <div className="home">
+      <PageHeader title={`${greeting(now)}, ${name}`} caption={caption} />
+
+      {session.demo && (
+        <div className="banner home-banner">
+          <Zap size={20} />
+          <div>
+            <b>You're in preview mode</b>
+            <p>Changes stay in this browser. Sign in with a real account to join servers and save your profile.</p>
+          </div>
+        </div>
+      )}
+
+      <section className="hero-feature" aria-labelledby="hero-title">
+        <div className="hero-feature-copy">
+          <span className="hero-badge">New</span>
+          <h2 id="hero-title">Your community, live.</h2>
+          <p>Create a server, invite your friends and chat in channels with roles that fit your crew.</p>
+          <Link to="/servers" className="btn btn-dark">
+            <MessageCircle size={18} /> Open servers
+          </Link>
+        </div>
+        <div className="hero-bubbles" aria-hidden="true">
+          <span className="bubble b1"><i /><i /></span>
+          <span className="bubble b2"><i /></span>
+          <span className="bubble b3"><i /><i /><i /></span>
+        </div>
+      </section>
+
+      <section className="home-section" aria-label="Your progress">
+        <h2 className="section-title">Your progress</h2>
+        <div className="widget-grid">
+          <Link to="/servers" className="widget link-card">
+            <span className="tile tile-indigo"><Users size={17} /></span>
+            <strong>{show(stats.servers)}</strong>
+            <span className="widget-label">Servers</span>
+            <span className="widget-note">{stats.servers === 0 ? "Create or join your first" : "You're a member of"}</span>
+          </Link>
+          <Link to="/achievements" className="widget link-card">
+            <span className="tile tile-orange"><Trophy size={17} /></span>
+            <strong>{show(stats.achievements)}</strong>
+            <span className="widget-label">Achievements</span>
+            <span className="widget-note">Unlocked so far</span>
+          </Link>
+          <Link to="/roblox" className="widget link-card widget-wide">
+            <span className="tile tile-red"><Gamepad2 size={17} /></span>
+            <strong className="widget-text">{stats.robloxName ? stats.robloxName : stats.robloxName === undefined ? "–" : "Not linked"}</strong>
+            <span className="widget-label">Roblox account</span>
+            <span className="widget-note">{stats.robloxName ? "Verified and ready" : "Link yours to earn badges"}</span>
+          </Link>
+        </div>
+      </section>
+
+      <section className="home-section" aria-label="Quick actions">
+        <h2 className="section-title">Quick actions</h2>
+        <div className="group">
+          <Link to="/servers" className="row has-tile">
+            <span className="tile tile-indigo"><MessageCircle size={17} /></span>
+            <span className="row-body"><span className="row-title">Create or join a server</span><span className="row-sub">Start a community or use an invite</span></span>
+            <ChevronRight size={16} className="row-chevron" />
+          </Link>
+          <Link to="/roblox" className="row has-tile">
+            <span className="tile tile-red"><Gamepad2 size={17} /></span>
+            <span className="row-body"><span className="row-title">Verify your Roblox account</span><span className="row-sub">Prove it's you with a one-time code</span></span>
+            <ChevronRight size={16} className="row-chevron" />
+          </Link>
+          <Link to="/profile" className="row has-tile">
+            <span className="tile tile-teal"><UserRound size={17} /></span>
+            <span className="row-body"><span className="row-title">Edit your profile</span><span className="row-sub">Photo, banner and bio</span></span>
+            <ChevronRight size={16} className="row-chevron" />
+          </Link>
+          <Link to="/settings" className="row has-tile">
+            <span className="tile tile-gray"><Palette size={17} /></span>
+            <span className="row-body"><span className="row-title">Choose your look</span><span className="row-sub">Theme, accent colour and motion</span></span>
+            <ChevronRight size={16} className="row-chevron" />
+          </Link>
+        </div>
+      </section>
+
+      <section className="home-section" aria-label="Coming next">
+        <h2 className="section-title">Coming next</h2>
+        <div className="group">
+          <div className="row has-tile">
+            <span className="tile tile-pink"><MessageCircle size={17} /></span>
+            <span className="row-body"><span className="row-title">Direct messages</span><span className="row-sub">Chat one to one with friends</span></span>
+            <span className="chip">Planned</span>
+          </div>
+          <div className="row has-tile">
+            <span className="tile tile-green"><Mic size={17} /></span>
+            <span className="row-body"><span className="row-title">Voice channels</span><span className="row-sub">Talk while you play</span></span>
+            <span className="chip">Planned</span>
+          </div>
+          <div className="row has-tile">
+            <span className="tile tile-blue"><Compass size={17} /></span>
+            <span className="row-body"><span className="row-title">Game discovery</span><span className="row-sub">Guides and picks from players</span></span>
+            <span className="chip">Planned</span>
+          </div>
+          <div className="row has-tile">
+            <span className="tile tile-gray"><Wrench size={17} /></span>
+            <span className="row-body"><span className="row-title">Player toolkit</span><span className="row-sub">Handy tools for creators and collectors</span></span>
+            <span className="chip">Planned</span>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

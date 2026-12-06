@@ -26,11 +26,11 @@ export class ErrorBoundary extends Component<Props, State> {
         <h1 className="crash-title">Something went wrong</h1>
         <p className="crash-text">This page hit an unexpected problem. Your data is safe.</p>
         <div className="crash-actions">
-          <button className="primary-button" onClick={() => window.location.reload()}>
+          <button className="btn btn-primary btn-lg" onClick={() => window.location.reload()}>
             Reload MIZAKI
           </button>
           <a className="crash-link" href="/">
-            Go to overview
+            Go to Home
           </a>
         </div>
       </div>

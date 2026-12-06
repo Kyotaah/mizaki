@@ -19,6 +19,8 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import "../styles/admin.css";
+import { AchievementIcon, DEFAULT_ICON, GLYPH_NAMES, GLYPHS, Glyph, glyphValue, isImageUrl } from "../components/Glyph";
 
 type AccessState = "checking" | "authorized" | "unauthorized" | "error";
 type AdminRole = "owner" | "admin";
@@ -70,7 +72,7 @@ const EMPTY_FORM: AchievementForm = {
   description: "",
   category: "Community",
   rarity: "Common",
-  icon: "🏆",
+  icon: DEFAULT_ICON,
   requirement_type: "manual",
   requirement_value: "{}",
   award_mode: "manual",
@@ -127,16 +129,6 @@ function makeSlug(value: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
-
-function isImageUrl(value: string) {
-  return /^https?:\/\/.+/i.test(value);
-}
-
-const BUILT_IN_ICONS = [
-  "🏆", "⭐", "🎯", "🛡️", "⚔️", "💎",
-  "🔥", "👑", "🚀", "🎮", "🌟", "🏅",
-];
-
 
 type DropdownOption = { value: string; label: string };
 
@@ -422,7 +414,7 @@ export function Admin() {
       description: item.description || "",
       category: item.category || "Community",
       rarity: item.rarity || "Common",
-      icon: item.icon || "🏆",
+      icon: item.icon || DEFAULT_ICON,
       requirement_type: item.requirement_type || "manual",
       requirement_value: JSON.stringify(
         item.requirement_value || {},
@@ -470,7 +462,7 @@ export function Admin() {
       description: form.description.trim(),
       category: form.category.trim(),
       rarity: form.rarity,
-      icon: form.icon.trim() || "🏆",
+      icon: form.icon.trim() || DEFAULT_ICON,
       requirement_type: form.requirement_type,
       requirement_value: requirementValue,
       award_mode: form.award_mode,
@@ -600,505 +592,9 @@ export function Admin() {
   const activeCount = achievements.filter((item) => item.is_active).length;
   const archivedCount = achievements.length - activeCount;
 
-  const styles = `
-    .admin-studio {
-      color: #f2eff8;
-      width: 100%;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 28px 18px 60px;
-      font-family: Manrope, sans-serif;
-    }
-    .admin-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 26px;
-    }
-    .admin-heading {
-      display: flex;
-      align-items: center;
-      gap: 13px;
-    }
-    .admin-heading-icon {
-      width: 48px;
-      height: 48px;
-      display: grid;
-      place-items: center;
-      border-radius: 14px;
-      background: #282235;
-      color: #c6b3ff;
-      flex-shrink: 0;
-    }
-    .admin-studio h1 {
-      font-size: 24px;
-      font-weight: 850;
-      letter-spacing: -1px;
-      margin: 0;
-    }
-    .admin-subtitle {
-      font-size: 11px;
-      color: #96919f;
-      margin-top: 5px;
-    }
-    .admin-role {
-      color: #c9b8ff;
-      background: #282235;
-      border: 1px solid #403653;
-      padding: 7px 10px;
-      border-radius: 7px;
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: .8px;
-      white-space: nowrap;
-    }
-    .admin-stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-bottom: 22px;
-    }
-    .admin-stat {
-      padding: 17px;
-      border: 1px solid #302b3a;
-      border-radius: 13px;
-      background: linear-gradient(145deg,#17151e,#111115);
-    }
-    .admin-stat-label {
-      font-size: 10px;
-      color: #96919f;
-    }
-    .admin-stat-number {
-      font-size: 25px;
-      font-weight: 850;
-      margin-top: 7px;
-    }
-    .admin-confirm-panel {
-      display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: 14px; margin-bottom: 18px; padding: 16px;
-      border: 1px solid #593038; border-radius: 12px; background: #211519;
-    }
-    .admin-confirm-panel h2 { margin: 0 0 6px; font-size: 14px; color: #ffb2b2; }
-    .admin-confirm-panel p { margin: 0; color: #c5b8bf; font-size: 11px; }
-    .admin-section {
-      border: 1px solid #302b3a;
-      background: #141319;
-      border-radius: 15px;
-      padding: 20px;
-      margin-bottom: 18px;
-    }
-    .admin-section-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 17px;
-      flex-wrap: wrap;
-    }
-    .admin-section h2 {
-      font-size: 15px;
-      font-weight: 800;
-      margin: 0;
-    }
-    .admin-section-description {
-      color: #938e9c;
-      font-size: 10px;
-      margin-top: 5px;
-    }
-    .admin-button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      border: 1px solid #40384d;
-      border-radius: 9px;
-      padding: 10px 13px;
-      background: #282235;
-      color: #eeeaf7;
-      font-size: 10px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .admin-button.primary {
-      background: #a78bfa;
-      border-color: #a78bfa;
-      color: #171020;
-    }
-    .admin-button.danger {
-      color: #ff9a9a;
-      background: #2a171b;
-      border-color: #593038;
-    }
-    .admin-button:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
-    .admin-toolbar {
-      display: flex;
-      gap: 9px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-    .admin-input, .admin-textarea {
-      width: 100%;
-      box-sizing: border-box;
-      background: #0e0d12;
-      border: 1px solid #383341;
-      border-radius: 8px;
-      color: #f2eff8;
-      padding: 11px 12px;
-      outline: none;
-      font: inherit;
-      font-size: 11px;
-    }
-    .admin-input:focus, .admin-textarea:focus {
-      border-color: #a78bfa;
-    }
-    .admin-dropdown { position: relative; width: 100%; }
-    .admin-dropdown-trigger {
-      width: 100%; min-height: 39px; display: flex; align-items: center;
-      justify-content: space-between; gap: 10px; padding: 10px 12px;
-      border: 1px solid #383341; border-radius: 8px; background: #0e0d12;
-      color: #f2eff8; font: inherit; font-size: 11px; text-align: left; cursor: pointer;
-    }
-    .admin-dropdown-trigger:focus-visible, .admin-dropdown-option:focus-visible {
-      outline: 2px solid #a78bfa; outline-offset: 2px;
-    }
-    .admin-dropdown-menu {
-      position: absolute; z-index: 30; top: calc(100% + 5px); left: 0; right: 0;
-      max-height: 230px; overflow-y: auto; padding: 5px;
-      border: 1px solid #494052; border-radius: 10px; background: #191620;
-      box-shadow: 0 12px 30px #0009;
-    }
-    .admin-dropdown-option {
-      width: 100%; display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; padding: 10px; border: 0; border-radius: 7px;
-      background: transparent; color: #e9e4f1; font: inherit; font-size: 11px;
-      text-align: left; cursor: pointer;
-    }
-    .admin-dropdown-option:hover, .admin-dropdown-option.selected {
-      background: #30283e; color: #d4c2ff;
-    }
-    .admin-search {
-      flex: 1;
-      min-width: 150px;
-      position: relative;
-    }
-    .admin-search input {
-      padding-left: 34px;
-    }
-    .admin-search svg {
-      position: absolute;
-      left: 11px;
-      top: 11px;
-      color: #898392;
-    }
-    .admin-achievement-list {
-      display: grid;
-      gap: 9px;
-    }
-    .admin-achievement {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 13px;
-      border: 1px solid #302b3a;
-      border-radius: 11px;
-      background: #111015;
-      min-width: 0;
-    }
-    .admin-achievement-icon {
-      width: 43px;
-      height: 43px;
-      border-radius: 11px;
-      display: grid;
-      place-items: center;
-      background: #282235;
-      flex-shrink: 0;
-      overflow: hidden;
-      font-size: 23px;
-    }
-    .admin-achievement-icon img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .admin-achievement-info {
-      flex: 1;
-      min-width: 0;
-    }
-    .admin-achievement-name {
-      font-size: 12px;
-      font-weight: 800;
-      overflow-wrap: anywhere;
-    }
-    .admin-achievement-meta {
-      color: #918b9a;
-      font-size: 9px;
-      margin-top: 5px;
-      overflow-wrap: anywhere;
-    }
-    .admin-achievement-actions {
-      display: flex;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-    .admin-icon-button {
-      display: grid;
-      place-items: center;
-      width: 34px;
-      height: 34px;
-      border: 1px solid #393441;
-      border-radius: 8px;
-      background: #211e29;
-      color: #d9d1e8;
-      cursor: pointer;
-    }
-    .admin-icon-button.delete {
-      color: #ff9999;
-    }
-    .admin-empty {
-      padding: 28px 12px;
-      text-align: center;
-      color: #938e9c;
-      font-size: 11px;
-    }
-    .admin-alert {
-      padding: 12px 14px;
-      border-radius: 9px;
-      font-size: 11px;
-      margin-bottom: 14px;
-      overflow-wrap: anywhere;
-      white-space: pre-wrap;
-    }
-    .admin-alert.error {
-      background: #2b171b;
-      border: 1px solid #60313a;
-      color: #ffaaaa;
-    }
-    .admin-alert.success {
-      background: #15251d;
-      border: 1px solid #315b42;
-      color: #a5e8bd;
-    }
-    .admin-form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 13px;
-    }
-    .admin-field {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      min-width: 0;
-    }
-    .admin-field.full {
-      grid-column: 1 / -1;
-    }
-    .admin-field label {
-      font-size: 10px;
-      color: #bdb7c8;
-      font-weight: 700;
-    }
-    .admin-textarea {
-      resize: vertical;
-      min-height: 78px;
-    }
-    .admin-checks {
-      display: flex;
-      gap: 18px;
-      flex-wrap: wrap;
-      padding: 5px 0;
-    }
-    .admin-check {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      color: #c7c1d0;
-      font-size: 10px;
-    }
-    .admin-preview {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 12px;
-      background: #0e0d12;
-      border: 1px solid #383341;
-      border-radius: 9px;
-    }
-    .admin-preview-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 10px;
-      background: #282235;
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-      font-size: 25px;
-      flex-shrink: 0;
-    }
-    .admin-preview-icon img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .admin-icon-library {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .admin-icon-choice {
-      width: 43px;
-      height: 43px;
-      display: grid;
-      place-items: center;
-      border: 1px solid #393441;
-      border-radius: 9px;
-      background: #211e29;
-      color: #f2eff8;
-      font-size: 23px;
-      cursor: pointer;
-    }
-    .admin-icon-choice.selected {
-      border-color: #a78bfa;
-      box-shadow: 0 0 0 2px #a78bfa33;
-      background: #302743;
-    }
-    .admin-upload-label {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      width: fit-content;
-      cursor: pointer;
-    }
-    .admin-upload-label.disabled {
-      opacity: .5;
-      pointer-events: none;
-    }
-    .admin-file-input {
-      display: none;
-    }
-    .admin-member-results {
-      display: grid;
-      gap: 7px;
-      margin-top: 8px;
-    }
-    .admin-member {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      width: 100%;
-      text-align: left;
-      padding: 10px;
-      background: #0e0d12;
-      border: 1px solid #383341;
-      border-radius: 9px;
-      color: #eeeaf7;
-      cursor: pointer;
-    }
-    .admin-member.selected {
-      border-color: #a78bfa;
-      background: #211b2d;
-    }
-    .admin-member img, .admin-member-avatar {
-      width: 35px;
-      height: 35px;
-      border-radius: 50%;
-      object-fit: cover;
-      background: #30283d;
-      display: grid;
-      place-items: center;
-      color: #c9b8ff;
-      flex-shrink: 0;
-    }
-    .admin-member-name {
-      font-size: 11px;
-      font-weight: 800;
-    }
-    .admin-member-handle {
-      color: #938e9c;
-      font-size: 9px;
-      margin-top: 3px;
-    }
-    .admin-gate {
-      min-height: 65vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 0;
-    }
-    .admin-gate-card {
-      width: 100%;
-      max-width: 760px;
-      border: 1px solid #292630;
-      background: linear-gradient(145deg,#15131b,#101014);
-      border-radius: 18px;
-      padding: 30px;
-      text-align: center;
-      color: #f2eff8;
-    }
-    .admin-gate-icon {
-      width: 54px;
-      height: 54px;
-      display: grid;
-      place-items: center;
-      margin: 0 auto 18px;
-      border-radius: 16px;
-      background: #282235;
-      color: #c4b2ff;
-    }
-    .admin-gate h1 {
-      font: 800 25px Manrope,sans-serif;
-      margin: 0 0 9px;
-    }
-    .admin-gate p {
-      color: #9995a2;
-      font-size: 12px;
-      line-height: 1.7;
-    }
-    .admin-video {
-      display: block;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      object-fit: contain;
-      border: 1px solid #302b3a;
-      border-radius: 12px;
-      margin-top: 22px;
-      background: #000;
-    }
-    .admin-studio-label {
-      display: inline-block;
-      color: #b9a6ed;
-      background: #282235;
-      border: 1px solid #393149;
-      border-radius: 6px;
-      padding: 6px 9px;
-      font-size: 8px;
-      letter-spacing: 1.2px;
-      font-weight: 700;
-      margin-bottom: 16px;
-    }
-    @media(max-width:620px) {
-      .admin-studio { padding: 20px 12px 45px; }
-      .admin-stats { gap: 7px; }
-      .admin-stat { padding: 12px; }
-      .admin-stat-number { font-size: 21px; }
-      .admin-section { padding: 14px; }
-      .admin-form-grid { grid-template-columns: 1fr; }
-      .admin-field.full { grid-column: auto; }
-      .admin-achievement { align-items: flex-start; }
-      .admin-achievement-actions { flex-direction: column; }
-      .admin-top { align-items: flex-start; }
-      .admin-studio h1 { font-size: 20px; }
-      .admin-role { font-size: 8px; }
-    }
-  `;
-
   if (access === "checking") {
     return (
       <div className="admin-gate">
-        <style>{styles}</style>
         <div className="admin-gate-card">
           <div className="admin-gate-icon">
             <LockKeyhole size={24} />
@@ -1113,7 +609,6 @@ export function Admin() {
   if (access === "unauthorized") {
     return (
       <div className="admin-gate">
-        <style>{styles}</style>
         <div className="admin-gate-card">
           <div className="admin-gate-icon">
             <LockKeyhole size={24} />
@@ -1140,7 +635,6 @@ export function Admin() {
   if (access === "error") {
     return (
       <div className="admin-gate">
-        <style>{styles}</style>
         <div className="admin-gate-card">
           <div className="admin-gate-icon">
             <LockKeyhole size={24} />
@@ -1166,7 +660,6 @@ export function Admin() {
 
   return (
     <div className="admin-studio">
-      <style>{styles}</style>
 
       <div className="admin-top">
         <div className="admin-heading">
@@ -1281,11 +774,7 @@ export function Admin() {
             {visibleAchievements.map((item) => (
               <div className="admin-achievement" key={item.id}>
                 <div className="admin-achievement-icon">
-                  {isImageUrl(item.icon) ? (
-                    <img src={item.icon} alt="" />
-                  ) : (
-                    item.icon
-                  )}
+                  <AchievementIcon icon={item.icon} size={26} />
                 </div>
 
                 <div className="admin-achievement-info">
@@ -1411,16 +900,17 @@ export function Admin() {
               <div className="admin-field full">
                 <label>Built-in icons</label>
                 <div className="admin-icon-library">
-                  {BUILT_IN_ICONS.map((icon) => (
+                  {GLYPH_NAMES.map((name) => (
                     <button
-                      key={icon}
+                      key={name}
                       type="button"
-                      className={`admin-icon-choice ${form.icon === icon ? "selected" : ""}`}
-                      onClick={() => updateForm("icon", icon)}
-                      aria-label={`Choose ${icon} icon`}
-                      aria-pressed={form.icon === icon}
+                      className={`admin-icon-choice ${form.icon === glyphValue(name) ? "selected" : ""}`}
+                      onClick={() => updateForm("icon", glyphValue(name))}
+                      aria-label={`Choose ${GLYPHS[name].label} icon`}
+                      aria-pressed={form.icon === glyphValue(name)}
+                      title={GLYPHS[name].label}
                     >
-                      {icon}
+                      <Glyph name={name} size={24} />
                     </button>
                   ))}
                 </div>
@@ -1448,18 +938,14 @@ export function Admin() {
                 <label>Or paste an image URL</label>
                 <input
                   className="admin-input"
-                  value={form.icon}
-                  onChange={(event) => updateForm("icon", event.target.value)}
+                  value={isImageUrl(form.icon) ? form.icon : ""}
+                  onChange={(event) => updateForm("icon", event.target.value || DEFAULT_ICON)}
                   placeholder="https://example.com/icon.png"
                 />
 
                 <div className="admin-preview">
                   <div className="admin-preview-icon">
-                    {isImageUrl(form.icon) ? (
-                      <img src={form.icon} alt="Icon preview" />
-                    ) : (
-                      form.icon || "🏆"
-                    )}
+                    <AchievementIcon icon={form.icon || DEFAULT_ICON} size={28} />
                   </div>
                   <div>
                     <div style={{ fontSize: 11, fontWeight: 800 }}>
