@@ -1,0 +1,49 @@
+.friends-page { display: grid; gap: 22px; min-width: 0; }
+.friends-search-panel,
+.friends-panel {
+  min-width: 0;
+  padding: 18px;
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-card), var(--highlight);
+}
+.friends-panel-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.friends-panel-heading h2, .friends-panel-title h2 { font-size: 16px; font-weight: 700; letter-spacing: -.015em; }
+.friends-panel-heading p { margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.friends-search { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 5px 6px 5px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface, var(--panel)); color: var(--muted); }
+.friends-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; }
+.friends-search input::placeholder { color: var(--muted); }
+.friends-search .btn { flex: none; }
+.friends-results { display: grid; margin-top: 12px; }
+.friends-columns { display: grid; gap: 16px; align-items: start; }
+.friends-side { display: grid; gap: 16px; min-width: 0; }
+.friends-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.friends-panel-title > span { display: grid; min-width: 26px; height: 26px; padding: 0 7px; place-items: center; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); color: var(--accent); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.friends-list { display: grid; }
+.friend-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 11px 0; }
+.friend-row + .friend-row { border-top: 1px solid var(--line); }
+.friend-person { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.friend-person > span { display: grid; min-width: 0; gap: 3px; }
+.friend-person b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 650; }
+.friend-person small { color: var(--muted); font-size: 12px; }
+.friend-actions { display: flex; align-items: center; gap: 7px; flex: none; }
+.friend-state { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.friend-icon-btn { display: grid; width: 36px; height: 36px; flex: none; place-items: center; border: 1px solid var(--line); border-radius: 11px; background: var(--surface, transparent); color: var(--soft); cursor: pointer; }
+.friend-icon-btn:disabled { opacity: .5; cursor: not-allowed; }
+.friend-icon-btn.accept { color: var(--success, #38a879); border-color: color-mix(in srgb, var(--success, #38a879) 30%, var(--line)); }
+.friend-icon-btn.danger { color: var(--danger, #df6572); }
+.friend-confirm { display: inline-flex; gap: 5px; }
+.friends-muted { padding: 10px 0 2px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.friends-empty { display: grid; justify-items: center; gap: 8px; padding: 24px 12px; color: var(--muted); text-align: center; }
+.friends-empty svg { opacity: .65; }
+.friends-empty b { color: var(--text); font-size: 14px; }
+.friends-empty span { max-width: 290px; font-size: 12px; line-height: 1.5; }
+.friends-notice { border-color: color-mix(in srgb, var(--success, #38a879) 30%, transparent); }
+@media (min-width: 760px) {
+  .friends-columns { grid-template-columns: minmax(0, 1.3fr) minmax(280px, .9fr); }
+}
+@media (max-width: 420px) {
+  .friends-search-panel, .friends-panel { padding: 14px; }
+  .friend-row { gap: 7px; }
+  .friend-actions .btn { padding-inline: 9px; }
+}
