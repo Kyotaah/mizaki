@@ -6,6 +6,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { applySavedTheme } from "./lib/theme";
 import "./styles/tokens.css";
 import "./styles/components.css";
+import "./components/interaction-overlays.css";
 import "./styles/shell.css";
 import "./styles/pages.css";
 import "./styles/chat.css";
