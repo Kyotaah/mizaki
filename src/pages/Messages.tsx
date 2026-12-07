@@ -416,12 +416,6 @@ export function Messages({ session }: { session: AppSession }) {
                               </button>
                             );
                           })}
-                          <button
-                            type="button"
-                            className="message-reaction"
-                            aria-label="Add reaction"
-                            onClick={() => setReactionPickerMessageId(message.id)}
-                          >+</button>
                         </div>
                       )}
                       <time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(message.created_at))}</time>

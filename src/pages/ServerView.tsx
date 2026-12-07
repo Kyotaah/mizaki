@@ -855,11 +855,6 @@ export function ServerView({ session }: { session: AppSession }) {
                                   </button>
                                 );
                               })}
-                              <button type="button" className="msg-reaction msg-reaction-add"
-                                aria-label="Add reaction" title="Add reaction"
-                                onClick={() => setReactionPickerMessageId(message.id)}>
-                                <Plus size={14} />
-                              </button>
                             </div>
                           )}
                         </MessageInteractions>

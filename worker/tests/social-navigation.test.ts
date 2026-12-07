@@ -9,7 +9,11 @@ describe("chat reactions and social navigation", () => {
     const server = read("../../src/pages/ServerView.tsx");
     const picker = read("../../src/components/EmojiPicker.tsx");
     assert.match(server, /<EmojiPicker\b/);
-    assert.match(server, /msg-reaction-add/);
+    const interactions = read("../../src/components/MessageInteractions.tsx");
+    assert.doesNotMatch(server, /msg-reaction-add/);
+    assert.match(server, /<MessageInteractions\b/);
+    assert.match(interactions, /QUICK_REACTIONS/);
+    assert.match(interactions, /onReact\(emoji\)/);
     assert.doesNotMatch(server, /const reactionOptions\s*=\s*\[/);
     assert.match(picker, /type="search"/);
     assert.match(picker, /emoji-picker-categories/);
