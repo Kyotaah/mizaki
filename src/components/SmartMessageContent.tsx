@@ -109,11 +109,11 @@ function SmartLinkPreview({ url }: { url: string }) {
 
   if (youtube) return <YoutubePreview url={url} id={youtube} />;
 
-  if (kind === "image") {
+  if (kind === "image" && !imageFailed) {
     return (
       <article className="smart-link-card smart-image-card">
         <a href={url} target="_blank" rel="noopener noreferrer nofollow">
-          <img src={url} alt="Shared image" loading="lazy" />
+          <img src={url} alt="Shared image" loading="lazy" onError={() => setImageFailed(true)} />
           <span className="smart-link-card-footer">
             <span className="smart-link-domain">{host}</span>
             <ExternalLink size={14} />
