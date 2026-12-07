@@ -81,13 +81,15 @@ To give a member Rozaki yourself (a prize, an event), run this in the SQL editor
 select public.rozaki_credit('<user uuid>', 500, 'grant', gen_random_uuid()::text, 'Event prize');
 ```
 
-### 1i. Turn on Roblox badges, last played and the Plus sign (optional, new)
+### 1i. Turn on Roblox badges and last played (optional, new)
 
 1. **SQL Editor** → **New query**.
 2. Open `supabase/migrations/20261207120000_roblox_showcase.sql`, copy **all** of it (the contents, not the file name), paste it in, and press **Run**.
 3. You should see *Success. No rows returned.* It is safe to run twice.
 
-It adds a table that keeps a saved copy of each linked member's Roblox badges, and a switch for the Roblox Plus sign. Until you run it, profiles look the same as before and the Plus switch says it needs the update. The Worker secret `ROBLOX_API_KEY` (already used for achievements) is what reads game badges. Without it you still get the Verified tick and Roblox's own badges.
+It adds a table that keeps a saved copy of each linked member's Roblox badges. Until you run it, profiles look the same as before.
+
+Then run `supabase/migrations/20261208120000_remove_roblox_plus.sql` the same way. It removes a Plus switch column that an earlier version of this update added. If you never ran the earlier file, running both in order is still fine. The Worker secret `ROBLOX_API_KEY` (already used for achievements) is what reads game badges. Without it you still get the Verified tick and Roblox's own badges.
 
 ---
 

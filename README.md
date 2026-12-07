@@ -32,7 +32,7 @@ Achievement icons are stored as `glyph:<name>` (for example `glyph:trophy`), or 
 | Message interactions | Long-press/context menus with Reply, Copy, React, Edit and Delete across server channels and DMs |
 | Rozaki and shop | MIZAKI's own currency. Earn it by chatting, unlocking achievements, verifying Roblox and checking in daily; spend it in the Shop on avatar decorations. |
 | Avatar decorations | 30 hand-drawn decorations (10 still, 20 animated) that sit around your avatar in chat, member lists and profiles. The profile card picks up a glow in the decoration's colour. |
-| Roblox profile showcase | Two badge rows on a linked profile (Roblox's own badges, and game badges with a "See all" sheet), a last played game, and a self-reported Roblox Plus sign. |
+| Roblox profile showcase | Two badge rows on a linked profile (Roblox's own badges, and game badges with a "See all" sheet) and a last played game. |
 | Mobile and desktop | Drawers for servers, channels and members on small screens; a three-column layout on large ones; four themes (dark, midnight, AMOLED, light) |
 
 Not built yet: group DMs, voice channels, chat file uploads, typing indicators, read receipts, friend presence and in-app notifications.
@@ -61,7 +61,7 @@ Decorations cost 150 to 500 (still) and 600 to 2,500 (animated). A purchase is o
 
 - **Where the data comes from:** the Worker (`POST /api/roblox/showcase/refresh`) asks Roblox, saves the answer in `roblox_showcase`, and profiles only read the saved copy. A copy older than 6 hours is refreshed when a signed-in member opens the profile; members can refresh their own every 5 minutes.
 - **Game badges** come from the Open Cloud inventory (`ROBLOX_API_KEY`). Roblox's own badges come from its public account-information endpoint.
-- **Roblox Plus is self-reported.** Roblox gives apps no way to check it, so members switch the sign on themselves (Roblox page, "On your profile") and profiles say it is set by the member.
+- **No Roblox Plus sign.** Roblox gives apps no way to check Plus, so MIZAKI does not show one. The blue Verified badge is real: it comes from Roblox.
 - **Last played is the game of the latest badge.** Roblox does not share a last-played game. It is only shown when every badge was read.
 - Only the main Roblox account is shown, not alternative accounts.
 
