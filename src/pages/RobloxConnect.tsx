@@ -48,6 +48,7 @@ export function RobloxConnect() {
   const [altAccounts, setAltAccounts] = useState<RobloxAltAccount[]>([]);
   const [accountType, setAccountType] = useState<"main" | "alt">("main");
   const [accountsBusy, setAccountsBusy] = useState(false);
+  const [confirmRemoveAltId, setConfirmRemoveAltId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [verifyMessage, setVerifyMessage] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -287,6 +288,10 @@ export function RobloxConnect() {
   }
 
   async function removeAltAccount(altAccountId: string) {
+    if (confirmRemoveAltId !== altAccountId) {
+      setConfirmRemoveAltId(altAccountId);
+      return;
+    }
     if (accountsBusy || !supabase) return;
     setAccountsBusy(true);
     try {
@@ -300,6 +305,7 @@ export function RobloxConnect() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not remove alternative account.");
       await loadAccountList();
+      setConfirmRemoveAltId(null);
     } catch (err) {
       setVerifyMessage(err instanceof Error ? err.message : "Could not remove alternative account.");
     } finally { setAccountsBusy(false); }
@@ -384,7 +390,14 @@ export function RobloxConnect() {
                     <span className="row-sub">Alternative · ID {account.roblox_user_id}</span>
                   </span>
                   <button type="button" className="btn btn-tinted btn-sm" onClick={() => void promoteAltAccount(account.id)} disabled={accountsBusy}>Make main</button>
-                  <button type="button" className="btn btn-gray btn-sm" onClick={() => void removeAltAccount(account.id)} disabled={accountsBusy}>Remove</button>
+                  {confirmRemoveAltId === account.id ? (
+                    <>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => void removeAltAccount(account.id)} disabled={accountsBusy}>Confirm</button>
+                      <button type="button" className="btn btn-gray btn-sm" onClick={() => setConfirmRemoveAltId(null)} disabled={accountsBusy}>Cancel</button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-gray btn-sm" onClick={() => void removeAltAccount(account.id)} disabled={accountsBusy}>Remove</button>
+                  )}
                 </div>
               ))}
               {altAccounts.length === 0 && <p className="group-footer">No alternative accounts linked yet.</p>}
