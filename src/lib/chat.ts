@@ -51,6 +51,15 @@ export type MessageRow = {
   edited_at: string | null;
 };
 
+export type ReactionRow = {
+  id: number;
+  message_id: number;
+  server_id: string;
+  user_id: string;
+  emoji: string;
+  created_at: string;
+};
+
 export type PersonRow = {
   id: string;
   username: string;
@@ -302,6 +311,37 @@ export async function editMessage(id: number, content: string): Promise<MessageR
 export async function deleteMessage(id: number): Promise<void> {
   const { error } = await client().from("messages").delete().eq("id", id);
   if (error) throw error;
+}
+
+export async function loadReactions(serverId: string): Promise<ReactionRow[]> {
+  const { data, error } = await client()
+    .from("message_reactions")
+    .select("id, message_id, server_id, user_id, emoji, created_at")
+    .eq("server_id", serverId);
+  if (error) throw error;
+  return (data ?? []) as ReactionRow[];
+}
+
+export async function toggleMessageReaction(messageId: number, emoji: string): Promise<boolean> {
+  const { data, error } = await client().rpc("toggle_message_reaction", {
+    p_message: messageId,
+    p_emoji: emoji,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export function subscribeToReactions(serverId: string, onChange: () => void): () => void {
+  const db = client();
+  const channel = db
+    .channel(`reactions:${serverId}:${Math.random().toString(36).slice(2, 8)}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "message_reactions", filter: `server_id=eq.${serverId}` },
+      onChange
+    )
+    .subscribe();
+  return () => { void db.removeChannel(channel); };
 }
 
 export async function loadPeople(ids: string[]): Promise<PersonRow[]> {

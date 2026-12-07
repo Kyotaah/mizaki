@@ -25,15 +25,19 @@ import {
   listMyServers,
   listRoles,
   loadMessages,
+  loadReactions,
   loadPeople,
   removeMember,
   sendMessage,
   setMemberRole,
   splitLinks,
   subscribeToChannel,
+  subscribeToReactions,
+  toggleMessageReaction,
   type ChannelRow,
   type MemberRow,
   type MessageRow,
+  type ReactionRow,
   type PersonRow,
   type RoleRow,
   type ServerRow,
@@ -80,6 +84,8 @@ export function ServerView({ session }: { session: AppSession }) {
   const [loadError, setLoadError] = useState("");
 
   const [messages, setMessages] = useState<MessageRow[]>([]);
+  const [reactions, setReactions] = useState<ReactionRow[]>([]);
+  const [reactionBusy, setReactionBusy] = useState<Set<string>>(() => new Set());
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -163,6 +169,7 @@ export function ServerView({ session }: { session: AppSession }) {
     setMembers([]);
     setRoles([]);
     setMessages([]);
+    setReactions([]);
     setExpandedMember(null);
     setNavOpen(false);
     setMembersOpen(false);
@@ -234,6 +241,39 @@ export function ServerView({ session }: { session: AppSession }) {
       unsubscribe();
     };
   }, [activeChannelId, ensurePeople]);
+
+  useEffect(() => {
+    if (!serverId || !inServer) return;
+    let cancelled = false;
+    const refresh = () => {
+      void loadReactions(serverId).then((rows) => {
+        if (!cancelled) setReactions(rows);
+      }).catch(() => undefined);
+    };
+    refresh();
+    const unsubscribe = subscribeToReactions(serverId, refresh);
+    return () => { cancelled = true; unsubscribe(); };
+  }, [serverId, inServer]);
+
+  async function reactToMessage(messageId: number, emoji: string) {
+    const key = `${messageId}:${emoji}`;
+    if (reactionBusy.has(key)) return;
+    setReactionBusy((current) => new Set(current).add(key));
+    try {
+      await toggleMessageReaction(messageId, emoji);
+      setReactions(await loadReactions(serverId));
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    } finally {
+      setReactionBusy((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
+    }
+  }
+
+  const reactionOptions = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
 
   useLayoutEffect(() => {
     const element = scrollerRef.current;
@@ -659,6 +699,29 @@ export function ServerView({ session }: { session: AppSession }) {
                               {renderContent(message.content)}
                               {message.edited_at && <small className="msg-edited"> (edited)</small>}
                             </p>
+                          )}
+
+                          {!editing && (
+                            <div className="msg-reactions" onClick={(event) => event.stopPropagation()}>
+                              {reactionOptions.map((emoji) => {
+                                const matching = reactions.filter((item) => item.message_id === message.id && item.emoji === emoji);
+                                const selected = matching.some((item) => item.user_id === me);
+                                return (
+                                  <button
+                                    key={emoji}
+                                    type="button"
+                                    className={`msg-reaction ${selected ? "selected" : ""}`}
+                                    aria-label={`${emoji} reaction, ${matching.length} people`}
+                                    aria-pressed={selected}
+                                    disabled={reactionBusy.has(`${message.id}:${emoji}`)}
+                                    onClick={() => void reactToMessage(message.id, emoji)}
+                                  >
+                                    <span>{emoji}</span>
+                                    {matching.length > 0 && <small>{matching.length}</small>}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           )}
 
                           {!editing && (mine || canDelete) && (
