@@ -27,18 +27,23 @@
   color: var(--label);
   box-shadow: var(--shadow-float);
   opacity: 0;
+  pointer-events: none;
   transform: translateY(4px) scale(.92);
   transition: opacity var(--t-fast), transform var(--t-slow) var(--spring-gentle);
 }
 @media (hover: hover) and (pointer: fine) {
   .message-interaction-trigger { display: grid; }
-  .message-interaction:hover .message-interaction-trigger,
-  .message-interaction:focus-within .message-interaction-trigger {
+  .message-interaction:hover .message-interaction-trigger {
     opacity: .9;
+    pointer-events: auto;
     transform: none;
   }
 }
-.message-interaction-trigger:focus-visible { opacity: 1; transform: none; }
+.message-interaction-trigger:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
 .message-interaction-trigger:active { transform: scale(.9); }
 
 .message-hold-dismiss {
