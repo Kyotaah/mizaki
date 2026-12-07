@@ -477,6 +477,8 @@ button.chip:active { transform: scale(0.95); transition-duration: 80ms; }
   background: var(--scrim);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
+  opacity: 1;
+  transition: opacity 260ms ease;
   animation: fade-in var(--t-base) ease-out both;
 }
 
@@ -493,6 +495,8 @@ button.chip:active { transform: scale(0.95); transition-duration: 80ms; }
   backdrop-filter: saturate(180%) blur(30px);
   box-shadow: var(--shadow-float), var(--highlight);
   padding-bottom: var(--safe-bottom);
+  opacity: 1;
+  transition: opacity 260ms ease, transform 260ms var(--ease), filter 260ms ease;
   animation: sheet-up var(--t-slow) var(--ease) both;
   touch-action: pan-y;
 }
@@ -500,8 +504,18 @@ button.chip:active { transform: scale(0.95); transition-duration: 80ms; }
 :root[data-theme="light"] .sheet { background: var(--bg); }
 
 .sheet.is-dragging { animation: none; transition: none; }
-.sheet.is-closing { transform: translate3d(0, 100%, 0); transition: transform var(--t-base) var(--ease); }
-.sheet-scrim.is-closing { opacity: 0; transition: opacity var(--t-base) ease-in; }
+.sheet.is-closing {
+  opacity: 0;
+  transform: scale(.985);
+  filter: blur(2px);
+  pointer-events: none;
+  animation: none;
+}
+.sheet-scrim.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
+}
 
 .sheet-grab {
   flex: none;
@@ -537,7 +551,6 @@ button.chip:active { transform: scale(0.95); transition-duration: 80ms; }
   .sheet { border-radius: var(--r-xl); animation-name: pop-in; animation-duration: var(--t-base); padding-bottom: 0; }
   .sheet-grab { display: none; }
   .sheet-head { padding-top: 18px; }
-  .sheet.is-closing { transform: scale(0.96); opacity: 0; }
 }
 
 /* ---------- Toasts ---------- */
@@ -558,12 +571,13 @@ button.chip:active { transform: scale(0.95); transition-duration: 80ms; }
   font-weight: 550;
   transform: translateX(-50%);
   opacity: 1;
-  transition: opacity 180ms ease, transform 180ms var(--ease);
+  transition: opacity 180ms ease, transform 180ms var(--ease), filter 180ms ease;
   animation: toast-in var(--t-slow) var(--spring-gentle) both;
 }
 .toast.is-closing {
   opacity: 0;
-  transform: translate(-50%, 10px) scale(.97);
+  transform: translate(-50%, 0) scale(.985);
+  filter: blur(1.5px);
   pointer-events: none;
   animation: none;
 }
