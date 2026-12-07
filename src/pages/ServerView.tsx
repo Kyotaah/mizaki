@@ -754,7 +754,7 @@ export function ServerView({ session }: { session: AppSession }) {
                         },
                         {
                           id: "react",
-                          label: "Add reaction",
+                          label: "More reactions",
                           icon: <SmilePlus size={16} />,
                           onSelect: () => setReactionPickerMessageId(message.id),
                         },
@@ -782,6 +782,7 @@ export function ServerView({ session }: { session: AppSession }) {
                           id={`server-message-${message.id}`}
                           className="msg-line"
                           actions={actions}
+                          onReact={(emoji) => void reactToMessage(message.id, emoji)}
                         >
                           {message.reply_to !== null && (
                             <button
