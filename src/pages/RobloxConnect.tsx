@@ -80,6 +80,7 @@ export function RobloxConnect() {
       return;
     }
 
+    const encodedRobloxUserId = encodeURIComponent(String(robloxUserId));
     let cancelled = false;
     let inFlight = false;
     setActivityLoading(true);
@@ -89,7 +90,7 @@ export function RobloxConnect() {
       inFlight = true;
 
       try {
-        const response = await fetch(`/api/roblox/presence?userId=${encodeURIComponent(robloxUserId)}`, { cache: "no-store" });
+        const response = await fetch(`/api/roblox/presence?userId=${encodedRobloxUserId}`, { cache: "no-store" });
         if (!response.ok) throw new Error("Activity unavailable");
         const data = await response.json() as RobloxActivity;
         if (!cancelled) {
