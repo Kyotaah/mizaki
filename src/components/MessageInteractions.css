@@ -52,7 +52,9 @@
   background: transparent;
   cursor: default;
   touch-action: none;
+  transition: opacity 180ms ease;
 }
+.message-hold-dismiss.is-closing { opacity: 0; pointer-events: none; }
 .message-hold-spotlight {
   position: fixed;
   z-index: 2401;
@@ -62,7 +64,9 @@
   background: transparent;
   box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .58);
   animation: message-spotlight-in .16s ease-out both;
+  transition: opacity 180ms ease;
 }
+.message-hold-spotlight.is-closing { opacity: 0; animation: none; }
 .message-hold-reactions,
 .message-hold-actions {
   position: fixed;
@@ -72,6 +76,7 @@
   border: 1px solid var(--line);
   background: var(--material-thick);
   box-shadow: var(--shadow-float), var(--highlight);
+  transition: opacity 180ms ease, transform 180ms var(--ease);
 }
 .message-hold-reactions {
   width: max-content;
@@ -103,6 +108,13 @@
 .message-hold-reaction:active {
   transform: scale(1.28);
   background: var(--fill-2);
+}
+ .message-hold-reactions.is-closing,
+.message-hold-actions.is-closing {
+  opacity: 0;
+  transform: translateY(6px) scale(.96);
+  pointer-events: none;
+  animation: none;
 }
 .message-hold-more { color: var(--muted); }
 .message-hold-more svg { width: 20px; height: 20px; }
