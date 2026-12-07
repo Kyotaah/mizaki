@@ -35,3 +35,5 @@
 .emoji-picker-empty small { color: var(--faint); }
 .emoji-picker-count { color: var(--faint); font-size: 12px; text-align: right; }
 @media (max-width: 380px) { .emoji-picker-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+
+.emoji-picker-sheet.is-selecting { opacity: 0; transform: translate3d(0, 16px, 0) scale(.985); transition: opacity 180ms ease, transform 180ms var(--ease); }
