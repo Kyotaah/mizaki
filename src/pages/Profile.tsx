@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
@@ -28,8 +28,43 @@ export function Profile({ session }: { session: AppSession }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+  const [lightboxClosing, setLightboxClosing] = useState(false);
+  const lightboxClosingRef = useRef(false);
+  const lightboxCloseTimer = useRef<number | null>(null);
   const [decoration, setDecoration] = useState<string | null>(null);
   const { api } = useEconomy();
+
+  function openAvatarLightbox(src: string) {
+    if (lightboxCloseTimer.current !== null) window.clearTimeout(lightboxCloseTimer.current);
+    lightboxClosingRef.current = false;
+    setLightboxClosing(false);
+    setZoomedImage(src);
+  }
+
+  function closeAvatarLightbox() {
+    if (!zoomedImage || lightboxClosingRef.current) return;
+    lightboxClosingRef.current = true;
+    setLightboxClosing(true);
+    lightboxCloseTimer.current = window.setTimeout(() => {
+      setZoomedImage(null);
+      setLightboxClosing(false);
+      lightboxClosingRef.current = false;
+      lightboxCloseTimer.current = null;
+    }, 220);
+  }
+
+  useEffect(() => () => {
+    if (lightboxCloseTimer.current !== null) window.clearTimeout(lightboxCloseTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!zoomedImage) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeAvatarLightbox();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [zoomedImage]);
 
   // The decoration being worn comes from the shop, so it is read separately from the profile fields.
   useEffect(() => {
@@ -173,7 +208,7 @@ export function Profile({ session }: { session: AppSession }) {
                 <button
                   type="button"
                   className="profile-avatar-image"
-                  onClick={() => setZoomedImage(profile.avatar_url)}
+                  onClick={() => openAvatarLightbox(profile.avatar_url!)}
                   aria-label="View avatar full size"
                 >
                   <img src={profile.avatar_url} alt="" />
@@ -287,8 +322,8 @@ export function Profile({ session }: { session: AppSession }) {
       </div>
 
       {zoomedImage && (
-        <div className="lightbox" role="dialog" aria-modal="true" aria-label="Avatar" onClick={() => setZoomedImage(null)}>
-          <button type="button" className="icon-button lightbox-close" onClick={() => setZoomedImage(null)} aria-label="Close image preview">
+        <div className={`lightbox ${lightboxClosing ? "is-closing" : ""}`} role="dialog" aria-modal="true" aria-label="Avatar" onClick={closeAvatarLightbox}>
+          <button type="button" className="icon-button lightbox-close" onClick={closeAvatarLightbox} aria-label="Close image preview">
             <X size={20} />
           </button>
           <img src={zoomedImage} alt="Enlarged profile avatar" onClick={(e) => e.stopPropagation()} />
