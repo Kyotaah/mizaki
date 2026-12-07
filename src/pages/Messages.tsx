@@ -35,26 +35,56 @@ export function Messages({ session }: { session: AppSession }) {
 
   useEffect(() => {
     if (session.demo || !hasSupabaseConfig) return;
-    void refreshThreads();
+    const refreshVisibleInbox = () => {
+      if (document.visibilityState === "visible") void refreshThreads();
+    };
+    refreshVisibleInbox();
+    const interval = window.setInterval(refreshVisibleInbox, 12000);
+    document.addEventListener("visibilitychange", refreshVisibleInbox);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshVisibleInbox);
+    };
   }, [refreshThreads, session.demo]);
 
   useEffect(() => {
     if (!conversationId) { setMessages([]); return; }
     let cancelled = false;
     const refresh = () => {
+      if (document.visibilityState !== "visible") return;
       void loadDMMessages(conversationId).then((rows) => {
-        if (!cancelled) setMessages(rows);
+        if (cancelled) return;
+        setMessages((current) => {
+          const unchanged = current.length === rows.length
+            && current.every((item, index) => item.id === rows[index]?.id);
+          return unchanged ? current : rows;
+        });
       }).catch((failure) => {
         if (!cancelled) setError(friendlyError(failure));
       });
     };
     refresh();
+    // Realtime is the fast path; polling keeps DMs current if a socket drops
+    // or the browser suspends its connection in the background.
+    const interval = window.setInterval(refresh, 4000);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") {
+        refresh();
+        void refreshThreads();
+      }
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     const unsubscribe = subscribeToDM(conversationId, (message) => {
       if (cancelled) return;
       setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
       void refreshThreads();
     });
-    return () => { cancelled = true; unsubscribe(); };
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      unsubscribe();
+    };
   }, [conversationId, refreshThreads]);
 
   useEffect(() => {
