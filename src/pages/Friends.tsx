@@ -122,7 +122,7 @@ export function Friends({ session }: { session: AppSession }) {
         <form className="friends-search" onSubmit={search}>
           <label className="sr-only" htmlFor="friend-search">Search usernames</label>
           <Search size={18} aria-hidden="true" />
-          <input id="friend-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by username…" autoCapitalize="none" autoCorrect="off" maxLength={24} disabled={session.demo || !supabase} onChange={(event) => { setQuery(event.target.value); setHasSearched(false); setResults([]); }} />
+          <input id="friend-search" value={query} placeholder="Search by username…" autoCapitalize="none" autoCorrect="off" maxLength={24} disabled={session.demo || !supabase} onChange={(event) => { setQuery(event.target.value); setHasSearched(false); setResults([]); }} />
           <button className="btn btn-primary btn-sm" type="submit" disabled={session.demo || !supabase || searching || query.trim().replace(/^@+/, "").length < 2}>
             {searching ? "Searching…" : "Search"}
           </button>
