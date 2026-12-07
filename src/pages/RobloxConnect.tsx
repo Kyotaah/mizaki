@@ -482,7 +482,6 @@ export function RobloxConnect() {
                   )}
                 </div>
               </section>
-            </section>
           </>
         )}
       </div>
