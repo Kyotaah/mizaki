@@ -623,3 +623,11 @@ button.member-row[aria-expanded="true"] { background: var(--fill); }
 .crash-text { max-width: 34ch; text-align: center; color: var(--muted); font-size: 16px; line-height: 1.45; }
 .crash-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; margin-top: 8px; }
 .crash-link { color: var(--tint-text); font-size: 16px; font-weight: 600; }
+
+/* Message reactions */
+.msg-reactions{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.msg-reaction{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 9px;border:1px solid var(--line,rgba(148,163,184,.22));border-radius:999px;background:var(--surface-2,rgba(148,163,184,.08));color:inherit;font:inherit;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
+.msg-reaction:active{transform:scale(.96)}
+.msg-reaction.selected{border-color:var(--accent,#8b7cff);background:color-mix(in srgb,var(--accent,#8b7cff) 16%,transparent)}
+.msg-reaction small{font-size:11px;opacity:.8}
+.msg-reaction:disabled{opacity:.55;cursor:wait}
