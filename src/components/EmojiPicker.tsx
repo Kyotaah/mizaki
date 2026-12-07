@@ -108,6 +108,7 @@ type Props = { onClose: () => void; onSelect: (emoji: string) => void };
 export function EmojiPicker({ onClose, onSelect }: Props) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<(typeof categories)[number]>("All");
+  const [closing, setClosing] = useState(false);
 
   const filtered = useMemo(() => {
     const search = query.trim().toLocaleLowerCase();
@@ -119,8 +120,15 @@ export function EmojiPicker({ onClose, onSelect }: Props) {
     });
   }, [category, query]);
 
+  function chooseEmoji(emoji: string) {
+    if (closing) return;
+    onSelect(emoji);
+    setClosing(true);
+    window.setTimeout(onClose, 180);
+  }
+
   return (
-    <Sheet title="Add a reaction" onClose={onClose} className="emoji-picker-sheet">
+    <Sheet title="Add a reaction" onClose={onClose} className={`emoji-picker-sheet ${closing ? "is-selecting" : ""}`}>
       <div className="emoji-picker">
         <label className="emoji-picker-search">
           <Search size={17} aria-hidden="true" />
@@ -136,7 +144,7 @@ export function EmojiPicker({ onClose, onSelect }: Props) {
         <div className="emoji-picker-grid" role="group" aria-label="Emoji results">
           {filtered.length > 0 ? filtered.map((item) => (
             <button type="button" key={item.emoji} className="emoji-picker-option"
-              onClick={() => onSelect(item.emoji)} title={item.name} aria-label={item.name}>{item.emoji}</button>
+              onClick={() => chooseEmoji(item.emoji)} title={item.name} aria-label={item.name}>{item.emoji}</button>
           )) : (
             <div className="emoji-picker-empty"><Smile size={24} /><span>No emoji found</span><small>Try another search or category.</small></div>
           )}
