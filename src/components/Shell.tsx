@@ -171,6 +171,11 @@ function ShellFrame({ session }: { session: AppSession }) {
           </div>
           <div className="stack-sm">
             <div className="group">
+              <Link to="/messages" className="row has-tile" onClick={() => setAccountOpen(false)}>
+                <span className="tile tile-teal"><Mail size={17} /></span>
+                <span className="row-body"><span className="row-title">Messages</span></span>
+                <ChevronRight size={16} className="row-chevron" />
+              </Link>
               <Link to="/profile" className="row has-tile" onClick={() => setAccountOpen(false)}>
                 <span className="tile tile-teal"><UserRound size={17} /></span>
                 <span className="row-body"><span className="row-title">Edit profile</span></span>
