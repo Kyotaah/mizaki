@@ -202,11 +202,24 @@ async function startVerification(request: Request, env: Env): Promise<Response> 
   if (mainRows.length > 0 || altRows.length > 0) {
     return jsonError("That Roblox account is already linked to a MIZAKI member. Remove its existing link before adding it again.", 409);
   }
-  if (accountType === "alt") {
-    const ownedAlts = await supabaseRequest(env, `roblox_alt_accounts?select=id&user_id=eq.${encodeURIComponent(memberId)}`);
-    if (!ownedAlts.ok) return jsonError("Could not check your alternative account limit.", 503);
-    if (((await ownedAlts.json()) as unknown[]).length >= 10) {
-      return jsonError("You can link up to 10 alternative Roblox accounts.", 409);
+  const ownedAltsResponse = await supabaseRequest(
+    env,
+    `roblox_alt_accounts?select=id&user_id=eq.${encodeURIComponent(memberId)}`
+  );
+  if (!ownedAltsResponse.ok) return jsonError("Could not check your alternative account limit.", 503);
+  const ownedAltRows = (await ownedAltsResponse.json()) as unknown[];
+  if (accountType === "alt" && ownedAltRows.length >= 10) {
+    return jsonError("You can link up to 10 alternative Roblox accounts.", 409);
+  }
+  if (accountType === "main" && ownedAltRows.length >= 10) {
+    const currentMain = await supabaseRequest(
+      env,
+      `profiles?id=eq.${encodeURIComponent(memberId)}&select=roblox_user_id`
+    );
+    if (!currentMain.ok) return jsonError("Could not check your current main account.", 503);
+    const currentMainRows = (await currentMain.json()) as { roblox_user_id: number | null }[];
+    if (currentMainRows[0]?.roblox_user_id) {
+      return jsonError("Remove an alternative account before changing your main account; the limit is 10.", 409);
     }
   }
 
