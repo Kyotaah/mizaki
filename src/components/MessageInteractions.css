@@ -172,3 +172,67 @@
     user-select: none;
   }
 }
+
+/* Shared reply context and existing reaction chips remain styled here. */
+.message-reply-preview {
+  display: grid;
+  gap: 2px;
+  max-width: 100%;
+  margin: 0 0 7px;
+  padding: 6px 9px;
+  border: 0;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--fill);
+  color: var(--muted);
+  text-align: left;
+  font: inherit;
+}
+.message-reply-preview strong { color: var(--tint-text); font-size: 11px; font-weight: 650; }
+.message-reply-preview span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+
+.message-reply-composer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 4px 8px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--fill);
+}
+.message-reply-composer-copy { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.message-reply-composer-copy strong { color: var(--tint-text); font-size: 12px; }
+.message-reply-composer-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+.message-reply-composer button {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.message-reply-composer button:active { background: var(--fill-2); }
+
+.message-reactions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.message-reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--fill);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.message-reaction.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.message-reaction small { font-size: 11px; opacity: .8; }
