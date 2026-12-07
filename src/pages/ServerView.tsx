@@ -113,7 +113,7 @@ export function ServerView({ session }: { session: AppSession }) {
       return;
     }
     if (!panelsScrimMounted) return;
-    const timeout = window.setTimeout(() => setPanelsScrimMounted(false), 220);
+    const timeout = window.setTimeout(() => setPanelsScrimMounted(false), 460);
     return () => window.clearTimeout(timeout);
   }, [navOpen, membersOpen, panelsScrimMounted]);
 
