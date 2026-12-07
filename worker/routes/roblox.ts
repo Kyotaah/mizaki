@@ -181,23 +181,26 @@ async function startVerification(request: Request, env: Env): Promise<Response> 
   const memberId = await authenticate(request, env);
   if (!memberId) return jsonError("Please sign in to MIZAKI first.", 401);
 
-  const body = (await readJson(request)) as { username?: unknown } | null;
+  const body = (await readJson(request)) as { username?: unknown; accountType?: unknown } | null;
+  const accountType = body?.accountType === "alt" ? "alt" : body?.accountType === "main" ? "main" : null;
 
-  if (!body || !validUsername(body.username)) {
+  if (!body || !validUsername(body.username) || !accountType) {
     return jsonError("Enter a valid Roblox username.", 400);
   }
 
   const robloxUser = await findRobloxUser(body.username);
   if (!robloxUser) return jsonError("Roblox account not found.", 404);
 
-  // Fail early, with a clear message, if another member already owns this Roblox account.
-  const existing = await supabaseRequest(
-    env,
-    `profiles?select=id&roblox_user_id=eq.${robloxUser.id}&id=neq.${encodeURIComponent(memberId)}&limit=1`
-  );
-
-  if (existing.ok && ((await existing.json()) as unknown[]).length > 0) {
-    return jsonError("That Roblox account is already linked to another MIZAKI member.", 409);
+  // A Roblox identity may belong to exactly one MIZAKI account, whether main or alt.
+  const [mainExisting, altExisting] = await Promise.all([
+    supabaseRequest(env, `profiles?select=id&roblox_user_id=eq.${robloxUser.id}&limit=1`),
+    supabaseRequest(env, `roblox_alt_accounts?select=user_id&roblox_user_id=eq.${robloxUser.id}&limit=1`),
+  ]);
+  if (!mainExisting.ok || !altExisting.ok) return jsonError("Could not check existing Roblox links. Please try again.", 503);
+  const mainRows = (await mainExisting.json()) as unknown[];
+  const altRows = (await altExisting.json()) as unknown[];
+  if (mainRows.length > 0 || altRows.length > 0) {
+    return jsonError("That Roblox account is already linked to a MIZAKI member. Remove its existing link before adding it again.", 409);
   }
 
   const code = `MIZAKI-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
@@ -211,6 +214,7 @@ async function startVerification(request: Request, env: Env): Promise<Response> 
       user_id: memberId,
       roblox_user_id: robloxUser.id,
       roblox_username: robloxUser.name,
+      account_type: accountType,
       verification_code: code,
       expires_at: expiresAt,
     },
@@ -228,6 +232,7 @@ async function startVerification(request: Request, env: Env): Promise<Response> 
     code,
     username: robloxUser.name,
     expiresAt,
+    accountType,
     profileUrl: `https://www.roblox.com/users/${robloxUser.id}/profile`,
   });
 }
@@ -247,6 +252,7 @@ async function confirmVerification(request: Request, env: Env): Promise<Response
     roblox_user_id: number;
     roblox_username: string;
     verification_code: string;
+    account_type: "main" | "alt";
     expires_at: string;
   }[];
 
@@ -276,29 +282,42 @@ async function confirmVerification(request: Request, env: Env): Promise<Response
 
   const verifiedAt = new Date().toISOString();
 
-  const update = await supabaseRequest(
-    env,
-    `profiles?id=eq.${encodeURIComponent(memberId)}`,
-    "PATCH",
-    {
-      roblox_user_id: record.roblox_user_id,
-      roblox_username: record.roblox_username,
-      roblox_verified_at: verifiedAt,
-      roblox_badges_checked_at: null,
-    },
-    "return=representation"
-  );
+  let update: Response;
+  if (record.account_type === "alt") {
+    update = await supabaseRequest(
+      env,
+      "roblox_alt_accounts",
+      "POST",
+      {
+        user_id: memberId,
+        roblox_user_id: record.roblox_user_id,
+        roblox_username: record.roblox_username,
+        roblox_verified_at: verifiedAt,
+      },
+      "return=representation"
+    );
+  } else {
+    update = await supabaseRequest(
+      env,
+      "rpc/set_roblox_main_account",
+      "POST",
+      {
+        p_user_id: memberId,
+        p_roblox_user_id: record.roblox_user_id,
+        p_roblox_username: record.roblox_username,
+        p_verified_at: verifiedAt,
+      }
+    );
+  }
 
   if (!update.ok) {
+    const details = await update.text();
+    console.warn("[roblox] account link failed:", update.status, details.slice(0, 250));
     return jsonError(
       "Could not link this Roblox account. It may already be linked to another MIZAKI member.",
       409
     );
   }
-
-  const updatedRows = (await update.json()) as unknown[];
-
-  if (!updatedRows.length) return jsonError("Your MIZAKI profile could not be found.", 404);
 
   await supabaseRequest(
     env,
@@ -311,8 +330,68 @@ async function confirmVerification(request: Request, env: Env): Promise<Response
     message: "Roblox account successfully linked!",
     robloxUserId: record.roblox_user_id,
     robloxUsername: record.roblox_username,
+    accountType: record.account_type,
     verifiedAt,
   });
+}
+
+
+async function getLinkedAccounts(request: Request, env: Env): Promise<Response> {
+  const memberId = await authenticate(request, env);
+  if (!memberId) return jsonError("Please sign in to MIZAKI first.", 401);
+  const [mainResponse, altResponse] = await Promise.all([
+    supabaseRequest(env, `profiles?id=eq.${encodeURIComponent(memberId)}&select=roblox_user_id,roblox_username,roblox_verified_at`),
+    supabaseRequest(env, `roblox_alt_accounts?user_id=eq.${encodeURIComponent(memberId)}&select=id,roblox_user_id,roblox_username,roblox_verified_at,created_at&order=created_at.asc`),
+  ]);
+  if (!mainResponse.ok || !altResponse.ok) return jsonError("Could not load linked Roblox accounts.", 500);
+  const mainRows = (await mainResponse.json()) as { roblox_user_id: number | null; roblox_username: string | null; roblox_verified_at: string | null }[];
+  const alts = (await altResponse.json()) as unknown[];
+  return json({ main: mainRows[0] ?? null, alts });
+}
+
+async function removeAltAccount(request: Request, env: Env): Promise<Response> {
+  const memberId = await authenticate(request, env);
+  if (!memberId) return jsonError("Please sign in to MIZAKI first.", 401);
+  const body = (await readJson(request)) as { altAccountId?: unknown } | null;
+  if (typeof body?.altAccountId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.altAccountId)) {
+    return jsonError("Choose a valid alternative account.", 400);
+  }
+  const removed = await supabaseRequest(
+    env,
+    `roblox_alt_accounts?id=eq.${encodeURIComponent(body.altAccountId)}&user_id=eq.${encodeURIComponent(memberId)}`,
+    "DELETE",
+    undefined,
+    "return=representation"
+  );
+  if (!removed.ok) return jsonError("Could not remove that alternative account.", 500);
+  const rows = (await removed.json()) as unknown[];
+  if (!rows.length) return jsonError("Alternative account not found.", 404);
+  return json({ success: true });
+}
+
+async function promoteAltAccount(request: Request, env: Env): Promise<Response> {
+  const memberId = await authenticate(request, env);
+  if (!memberId) return jsonError("Please sign in to MIZAKI first.", 401);
+  const body = (await readJson(request)) as { altAccountId?: unknown } | null;
+  if (typeof body?.altAccountId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.altAccountId)) {
+    return jsonError("Choose a valid alternative account.", 400);
+  }
+  const accountResponse = await supabaseRequest(
+    env,
+    `roblox_alt_accounts?id=eq.${encodeURIComponent(body.altAccountId)}&user_id=eq.${encodeURIComponent(memberId)}&select=roblox_user_id,roblox_username,roblox_verified_at`
+  );
+  if (!accountResponse.ok) return jsonError("Could not load that alternative account.", 500);
+  const accounts = (await accountResponse.json()) as { roblox_user_id: number; roblox_username: string; roblox_verified_at: string }[];
+  const account = accounts[0];
+  if (!account) return jsonError("Alternative account not found.", 404);
+  const promoted = await supabaseRequest(env, "rpc/set_roblox_main_account", "POST", {
+    p_user_id: memberId,
+    p_roblox_user_id: account.roblox_user_id,
+    p_roblox_username: account.roblox_username,
+    p_verified_at: account.roblox_verified_at,
+  });
+  if (!promoted.ok) return jsonError("Could not make this your main Roblox account.", 409);
+  return json({ success: true });
 }
 
 export async function handleRoblox(
@@ -341,6 +420,21 @@ export async function handleRoblox(
     }
 
     return withEdgeCache(request, ctx, 15, () => lookupPresence(userId));
+  }
+
+  if (pathname === "/api/roblox/accounts") {
+    if (request.method !== "GET") return methodNotAllowed();
+    return getLinkedAccounts(request, env);
+  }
+
+  if (pathname === "/api/roblox/accounts/alt") {
+    if (request.method !== "DELETE") return methodNotAllowed();
+    return removeAltAccount(request, env);
+  }
+
+  if (pathname === "/api/roblox/accounts/main") {
+    if (request.method !== "POST") return methodNotAllowed();
+    return promoteAltAccount(request, env);
   }
 
   if (pathname === "/api/roblox/verification/start") {
