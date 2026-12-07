@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowUp, Mail, Plus } from "lucide-react";
+import { ArrowLeft, Mail, Plus, Send } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { hasSupabaseConfig } from "../lib/supabase";
 import {
@@ -152,8 +152,8 @@ export function Messages({ session }: { session: AppSession }) {
                 ))}
               </div>
               <form className="dm-composer" onSubmit={send}>
-                <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={"Message @" + active.person.username} maxLength={2000} aria-label="Direct message" />
-                <button type="submit" className="btn btn-primary" disabled={busy || !draft.trim()} aria-label="Send message"><ArrowUp size={18} /></button>
+                <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={"Message @" + active.person.username} maxLength={2000} aria-label="Direct message" enterKeyHint="send" autoComplete="off" />
+                <button type="submit" className="btn btn-primary dm-send-button" disabled={busy || !draft.trim()} aria-label="Send message" title="Send message"><Send size={19} strokeWidth={2.4} aria-hidden="true" /></button>
               </form>
             </>
           )}
