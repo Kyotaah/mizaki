@@ -13,18 +13,39 @@ type MenuSelectProps = {
 /** Small branded listbox for role selection; avoids the browser's native select popup. */
 export function MenuSelect({ label, value, options, onChange }: MenuSelectProps) {
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const closeTimer = useRef<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const selected = options.find((option) => option.value === value) ?? options[0];
+
+  function closeMenu(restoreFocus = false) {
+    if (!open || closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true });
+    closeTimer.current = window.setTimeout(() => {
+      setOpen(false);
+      setClosing(false);
+      closingRef.current = false;
+      closeTimer.current = null;
+    }, 170);
+  }
+
+  useEffect(() => () => {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) closeMenu();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setOpen(false);
+        closeMenu(true);
         return;
       }
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -46,6 +67,8 @@ export function MenuSelect({ label, value, options, onChange }: MenuSelectProps)
   }, [open]);
 
   function openMenu() {
+    closingRef.current = false;
+    setClosing(false);
     setOpen(true);
     requestAnimationFrame(() => menuRef.current?.querySelector<HTMLButtonElement>('[role="option"]')?.focus());
   }
@@ -54,11 +77,12 @@ export function MenuSelect({ label, value, options, onChange }: MenuSelectProps)
     <div className="menu-select" ref={rootRef}>
       <button
         type="button"
+        ref={triggerRef}
         className="menu-select-trigger"
         aria-label={label}
         aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => open ? setOpen(false) : openMenu()}
+        aria-expanded={open && !closing}
+        onClick={() => open ? closeMenu(true) : openMenu()}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
             event.preventDefault();
@@ -70,17 +94,24 @@ export function MenuSelect({ label, value, options, onChange }: MenuSelectProps)
         <ChevronDown size={15} aria-hidden="true" />
       </button>
       {open && (
-        <div className="menu-select-popover" role="listbox" aria-label={label} ref={menuRef}>
+        <div
+          className={`menu-select-popover ${closing ? "is-closing" : ""}`}
+          role="listbox"
+          aria-label={label}
+          aria-hidden={closing}
+          ref={menuRef}
+        >
           {options.map((option) => (
             <button
               type="button"
+              disabled={closing}
               role="option"
               aria-selected={option.value === value}
               className="menu-select-option"
               key={option.value}
               onClick={() => {
                 onChange(option.value);
-                setOpen(false);
+                closeMenu(true);
               }}
             >
               <span>{option.label}</span>
