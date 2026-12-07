@@ -8,6 +8,7 @@ Ordered, timestamped SQL files. Together they describe the whole MIZAKI database
 | `20261130130000_expand_achievement_rarities.sql` | More achievement rarity levels | Earlier change, not part of this update |
 | `20261130150000_signup_profile_rules.sql` | Username and display-name rules | Earlier change, not part of this update |
 | `20261204100000_security_and_chat_core.sql` | Locks down Roblox-link columns; adds servers, roles, members, channels, messages, invites, Realtime | **Run this one** (see `SETUP.md`) |
+| `20261207100000_roblox_alt_accounts.sql` | Adds verified Roblox alternative accounts, public alt visibility, and transactional main-account switching | **Run this one** before deploying alt-account UI |
 
 ## Rules
 
