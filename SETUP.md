@@ -39,11 +39,19 @@ This adds a verified alt-account table, public read-only visibility for those ve
 
 This creates the friend-request and friendship table with Row Level Security. Members can send requests, accept incoming requests, cancel outgoing requests, decline requests and remove existing friends. Only the intended recipient can accept a request; either participant can remove the relationship.
 
-### 1d. Check Realtime is on
+### 1d. Enable private-message replies and reactions
+
+1. Open `supabase/migrations/20261207200000_dm_message_interactions.sql` from this repo.
+2. Copy the entire file into a new Supabase SQL Editor query and press **Run**.
+3. Confirm it reports success. It is safe to run twice.
+
+This adds reply references and private-message reactions. Reaction reads are limited to conversation participants, and changes are made through a membership-checked database function. Message edits and deletes remain restricted to the message author.
+
+### 1e. Check Realtime is on
 
 **Database → Publications** → click `supabase_realtime` → `messages` should be listed. (The migration does this for you; this is just a double-check.)
 
-### 1e. Auth redirect URLs
+### 1f. Auth redirect URLs
 
 **Authentication → URL Configuration**
 
@@ -52,14 +60,14 @@ This creates the friend-request and friendship table with Row Level Security. Me
 
 Invite links (`/join/<code>`) and email confirmation links need this to land on the right page.
 
-### 1f. Where the keys are (for step 2)
+### 1g. Where the keys are (for step 2)
 
 **Project Settings → API Keys**
 
 - **Publishable / anon key** → goes in the app *build* (`VITE_SUPABASE_ANON_KEY`).
 - **Secret key** (`sb_secret_…`, or the legacy `service_role` key) → goes in the Worker as the secret `SUPABASE_SECRET_KEY`. Never put it in the app build or in GitHub.
 
-### 1g. Turn on Rozaki and avatar decorations (optional, new)
+### 1h. Turn on Rozaki and avatar decorations (optional, new)
 
 1. **SQL Editor** → **New query**.
 2. Open `supabase/migrations/20261206120000_rozaki_and_decorations.sql`, copy **all** of it (the contents, not the file name), paste it in, and press **Run**.
@@ -117,7 +125,7 @@ Nothing to click. The hourly schedule lives in `wrangler.jsonc` and is applied o
 1. Visit `https://<your-live-address>/api/health`. You should see `{"ok":true,"supabase":true,"robloxApiKey":true}`. A `false` tells you which secret is missing.
 2. Sign in → **Servers** → **Create a server**. You land in `#general`.
 3. Open the invite link in a private window with a second account. Both sides should see messages appear instantly.
-4. On your phone, open the same page. Servers, channels and members are in slide-over panels; tapping a message shows edit/delete.
+4. On your phone, open the same page. Servers, channels and members are in slide-over panels. Long-press a message for Reply, Copy, React, Edit or Delete; private messages use the same interaction menu.
 
 ---
 
