@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowUp, ArrowDown, ChevronDown, ChevronLeft, Hash, Lock, Pencil, Plus, Settings as SettingsIcon, Trash2, UserMinus, Users, X } from "lucide-react";
+import { ArrowUp, ArrowDown, ChevronDown, ChevronLeft, Copy, Hash, Lock, Pencil, Plus, Reply, Settings as SettingsIcon, SmilePlus, Trash2, UserMinus, Users, X } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { hasSupabaseConfig } from "../lib/supabase";
 import {
@@ -47,6 +47,7 @@ import { ServerSettings } from "../components/ServerSettings";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { MenuSelect } from "../components/MenuSelect";
 import { EmojiPicker } from "../components/EmojiPicker";
+import { MessageInteractions, type MessageAction } from "../components/MessageInteractions";
 
 type Permission =
   | "can_manage_channels"
@@ -107,7 +108,7 @@ export function ServerView({ session }: { session: AppSession }) {
   const [sendError, setSendError] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editText, setEditText] = useState("");
-  const [activeMessageId, setActiveMessageId] = useState<number | null>(null);
+  const [replyTarget, setReplyTarget] = useState<MessageRow | null>(null);
   const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
   const [confirmationBusy, setConfirmationBusy] = useState(false);
 
@@ -206,7 +207,6 @@ export function ServerView({ session }: { session: AppSession }) {
     setChatError("");
     setLoadingMessages(true);
     setEditingId(null);
-    setActiveMessageId(null);
     setNavOpen(false);
     stickRef.current = true;
 
@@ -388,9 +388,10 @@ export function ServerView({ session }: { session: AppSession }) {
     requestAnimationFrame(resizeComposer);
 
     try {
-      const row = await sendMessage(activeChannelId, me, text);
+      const row = await sendMessage(activeChannelId, me, text, replyTarget?.id ?? null);
       stickRef.current = true;
       setMessages((current) => mergeMessages(current, [row]));
+      setReplyTarget(null);
     } catch (failure) {
       setDraft((current) => current || text);
       setSendError(friendlyError(failure));
@@ -409,6 +410,14 @@ export function ServerView({ session }: { session: AppSession }) {
 
     event.preventDefault();
     void submit();
+  }
+
+  async function copyMessage(content: string) {
+    try {
+      await navigator.clipboard.writeText(content);
+    } catch {
+      setChatError("MIZAKI couldn't copy this message. Check your browser's clipboard permission.");
+    }
   }
 
   async function saveEdit(message: MessageRow) {
@@ -723,17 +732,71 @@ export function ServerView({ session }: { session: AppSession }) {
                       const mine = message.author_id === me;
                       const canDelete = mine || can("can_delete_messages");
                       const editing = editingId === message.id;
+                      const repliedTo = message.reply_to === null
+                        ? null
+                        : messages.find((item) => item.id === message.reply_to);
+                      const actions: MessageAction[] = [
+                        {
+                          id: "reply",
+                          label: "Reply",
+                          icon: <Reply size={16} />,
+                          onSelect: () => {
+                            setReplyTarget(message);
+                            composerRef.current?.focus();
+                          },
+                        },
+                        {
+                          id: "copy",
+                          label: "Copy message",
+                          icon: <Copy size={16} />,
+                          onSelect: () => void copyMessage(message.content),
+                        },
+                        {
+                          id: "react",
+                          label: "Add reaction",
+                          icon: <SmilePlus size={16} />,
+                          onSelect: () => setReactionPickerMessageId(message.id),
+                        },
+                        ...(mine ? [{
+                          id: "edit",
+                          label: "Edit message",
+                          icon: <Pencil size={16} />,
+                          onSelect: () => {
+                            setEditingId(message.id);
+                            setEditText(message.content);
+                          },
+                        }] : []),
+                        ...(canDelete ? [{
+                          id: "delete",
+                          label: "Delete message",
+                          icon: <Trash2 size={16} />,
+                          danger: true,
+                          onSelect: () => void removeMessage(message),
+                        }] : []),
+                      ];
 
                       return (
-                        <div
+                        <MessageInteractions
                           key={message.id}
-                          className={`msg-line ${activeMessageId === message.id ? "active" : ""}`}
-                          onClick={() => setActiveMessageId((current) => (current === message.id ? null : message.id))}
+                          id={`server-message-${message.id}`}
+                          className="msg-line"
+                          actions={actions}
                         >
+                          {message.reply_to !== null && (
+                            <button
+                              type="button"
+                              className="message-reply-preview"
+                              onClick={() => document.getElementById(`server-message-${message.reply_to}`)
+                                ?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                            >
+                              <strong>{repliedTo ? nameOf(repliedTo.author_id) : "Original message"}</strong>
+                              <span>{repliedTo?.content ?? "This message is outside the loaded history."}</span>
+                            </button>
+                          )}
+
                           {editing ? (
                             <form
                               className="edit-form"
-                              onClick={(event) => event.stopPropagation()}
                               onSubmit={(event) => {
                                 event.preventDefault();
                                 void saveEdit(message);
@@ -797,29 +860,7 @@ export function ServerView({ session }: { session: AppSession }) {
                               </button>
                             </div>
                           )}
-
-                          {!editing && (mine || canDelete) && (
-                            <div className="msg-actions" onClick={(event) => event.stopPropagation()}>
-                              {mine && (
-                                <button
-                                  className="msg-action"
-                                  aria-label="Edit message"
-                                  onClick={() => {
-                                    setEditingId(message.id);
-                                    setEditText(message.content);
-                                  }}
-                                >
-                                  <Pencil size={14} />
-                                </button>
-                              )}
-                              {canDelete && (
-                                <button className="msg-action danger" aria-label="Delete message" onClick={() => void removeMessage(message)}>
-                                  <Trash2 size={14} />
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
+                        </MessageInteractions>
                       );
                     })}
                   </div>
@@ -845,6 +886,17 @@ export function ServerView({ session }: { session: AppSession }) {
           {sendError && (
             <div className="composer-error" role="alert">
               {sendError}
+            </div>
+          )}
+          {replyTarget && (
+            <div className="message-reply-composer">
+              <div className="message-reply-composer-copy">
+                <strong>Replying to {nameOf(replyTarget.author_id)}</strong>
+                <span>{replyTarget.content}</span>
+              </div>
+              <button type="button" aria-label="Cancel reply" onClick={() => setReplyTarget(null)}>
+                <X size={16} />
+              </button>
             </div>
           )}
           <div className="composer-row">
