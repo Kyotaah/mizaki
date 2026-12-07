@@ -132,6 +132,11 @@ export function Dashboard({ session }: { session: AppSession }) {
             <span className="row-body"><span className="row-title">Create or join a server</span><span className="row-sub">Start a community or use an invite</span></span>
             <ChevronRight size={16} className="row-chevron" />
           </Link>
+          <Link to="/friends" className="row has-tile">
+            <span className="tile tile-indigo"><Users size={17} /></span>
+            <span className="row-body"><span className="row-title">Find your friends</span><span className="row-sub">Send requests and start conversations</span></span>
+            <ChevronRight size={16} className="row-chevron" />
+          </Link>
           <Link to="/roblox" className="row has-tile">
             <span className="tile tile-red"><Gamepad2 size={17} /></span>
             <span className="row-body"><span className="row-title">Verify your Roblox account</span><span className="row-sub">Prove it's you with a one-time code</span></span>
@@ -155,7 +160,7 @@ export function Dashboard({ session }: { session: AppSession }) {
         <div className="group">
           <div className="row has-tile">
             <span className="tile tile-pink"><MessageCircle size={17} /></span>
-            <span className="row-body"><span className="row-title">Direct messages</span><span className="row-sub">Chat one to one with friends</span></span>
+            <span className="row-body"><span className="row-title">Group conversations</span><span className="row-sub">Bring several friends into one private chat</span></span>
             <span className="chip">Planned</span>
           </div>
           <div className="row has-tile">
