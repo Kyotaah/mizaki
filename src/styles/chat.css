@@ -663,3 +663,6 @@ button.member-row[aria-expanded="true"] { background: var(--fill); }
   .member-row:hover { background: var(--fill); border-radius: 14px; }
   .member-profile-link:hover .member-name b { color: var(--tint-text); }
 }
+
+.msg-group > .msg-profile-avatar { margin-top: 22px; }
+.msg-group.mine > .msg-profile-avatar { display: none; }
