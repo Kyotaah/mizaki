@@ -77,6 +77,7 @@ export function RobloxConnect() {
           // The linked account summary remains available if Roblox is temporarily unavailable.
         }
       }
+      await loadAccountList();
     }
 
     loadLinked();
@@ -363,6 +364,33 @@ export function RobloxConnect() {
             </div>
           </section>
         )}
+        {linked && (
+          <section aria-label="Alternative Roblox accounts">
+            <h2 className="group-title">Your Roblox accounts</h2>
+            <div className="group">
+              <div className="row has-tile">
+                <span className="tile tile-indigo"><ShieldCheck size={17} /></span>
+                <span className="row-body">
+                  <span className="row-title">@{linked.roblox_username}</span>
+                  <span className="row-sub">Main account · ID {linked.roblox_user_id}</span>
+                </span>
+                <span className="chip chip-green">Main</span>
+              </div>
+              {altAccounts.map((account) => (
+                <div className="row has-tile" key={account.id}>
+                  <span className="tile tile-red"><UserRound size={17} /></span>
+                  <span className="row-body">
+                    <span className="row-title">@{account.roblox_username}</span>
+                    <span className="row-sub">Alternative · ID {account.roblox_user_id}</span>
+                  </span>
+                  <button type="button" className="btn btn-tinted btn-sm" onClick={() => void promoteAltAccount(account.id)} disabled={accountsBusy}>Make main</button>
+                  <button type="button" className="btn btn-gray btn-sm" onClick={() => void removeAltAccount(account.id)} disabled={accountsBusy}>Remove</button>
+                </div>
+              ))}
+              {altAccounts.length === 0 && <p className="group-footer">No alternative accounts linked yet.</p>}
+            </div>
+          </section>
+        )}
 
         {player && (
           <>
@@ -396,11 +424,14 @@ export function RobloxConnect() {
 
             <RobloxActivityCard activity={activity} loading={activityLoading} updatedAt={activityUpdatedAt} />
 
-            {!linked && (
-              <section aria-labelledby="verify-title" className="verify-section">
-                <h2 className="group-title" id="verify-title">Verify ownership</h2>
+            <section aria-labelledby="verify-title" className="verify-section">
+                <h2 className="group-title" id="verify-title">{linked ? "Add or change a Roblox account" : "Verify ownership"}</h2>
                 <div className="group verify-card">
-                  <p className="verify-intro">Get a private code, add it to this Roblox account's profile description, then come back and confirm. It proves the account is yours.</p>
+                  <p className="verify-intro">Choose whether this verified Roblox account should be your main or an alternative. Add the private code to its Roblox profile description, then confirm ownership.</p>
+                  <div className="auth-actions">
+                    <button type="button" className={accountType === "main" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("main")} disabled={busy}>Add as Main</button>
+                    <button type="button" className={accountType === "alt" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("alt")} disabled={busy || !linked}>Add as Alt</button>
+                  </div>
 
                   {!code ? (
                     <button className="btn btn-primary btn-block btn-lg" onClick={startVerification} disabled={busy}>
@@ -451,7 +482,7 @@ export function RobloxConnect() {
                   )}
                 </div>
               </section>
-            )}
+            </section>
           </>
         )}
       </div>
