@@ -34,6 +34,8 @@ export function Messages({ session }: { session: AppSession }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const loadedConversationRef = useRef<string | null>(null);
+  const stickToBottomRef = useRef(true);
   const me = session.user.id;
   const active = threads.find((thread) => thread.id === conversationId) ?? null;
 
@@ -61,6 +63,7 @@ export function Messages({ session }: { session: AppSession }) {
   }, [refreshThreads, session.demo]);
 
   useEffect(() => {
+    loadedConversationRef.current = null;
     if (!conversationId) {
       setMessages([]);
       setReactions([]);
@@ -89,6 +92,14 @@ export function Messages({ session }: { session: AppSession }) {
                 && item.reply_to === next.reply_to;
             });
           return unchanged ? current : rows;
+        });
+        loadedConversationRef.current = conversationId;
+        requestAnimationFrame(() => {
+          const element = scrollRef.current;
+          if (element && loadedConversationRef.current === conversationId) {
+            element.scrollTop = element.scrollHeight;
+            stickToBottomRef.current = true;
+          }
         });
       }).catch((failure) => {
         if (!cancelled) setError(friendlyError(failure));
@@ -160,8 +171,15 @@ export function Messages({ session }: { session: AppSession }) {
 
   useEffect(() => {
     const element = scrollRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [messages]);
+    if (!element || loadedConversationRef.current !== conversationId) return;
+    if (!stickToBottomRef.current) return;
+    const frame = requestAnimationFrame(() => {
+      if (stickToBottomRef.current && scrollRef.current === element) {
+        element.scrollTop = element.scrollHeight;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [messages, conversationId, active]);
 
   async function beginDM(event: FormEvent) {
     event.preventDefault();
@@ -306,7 +324,16 @@ export function Messages({ session }: { session: AppSession }) {
                   <span><b>{active.person.display_name || active.person.username}</b><small>@{active.person.username}</small></span>
                 </Link>
               </header>
-              <div className="dm-message-list" ref={scrollRef} role="log" aria-live="polite">
+              <div
+                className="dm-message-list"
+                ref={scrollRef}
+                role="log"
+                aria-live="polite"
+                onScroll={(event) => {
+                  const element = event.currentTarget;
+                  stickToBottomRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 96;
+                }}
+              >
                 {messages.length === 0 ? <div className="dm-welcome"><Mail size={28} /><p>Say hello to @{active.person.username}.</p></div> : messages.map((message) => {
                   const mine = message.author_id === me;
                   const editing = editingId === message.id;
