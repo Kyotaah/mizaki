@@ -226,3 +226,39 @@
     }
   }
 }
+
+
+/* Desktop DM columns stay pinned; only their own lists are allowed to scroll. */
+@media (min-width: 761px) {
+  .dm-layout {
+    height: min(72vh, 760px);
+    min-height: 480px;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .dm-sidebar {
+    min-height: 0;
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .dm-chat {
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+  .dm-head,
+  .dm-composer {
+    flex: 0 0 auto;
+  }
+  .dm-message-list {
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-anchor: auto;
+  }
+}
