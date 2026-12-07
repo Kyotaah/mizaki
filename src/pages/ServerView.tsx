@@ -102,9 +102,20 @@ export function ServerView({ session }: { session: AppSession }) {
 
   const [navOpen, setNavOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [panelsScrimMounted, setPanelsScrimMounted] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
   const [showJump, setShowJump] = useState(false);
+
+  useEffect(() => {
+    if (navOpen || membersOpen) {
+      setPanelsScrimMounted(true);
+      return;
+    }
+    if (!panelsScrimMounted) return;
+    const timeout = window.setTimeout(() => setPanelsScrimMounted(false), 220);
+    return () => window.clearTimeout(timeout);
+  }, [navOpen, membersOpen, panelsScrimMounted]);
 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -573,7 +584,13 @@ export function ServerView({ session }: { session: AppSession }) {
 
   return (
     <div className="chat-layout">
-      {(navOpen || membersOpen) && <button className="chat-scrim" aria-label="Close panel" onClick={closePanels} />}
+      {panelsScrimMounted && (
+        <button
+          className={`chat-scrim ${navOpen || membersOpen ? "" : "is-closing"}`}
+          aria-label="Close panel"
+          onClick={closePanels}
+        />
+      )}
 
       <nav className={`chat-nav ${navOpen ? "open" : ""}`} aria-label="Servers and channels">
         <div className="server-rail">
