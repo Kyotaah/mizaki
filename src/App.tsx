@@ -92,7 +92,7 @@ export default function App() {
           element={session ? <Navigate to={afterSignInPath()} replace /> : <AuthPage />}
         />
 
-        <Route path="/u/:username" element={<PublicProfile />} />
+        <Route path="/u/:username" element={<PublicProfile session={session} />} />
 
         <Route
           path="/"

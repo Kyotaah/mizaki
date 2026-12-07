@@ -963,3 +963,8 @@
 @media (max-width: 959.98px) {
   .public-standalone .profile-preview-card { position: static; }
 }
+
+
+/* Public profile contact action. */
+.profile-contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.profile-contact-error { color: var(--red); font-size: 13px; line-height: 1.4; }

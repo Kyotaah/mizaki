@@ -1,1 +1,178 @@
-.messages-page{min-width:0}.dm-layout{display:grid;grid-template-columns:minmax(250px,320px) minmax(0,1fr);min-height:560px;height:min(72vh,760px);overflow:hidden;border:1px solid var(--line,rgba(148,163,184,.2));border-radius:22px;background:var(--surface,rgba(148,163,184,.04))}.dm-sidebar{min-width:0;border-right:1px solid var(--line,rgba(148,163,184,.2));padding:16px;overflow:auto}.dm-sidebar h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;opacity:.65;margin:20px 4px 10px}.dm-new{display:flex;gap:8px}.dm-new input,.dm-composer input{min-width:0;flex:1;border:1px solid var(--line,rgba(148,163,184,.22));border-radius:13px;padding:11px 13px;background:var(--surface-2,rgba(148,163,184,.08));color:inherit;outline:none}.dm-thread-list{display:grid;gap:5px}.dm-thread{display:flex;align-items:center;gap:11px;padding:10px;border-radius:14px;text-decoration:none;color:inherit;min-width:0}.dm-thread.active,.dm-thread:hover{background:var(--surface-2,rgba(148,163,184,.1))}.dm-thread>span:last-child{display:grid;min-width:0;gap:3px}.dm-thread b,.dm-thread small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dm-thread small,.dm-muted{font-size:12px;opacity:.6}.dm-chat{display:flex;min-width:0;flex-direction:column}.dm-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line,rgba(148,163,184,.2))}.dm-head>div{display:grid;gap:2px}.dm-head small{font-size:12px;opacity:.6}.dm-back{display:none;color:inherit}.dm-message-list{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}.dm-message{align-self:flex-start;max-width:min(78%,520px);background:var(--surface-2,rgba(148,163,184,.1));border-radius:16px 16px 16px 5px;padding:9px 12px}.dm-message.mine{align-self:flex-end;background:color-mix(in srgb,var(--accent,#8b7cff) 18%,transparent);border-radius:16px 16px 5px 16px}.dm-message p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.dm-message time{display:block;text-align:right;font-size:10px;opacity:.55;margin-top:5px}.dm-composer{display:flex;gap:9px;padding:14px;border-top:1px solid var(--line,rgba(148,163,184,.2))}.dm-composer button{width:44px;flex:0 0 44px}.dm-welcome{margin:auto;text-align:center;display:grid;justify-items:center;gap:9px;opacity:.65;padding:24px}.dm-welcome h2,.dm-welcome p{margin:0}.dm-welcome p{font-size:13px}.dm-muted{padding:0 5px}@media(max-width:760px){.dm-layout{display:block;height:calc(100dvh - 210px);min-height:420px;border-radius:18px}.dm-sidebar{height:100%;border-right:0}.dm-sidebar-hidden{display:none}.dm-chat{display:none;height:100%}.dm-chat-active{display:flex}.dm-back{display:inline-flex}.dm-head{padding:12px}.dm-message-list{padding:12px}.dm-composer{padding:10px}}
+/* Direct messages — shared MIZAKI design tokens and frosted surfaces. */
+.messages-page { min-width: 0; display: grid; gap: 16px; }
+.dm-layout {
+  display: grid;
+  grid-template-columns: minmax(250px, 304px) minmax(0, 1fr);
+  min-height: 540px;
+  height: min(72vh, 760px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--material);
+  box-shadow: var(--shadow-card), var(--highlight);
+}
+.dm-sidebar {
+  min-width: 0;
+  padding: 14px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 76%, transparent);
+}
+.dm-sidebar h2 {
+  margin: 22px 5px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.dm-new { display: flex; gap: 8px; }
+.dm-new input,
+.dm-composer input {
+  min-width: 0;
+  flex: 1;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  outline: 0;
+  background: var(--fill);
+  color: var(--label);
+  font: inherit;
+  font-size: 14px;
+}
+.dm-new input:focus,
+.dm-composer input:focus {
+  border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.dm-new input::placeholder,
+.dm-composer input::placeholder { color: var(--faint); }
+.dm-thread-list { display: grid; gap: 4px; }
+.dm-thread {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 15px;
+  color: inherit;
+  transition: background var(--t-fast), transform var(--t-slow) var(--spring-gentle);
+}
+.dm-thread.active { background: var(--tint-soft); }
+.dm-thread:active { transform: scale(.985); }
+@media (hover: hover) { .dm-thread:hover { background: var(--fill); } }
+.dm-thread-avatar { flex: none; display: block; border-radius: 50%; }
+.dm-thread-avatar:focus-visible { outline-offset: 3px; }
+.dm-thread-conversation {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  color: inherit;
+  text-decoration: none;
+}
+.dm-thread-conversation b,
+.dm-thread-conversation small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-thread-conversation b { font-size: 14px; font-weight: 650; }
+.dm-thread-conversation small { color: var(--muted); font-size: 12px; }
+.dm-muted { padding: 0 5px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.dm-chat {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--bg) 35%, transparent);
+}
+.dm-head {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--material);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  backdrop-filter: saturate(180%) blur(22px);
+}
+.dm-head-profile {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.dm-head-profile > span:last-child { min-width: 0; display: grid; gap: 2px; }
+.dm-head-profile b { font-size: 15px; font-weight: 650; }
+.dm-head-profile small { color: var(--muted); font-size: 12px; }
+.dm-head-profile:hover b { color: var(--tint-text); }
+.dm-back { display: none; color: var(--muted); }
+.dm-message-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  padding: 18px;
+  overscroll-behavior: contain;
+}
+.dm-message {
+  align-self: flex-start;
+  max-width: min(78%, 520px);
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 18px 6px;
+  background: var(--panel2);
+  color: var(--label);
+  box-shadow: var(--highlight);
+  animation: fade-in var(--t-base) var(--ease-out) both;
+}
+.dm-message.mine {
+  align-self: flex-end;
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  border-radius: 18px 18px 6px 18px;
+  background: color-mix(in srgb, var(--accent) 19%, var(--panel));
+}
+.dm-message p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+.dm-message time { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; text-align: right; }
+.dm-composer {
+  display: flex;
+  gap: 9px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  background: var(--material);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+.dm-composer button { width: 44px; min-width: 44px; flex: 0 0 44px; }
+.dm-welcome {
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+.dm-welcome h2 { color: var(--label); font-size: 19px; font-weight: 650; }
+.dm-welcome p { color: var(--muted); font-size: 13px; }
+@media (max-width: 760px) {
+  .dm-layout { display: block; height: calc(100dvh - 210px); min-height: 420px; border-radius: 20px; }
+  .dm-sidebar { height: 100%; border-right: 0; }
+  .dm-sidebar-hidden { display: none; }
+  .dm-chat { display: none; height: 100%; }
+  .dm-chat-active { display: flex; }
+  .dm-back {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; border-radius: 50%;
+  }
+  .dm-head { min-height: 60px; padding: 10px 12px; }
+  .dm-message-list { padding: 12px; }
+  .dm-composer { padding: 10px; }
+  .dm-message { max-width: 88%; }
+}
