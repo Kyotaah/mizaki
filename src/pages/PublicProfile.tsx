@@ -31,6 +31,7 @@ type RobloxPublicData = {
 };
 
 type RobloxPresence = RobloxActivity;
+type PublicRobloxAlt = { id: string; roblox_user_id: number; roblox_username: string };
 
 type PublicAchievement = {
   id: string;
@@ -65,6 +66,8 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const [robloxPlayer, setRobloxPlayer] = useState<RobloxPublicData | null>(null);
   const [robloxPresence, setRobloxPresence] = useState<RobloxPresence | null>(null);
   const [robloxPresenceUpdatedAt, setRobloxPresenceUpdatedAt] = useState<Date | null>(null);
+  const [robloxAltAccounts, setRobloxAltAccounts] = useState<PublicRobloxAlt[]>([]);
+  const [robloxAltPresence, setRobloxAltPresence] = useState<Record<number, RobloxPresence>>({});
   const [achievements, setAchievements] = useState<PublicAchievement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -217,6 +220,65 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
     loadRobloxProfile();
     return () => { cancelled = true; };
   }, [profile?.roblox_username]);
+
+  useEffect(() => {
+    const memberId = profile?.id;
+    if (!memberId || !supabase) {
+      setRobloxAltAccounts([]);
+      setRobloxAltPresence({});
+      return;
+    }
+    let cancelled = false;
+    async function loadAltAccounts() {
+      const { data, error: altError } = await supabase!
+        .from("roblox_alt_accounts")
+        .select("id, roblox_user_id, roblox_username")
+        .eq("user_id", memberId)
+        .order("created_at", { ascending: true });
+      if (!cancelled && !altError) setRobloxAltAccounts((data || []) as PublicRobloxAlt[]);
+    }
+    void loadAltAccounts();
+    return () => { cancelled = true; };
+  }, [profile?.id]);
+
+  useEffect(() => {
+    if (robloxAltAccounts.length === 0) {
+      setRobloxAltPresence({});
+      return;
+    }
+    let cancelled = false;
+    let inFlight = false;
+    async function refreshAltPresence() {
+      if (cancelled || inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
+      const results = await Promise.all(robloxAltAccounts.map(async (account) => {
+        try {
+          const response = await fetch("/api/roblox/presence?userId=" + encodeURIComponent(String(account.roblox_user_id)), { cache: "no-store" });
+          if (!response.ok) return null;
+          return { userId: account.roblox_user_id, activity: await response.json() as RobloxPresence };
+        } catch { return null; }
+      }));
+      if (!cancelled) {
+        setRobloxAltPresence((current) => {
+          const next = { ...current };
+          for (const result of results) if (result) next[result.userId] = result.activity;
+          return next;
+        });
+      }
+      inFlight = false;
+    }
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void refreshAltPresence();
+    };
+    void refreshAltPresence();
+    const interval = window.setInterval(() => void refreshAltPresence(), 20_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [robloxAltAccounts]);
 
   useEffect(() => {
     const robloxUserId = profile?.roblox_user_id;
@@ -411,6 +473,37 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
           )}
 
           {profile.roblox_user_id && <RobloxActivityCard activity={robloxPresence} updatedAt={robloxPresenceUpdatedAt} />}
+          {robloxAltAccounts.length > 0 && (
+            <section aria-label="Alternative Roblox accounts online">
+              <h2 className="group-title">Also online on Roblox</h2>
+              <div className="group">
+                {robloxAltAccounts.filter((account) => {
+                  const status = robloxAltPresence[account.roblox_user_id]?.status;
+                  return status === "online" || status === "in_game" || status === "in_studio";
+                }).map((account) => {
+                  const activity = robloxAltPresence[account.roblox_user_id];
+                  const statusLabel = activity.status === "in_game"
+                    ? "Playing " + (activity.gameName || activity.lastLocation || "a Roblox experience")
+                    : activity.status === "in_studio" ? "Creating in Roblox Studio" : "Online on Roblox";
+                  return (
+                    <a className="row has-tile" key={account.id} href={"https://www.roblox.com/users/" + account.roblox_user_id + "/profile"} target="_blank" rel="noreferrer">
+                      <span className="tile tile-green"><Gamepad2 size={17} /></span>
+                      <span className="row-body">
+                        <span className="row-title">@{account.roblox_username}</span>
+                        <span className="row-sub">{statusLabel}</span>
+                      </span>
+                      <span className="status-dot on" aria-label="Online" />
+                    </a>
+                  );
+                })}
+                {robloxAltAccounts.every((account) => {
+                  const status = robloxAltPresence[account.roblox_user_id]?.status;
+                  return status !== "online" && status !== "in_game" && status !== "in_studio";
+                }) && <p className="group-footer">No alternative accounts are online right now.</p>}
+              </div>
+              <p className="group-footer">Only verified alternative accounts are shown here. Presence checks about every 20 seconds while this profile is open.</p>
+            </section>
+          )}
 
           <section aria-labelledby="public-achievements-title">
             <h2 className="section-title achievement-count" id="public-achievements-title">
