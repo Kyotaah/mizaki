@@ -31,11 +31,19 @@ It does **not** touch your existing profiles or achievements data.
 
 This adds a verified alt-account table, public read-only visibility for those verified account names, a 10-alt limit enforced by the Worker, and a database function that swaps a promoted alt with the current main account in one transaction. It does not change existing main-account links.
 
-### 1c. Check Realtime is on
+### 1c. Enable Friends
+
+1. Open `supabase/migrations/20261208100000_friends.sql` from this repo.
+2. Copy the entire file into a new Supabase SQL Editor query and press **Run**.
+3. Confirm it reports success. It is safe to run twice.
+
+This creates the friend-request and friendship table with Row Level Security. Members can send requests, accept incoming requests, cancel outgoing requests, decline requests and remove existing friends. Only the intended recipient can accept a request; either participant can remove the relationship.
+
+### 1d. Check Realtime is on
 
 **Database → Publications** → click `supabase_realtime` → `messages` should be listed. (The migration does this for you; this is just a double-check.)
 
-### 1d. Auth redirect URLs
+### 1e. Auth redirect URLs
 
 **Authentication → URL Configuration**
 
@@ -44,14 +52,14 @@ This adds a verified alt-account table, public read-only visibility for those ve
 
 Invite links (`/join/<code>`) and email confirmation links need this to land on the right page.
 
-### 1e. Where the keys are (for step 2)
+### 1f. Where the keys are (for step 2)
 
 **Project Settings → API Keys**
 
 - **Publishable / anon key** → goes in the app *build* (`VITE_SUPABASE_ANON_KEY`).
 - **Secret key** (`sb_secret_…`, or the legacy `service_role` key) → goes in the Worker as the secret `SUPABASE_SECRET_KEY`. Never put it in the app build or in GitHub.
 
-### 1f. Turn on Rozaki and avatar decorations (optional, new)
+### 1g. Turn on Rozaki and avatar decorations (optional, new)
 
 1. **SQL Editor** → **New query**.
 2. Open `supabase/migrations/20261206120000_rozaki_and_decorations.sql`, copy **all** of it (the contents, not the file name), paste it in, and press **Run**.
