@@ -160,6 +160,10 @@ export function MessageInteractions({
     held.current = false;
   }
 
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+  }, []);
+
   useEffect(() => {
     if (!open) return;
 
