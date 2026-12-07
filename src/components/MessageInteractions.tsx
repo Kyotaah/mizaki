@@ -129,7 +129,6 @@ export function MessageInteractions({
       held.current = true;
       showInteraction();
       if ("vibrate" in navigator) navigator.vibrate?.(10);
-      window.setTimeout(() => { held.current = false; }, 700);
     }, 430);
   }
 
@@ -144,6 +143,14 @@ export function MessageInteractions({
 
   function handlePointerUp() {
     cancelHold();
+    if (held.current) {
+      window.setTimeout(() => { held.current = false; }, 500);
+    }
+  }
+
+  function handlePointerCancel() {
+    cancelHold();
+    held.current = false;
   }
 
   function handleClickCapture(event: MouseEvent<HTMLDivElement>) {
@@ -184,7 +191,7 @@ export function MessageInteractions({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerCancel={cancelHold}
+      onPointerCancel={handlePointerCancel}
       onClickCapture={handleClickCapture}
       onContextMenu={(event) => {
         event.preventDefault();
