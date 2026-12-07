@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal, Plus } from "lucide-react";
 import "./MessageInteractions.css";
@@ -125,9 +125,6 @@ export function MessageInteractions({
 
     start.current = { x: event.clientX, y: event.clientY };
     held.current = false;
-    const x = event.clientX;
-    const y = event.clientY;
-
     timer.current = window.setTimeout(() => {
       held.current = true;
       showInteraction();
@@ -148,7 +145,7 @@ export function MessageInteractions({
     cancelHold();
   }
 
-  function handleClickCapture(event: React.MouseEvent<HTMLDivElement>) {
+  function handleClickCapture(event: MouseEvent<HTMLDivElement>) {
     if (!held.current) return;
     event.preventDefault();
     event.stopPropagation();
