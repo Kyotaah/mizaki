@@ -129,6 +129,7 @@ export function MessageInteractions({
       held.current = true;
       showInteraction();
       if ("vibrate" in navigator) navigator.vibrate?.(10);
+      window.setTimeout(() => { held.current = false; }, 700);
     }, 430);
   }
 
@@ -155,10 +156,14 @@ export function MessageInteractions({
   useEffect(() => {
     if (!open) return;
 
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss();
+    const close = () => {
+      setOpen(false);
+      setLayout(null);
     };
-    const closeOnScroll = () => dismiss();
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    const closeOnScroll = close;
     document.addEventListener("keydown", closeOnEscape);
     window.addEventListener("scroll", closeOnScroll, true);
     window.addEventListener("resize", closeOnScroll);
