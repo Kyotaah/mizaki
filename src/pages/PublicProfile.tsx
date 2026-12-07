@@ -64,6 +64,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const [profile, setProfile] = useState<PublicProfileData | null>(null);
   const [robloxPlayer, setRobloxPlayer] = useState<RobloxPublicData | null>(null);
   const [robloxPresence, setRobloxPresence] = useState<RobloxPresence | null>(null);
+  const [robloxPresenceUpdatedAt, setRobloxPresenceUpdatedAt] = useState<Date | null>(null);
   const [achievements, setAchievements] = useState<PublicAchievement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -218,25 +219,35 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   }, [profile?.roblox_username]);
 
   useEffect(() => {
+    const robloxUserId = profile?.roblox_user_id;
+    if (!robloxUserId) {
+      setRobloxPresence(null);
+      setRobloxPresenceUpdatedAt(null);
+      return;
+    }
+
     let cancelled = false;
+    let inFlight = false;
 
     async function loadRobloxPresence() {
-      if (!profile?.roblox_user_id) {
-        setRobloxPresence(null);
-        return;
-      }
+      if (cancelled || inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
 
       try {
         const response = await fetch(
-          `/api/roblox/presence?userId=${encodeURIComponent(profile.roblox_user_id)}`,
+          `/api/roblox/presence?userId=${encodeURIComponent(robloxUserId)}`,
           { cache: "no-store" }
         );
         if (!response.ok) throw new Error("Presence unavailable");
         const data = await response.json() as RobloxPresence;
-        if (!cancelled) setRobloxPresence(data);
-      } catch {
         if (!cancelled) {
-          setRobloxPresence({
+          setRobloxPresence(data);
+          setRobloxPresenceUpdatedAt(new Date());
+        }
+      } catch {
+        // Keep the last known activity on transient errors; only show unavailable on first load.
+        if (!cancelled) {
+          setRobloxPresence((current) => current ?? {
             status: "unavailable",
             lastLocation: null,
             gameName: null,
@@ -244,15 +255,23 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
             gameThumbnailUrl: null,
           });
         }
+      } finally {
+        inFlight = false;
       }
     }
 
-    loadRobloxPresence();
-    const refreshInterval = window.setInterval(loadRobloxPresence, 60_000);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void loadRobloxPresence();
+    };
+
+    void loadRobloxPresence();
+    const refreshInterval = window.setInterval(() => void loadRobloxPresence(), 20_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
 
     return () => {
       cancelled = true;
       window.clearInterval(refreshInterval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [profile?.roblox_user_id]);
 
@@ -390,7 +409,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
             </section>
           )}
 
-          {profile.roblox_user_id && <RobloxActivityCard activity={robloxPresence} />}
+          {profile.roblox_user_id && <RobloxActivityCard activity={robloxPresence} updatedAt={robloxPresenceUpdatedAt} />}
 
           <section aria-labelledby="public-achievements-title">
             <h2 className="section-title achievement-count" id="public-achievements-title">
