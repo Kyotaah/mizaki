@@ -499,6 +499,7 @@ export function ServerView({ session }: { session: AppSession }) {
       await confirmation.action();
       setConfirmation(null);
     } catch (failure) {
+      setConfirmation(null);
       setChatError(friendlyError(failure));
     } finally {
       setConfirmationBusy(false);

@@ -24,7 +24,7 @@ export function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   const [typed, setTyped] = useState("");
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const canConfirm = !busy && (!requiredText || typed === requiredText);
   const busyRef = useRef(busy);
@@ -75,7 +75,7 @@ export function ConfirmDialog({
         if (event.target === event.currentTarget && !busy) onCancel();
       }}
     >
-      <section
+      <div
         ref={dialogRef}
         className={`mizaki-dialog mizaki-dialog-${tone}`}
         role="alertdialog"
@@ -123,7 +123,7 @@ export function ConfirmDialog({
             {busy ? "Working…" : confirmLabel}
           </button>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

@@ -182,6 +182,7 @@ export function ServerSettings({
       await confirmation.action();
       setConfirmation(null);
     } catch (failure) {
+      setConfirmation(null);
       setError(friendlyError(failure));
     } finally {
       setBusy(false);
