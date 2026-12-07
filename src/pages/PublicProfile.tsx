@@ -6,6 +6,8 @@ import { supabase } from "../lib/supabase";
 import type { MizakiProfile } from "../lib/profile";
 import { RobloxActivityCard, type RobloxActivity } from "../components/RobloxActivityCard";
 import { AchievementIcon } from "../components/Glyph";
+import { DecoratedAvatar, ProfileAura, profileTone } from "../components/decorations";
+import { loadDecorationFor } from "../lib/rozaki";
 
 type PublicProfileData = MizakiProfile & {
   roblox_user_id: number | null;
@@ -62,6 +64,17 @@ export function PublicProfile() {
   const [achievements, setAchievements] = useState<PublicAchievement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [decoration, setDecoration] = useState<string | null>(null);
+
+  const profileId = profile?.id;
+  useEffect(() => {
+    if (!profileId) return;
+    let current = true;
+    loadDecorationFor(profileId).then((id) => current && setDecoration(id));
+    return () => {
+      current = false;
+    };
+  }, [profileId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -264,14 +277,16 @@ export function PublicProfile() {
   return (
     <PublicFrame>
       <div className="profile-layout">
-        <section className="profile-preview-card" aria-label={`${profile.display_name}'s profile`}>
+        <section className={`profile-preview-card ${decoration ? "has-deco" : ""}`} style={profileTone(decoration)} aria-label={`${profile.display_name}'s profile`}>
           <div
             className="profile-cover"
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
-          />
+          >
+            <ProfileAura decoration={decoration} />
+          </div>
 
           <div className="profile-avatar-wrap">
-            <div className="profile-avatar">
+            <DecoratedAvatar as="div" block className="profile-avatar" size={88} decoration={decoration}>
               {profile.avatar_url ? (
                 <span className="profile-avatar-image static">
                   <img src={profile.avatar_url} alt={`${profile.display_name}'s avatar`} />
@@ -279,7 +294,7 @@ export function PublicProfile() {
               ) : (
                 <span className="profile-avatar-letter">{(profile.display_name || "M").slice(0, 1).toUpperCase()}</span>
               )}
-            </div>
+            </DecoratedAvatar>
           </div>
 
           <div className="profile-preview-body">

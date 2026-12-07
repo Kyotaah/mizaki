@@ -1,0 +1,251 @@
+/* ==========================================================================
+   Avatar decorations
+   The artwork lives in components/decorations. This file lays it around an
+   avatar and holds every animation. Animations only move, rotate, scale or
+   fade, which keeps them smooth on phones.
+   ========================================================================== */
+
+.deco-avatar {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  isolation: isolate;
+  vertical-align: middle;
+}
+
+.deco-avatar.deco-block { display: block; }
+
+/* The artwork is 100 units wide and the avatar fills the middle 72 of them. */
+.deco-svg {
+  position: absolute;
+  z-index: 0;
+  left: -19.44%;
+  top: -19.44%;
+  width: 138.89%;
+  height: 138.89%;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.deco-svg.deco-front { z-index: 2; }
+.deco-avatar > :not(.deco-svg) { z-index: 1; }
+.deco-avatar > .chat-avatar { width: 100%; height: 100%; }
+
+/* ---------- Motion ---------- */
+
+.d-spin, .d-expand, .d-breathe, .d-twinkle, .d-rise, .d-bubble, .d-flicker, .d-flash,
+.d-glitch-a, .d-glitch-b, .d-blink, .d-shimmer, .d-tumble, .d-ping, .d-moon-front, .d-moon-back {
+  animation-duration: var(--t, 6s);
+  animation-delay: var(--d, 0s);
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+
+.d-spin { transform-box: view-box; transform-origin: 50px 50px; animation-name: d-rot; }
+.d-spin.d-rev { animation-direction: reverse; }
+@keyframes d-rot { to { transform: rotate(360deg); } }
+
+.d-expand { transform-box: view-box; transform-origin: 50px 50px; animation-name: d-expand; animation-timing-function: ease-out; }
+@keyframes d-expand {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(1.3); opacity: 0; }
+}
+
+.d-breathe { animation-name: d-breathe; animation-timing-function: ease-in-out; }
+.d-breathe.d-soft { animation-name: d-breathe-soft; }
+@keyframes d-breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes d-breathe-soft { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+
+.d-twinkle { transform-box: fill-box; transform-origin: center; animation-name: d-twinkle; animation-timing-function: ease-in-out; }
+@keyframes d-twinkle {
+  0%, 100% { transform: scale(0.4) rotate(0deg); opacity: 0.4; }
+  50% { transform: scale(1) rotate(45deg); opacity: 1; }
+}
+
+.d-tumble { transform-box: fill-box; transform-origin: center; animation-name: d-tumble; }
+@keyframes d-tumble { to { transform: rotate(360deg); } }
+
+.d-rise { animation-name: d-rise; animation-timing-function: ease-out; }
+@keyframes d-rise {
+  0% { transform: translateY(0) scale(1); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-18px) scale(0.35); opacity: 0; }
+}
+
+.d-bubble { animation-name: d-bubble; animation-timing-function: ease-in-out; }
+@keyframes d-bubble {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  15% { opacity: 0.95; }
+  40% { transform: translate(1.6px, -5px) scale(0.9); }
+  70% { transform: translate(-1.6px, -10px) scale(1.05); }
+  100% { transform: translate(0, -15px) scale(1.15); opacity: 0; }
+}
+
+.d-flicker { transform-box: fill-box; transform-origin: 50% 100%; animation-name: d-flicker; animation-timing-function: ease-in-out; }
+@keyframes d-flicker {
+  0%, 100% { transform: scale(1, 1); }
+  22% { transform: scale(0.92, 1.16); }
+  48% { transform: scale(1.06, 0.86); }
+  74% { transform: scale(0.96, 1.1); }
+}
+
+.d-flash { animation-name: d-flash; }
+@keyframes d-flash {
+  0%, 100% { opacity: 0.3; }
+  3% { opacity: 1; }
+  8% { opacity: 0.5; }
+  12% { opacity: 1; }
+  24%, 70% { opacity: 0.3; }
+}
+
+.d-glitch-a { animation-name: d-glitch-a; }
+.d-glitch-b { animation-name: d-glitch-b; }
+@keyframes d-glitch-a {
+  0%, 84%, 100% { transform: translate(0, 0); }
+  86% { transform: translate(-1.8px, 0.5px); }
+  89% { transform: translate(1.5px, -0.5px); }
+  92% { transform: translate(-0.8px, 0); }
+  95% { transform: translate(0, 0); }
+}
+@keyframes d-glitch-b {
+  0%, 84%, 100% { transform: translate(0, 0); }
+  86% { transform: translate(1.8px, -0.5px); }
+  89% { transform: translate(-1.5px, 0.5px); }
+  92% { transform: translate(0.8px, 0); }
+  95% { transform: translate(0, 0); }
+}
+
+.d-blink { animation-name: d-blink; animation-timing-function: steps(1, end); }
+@keyframes d-blink { 0%, 40% { opacity: 1; } 44%, 56% { opacity: 0; } 60%, 100% { opacity: 1; } }
+
+.d-shimmer { animation-name: d-shimmer; animation-timing-function: ease-in-out; }
+@keyframes d-shimmer { 0%, 100% { opacity: 0.62; } 50% { opacity: 1; } }
+
+.d-ping { transform-box: fill-box; transform-origin: center; animation-name: d-ping; animation-timing-function: ease-out; }
+@keyframes d-ping {
+  0% { opacity: 1; transform: scale(1.6); }
+  45% { opacity: 0.08; transform: scale(1); }
+  100% { opacity: 0.08; transform: scale(1); }
+}
+
+/* The Saturn moon is two copies: one in front of the photo, one behind it.
+   Each is visible for half of the orbit (see the generated keyframes below). */
+.d-moon-front { opacity: 0; animation-name: d-moon-front-path; }
+.d-moon-back { opacity: 0; animation-name: d-moon-back-path; }
+
+.deco-avatar[data-live="false"] .deco-svg * { animation-play-state: paused; }
+
+/* Reduce motion: keep the resting pose, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .deco-svg * { animation: none !important; }
+}
+:root[data-reduced-motion="true"] .deco-svg * { animation: none !important; }
+
+/* Generated: orbit of the Saturn moon, 24 steps around a tilted ellipse (48 by 12.5). */
+@keyframes d-moon-front-path {
+  0% { transform: translate(48.00px, 0.00px) scale(1.000); opacity: 0.00; }
+  4.17% { transform: translate(46.36px, 3.24px) scale(1.047); opacity: 1.00; }
+  8.33% { transform: translate(41.57px, 6.25px) scale(1.090); opacity: 1.00; }
+  12.5% { transform: translate(33.94px, 8.84px) scale(1.127); opacity: 1.00; }
+  16.67% { transform: translate(24.00px, 10.83px) scale(1.156); opacity: 1.00; }
+  20.83% { transform: translate(12.42px, 12.07px) scale(1.174); opacity: 1.00; }
+  25% { transform: translate(0.00px, 12.50px) scale(1.180); opacity: 1.00; }
+  29.17% { transform: translate(-12.42px, 12.07px) scale(1.174); opacity: 1.00; }
+  33.33% { transform: translate(-24.00px, 10.83px) scale(1.156); opacity: 1.00; }
+  37.5% { transform: translate(-33.94px, 8.84px) scale(1.127); opacity: 1.00; }
+  41.67% { transform: translate(-41.57px, 6.25px) scale(1.090); opacity: 1.00; }
+  45.83% { transform: translate(-46.36px, 3.24px) scale(1.047); opacity: 1.00; }
+  50% { transform: translate(-48.00px, 0.00px) scale(1.000); opacity: 0.00; }
+  54.17% { transform: translate(-46.36px, -3.24px) scale(0.953); opacity: 0.00; }
+  58.33% { transform: translate(-41.57px, -6.25px) scale(0.910); opacity: 0.00; }
+  62.5% { transform: translate(-33.94px, -8.84px) scale(0.873); opacity: 0.00; }
+  66.67% { transform: translate(-24.00px, -10.83px) scale(0.844); opacity: 0.00; }
+  70.83% { transform: translate(-12.42px, -12.07px) scale(0.826); opacity: 0.00; }
+  75% { transform: translate(-0.00px, -12.50px) scale(0.820); opacity: 0.00; }
+  79.17% { transform: translate(12.42px, -12.07px) scale(0.826); opacity: 0.00; }
+  83.33% { transform: translate(24.00px, -10.83px) scale(0.844); opacity: 0.00; }
+  87.5% { transform: translate(33.94px, -8.84px) scale(0.873); opacity: 0.00; }
+  91.67% { transform: translate(41.57px, -6.25px) scale(0.910); opacity: 0.00; }
+  95.83% { transform: translate(46.36px, -3.24px) scale(0.953); opacity: 0.00; }
+  100% { transform: translate(48.00px, -0.00px) scale(1.000); opacity: 0.00; }
+}
+
+@keyframes d-moon-back-path {
+  0% { transform: translate(48.00px, 0.00px) scale(1.000); opacity: 0.00; }
+  4.17% { transform: translate(46.36px, 3.24px) scale(1.047); opacity: 0.00; }
+  8.33% { transform: translate(41.57px, 6.25px) scale(1.090); opacity: 0.00; }
+  12.5% { transform: translate(33.94px, 8.84px) scale(1.127); opacity: 0.00; }
+  16.67% { transform: translate(24.00px, 10.83px) scale(1.156); opacity: 0.00; }
+  20.83% { transform: translate(12.42px, 12.07px) scale(1.174); opacity: 0.00; }
+  25% { transform: translate(0.00px, 12.50px) scale(1.180); opacity: 0.00; }
+  29.17% { transform: translate(-12.42px, 12.07px) scale(1.174); opacity: 0.00; }
+  33.33% { transform: translate(-24.00px, 10.83px) scale(1.156); opacity: 0.00; }
+  37.5% { transform: translate(-33.94px, 8.84px) scale(1.127); opacity: 0.00; }
+  41.67% { transform: translate(-41.57px, 6.25px) scale(1.090); opacity: 0.00; }
+  45.83% { transform: translate(-46.36px, 3.24px) scale(1.047); opacity: 0.00; }
+  50% { transform: translate(-48.00px, 0.00px) scale(1.000); opacity: 0.00; }
+  54.17% { transform: translate(-46.36px, -3.24px) scale(0.953); opacity: 1.00; }
+  58.33% { transform: translate(-41.57px, -6.25px) scale(0.910); opacity: 1.00; }
+  62.5% { transform: translate(-33.94px, -8.84px) scale(0.873); opacity: 1.00; }
+  66.67% { transform: translate(-24.00px, -10.83px) scale(0.844); opacity: 1.00; }
+  70.83% { transform: translate(-12.42px, -12.07px) scale(0.826); opacity: 1.00; }
+  75% { transform: translate(-0.00px, -12.50px) scale(0.820); opacity: 1.00; }
+  79.17% { transform: translate(12.42px, -12.07px) scale(0.826); opacity: 1.00; }
+  83.33% { transform: translate(24.00px, -10.83px) scale(0.844); opacity: 1.00; }
+  87.5% { transform: translate(33.94px, -8.84px) scale(0.873); opacity: 1.00; }
+  91.67% { transform: translate(41.57px, -6.25px) scale(0.910); opacity: 1.00; }
+  95.83% { transform: translate(46.36px, -3.24px) scale(0.953); opacity: 1.00; }
+  100% { transform: translate(48.00px, -0.00px) scale(1.000); opacity: 0.00; }
+}
+
+/* ---------- Profile aura: the profile's share of a decoration ---------- */
+
+.profile-preview-card.has-deco {
+  box-shadow:
+    var(--shadow-card),
+    var(--highlight),
+    0 0 0 1px color-mix(in srgb, var(--tone) 36%, transparent),
+    0 26px 60px -28px color-mix(in srgb, var(--tone) 80%, transparent);
+}
+
+.profile-aura {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.profile-aura-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(62% 150% at 16% 112%, color-mix(in srgb, var(--tone) 78%, transparent), transparent 72%),
+    radial-gradient(54% 110% at 100% 0%, color-mix(in srgb, var(--tone) 42%, transparent), transparent 70%);
+}
+
+.profile-aura-star {
+  position: absolute;
+  opacity: 0.6;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 3px var(--tone)) drop-shadow(0 0 7px color-mix(in srgb, var(--tone) 70%, transparent));
+}
+
+.profile-aura.is-live .profile-aura-glow { animation: aura-breathe 5.2s ease-in-out infinite; }
+.profile-aura.is-live .profile-aura-star { animation: aura-twinkle 3.4s ease-in-out infinite; }
+
+@keyframes aura-breathe { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
+
+@keyframes aura-twinkle {
+  0%, 100% { opacity: 0.3; transform: translate(-50%, -50%) scale(0.45) rotate(0deg); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(45deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-aura.is-live .profile-aura-glow,
+  .profile-aura.is-live .profile-aura-star { animation: none; }
+}
+
+:root[data-reduced-motion="true"] .profile-aura.is-live .profile-aura-glow,
+:root[data-reduced-motion="true"] .profile-aura.is-live .profile-aura-star { animation: none; }

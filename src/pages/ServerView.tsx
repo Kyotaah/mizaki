@@ -602,7 +602,7 @@ export function ServerView({ session }: { session: AppSession }) {
                 )}
 
                 <article className={`msg-group ${group.authorId === me ? "mine" : ""}`}>
-                  <Avatar name={nameOf(group.authorId)} src={person?.avatar_url} size={38} />
+                  <Avatar name={nameOf(group.authorId)} src={person?.avatar_url} size={38} decoration={person?.decoration_id} />
                   <div className="msg-body">
                     <header className="msg-meta">
                       <strong style={color ? { color } : undefined}>{nameOf(group.authorId)}</strong>
@@ -756,7 +756,7 @@ export function ServerView({ session }: { session: AppSession }) {
             const expanded = expandedMember === member.user_id;
             const rowContent = (
               <>
-                <Avatar name={nameOf(member.user_id)} src={person?.avatar_url} size={32} />
+                <Avatar name={nameOf(member.user_id)} src={person?.avatar_url} size={32} decoration={person?.decoration_id} />
                 <span className="member-name">
                   <b style={role && !role.is_default ? { color: role.color } : undefined}>{nameOf(member.user_id)}</b>
                   <small>{isServerOwner ? "Owner" : (role?.name ?? "Member")}</small>

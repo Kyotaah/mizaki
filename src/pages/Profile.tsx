@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent, ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
+import { DecoratedAvatar, ProfileAura, decorationInfo, profileTone } from "../components/decorations";
 import {
   Camera,
   ChevronRight,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 
 import type { AppSession } from "../lib/auth";
+import { useEconomy, loadDecorationFor } from "../lib/rozaki";
 import {
   loadProfile,
   saveProfile,
@@ -26,6 +28,18 @@ export function Profile({ session }: { session: AppSession }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+  const [decoration, setDecoration] = useState<string | null>(null);
+  const { api } = useEconomy();
+
+  // The decoration being worn comes from the shop, so it is read separately from the profile fields.
+  useEffect(() => {
+    let current = true;
+    const read = session.demo ? api.equipped() : loadDecorationFor(session.user.id);
+    read.then((id) => current && setDecoration(id)).catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [api, session.demo, session.user.id]);
 
   useEffect(() => {
     loadProfile(session.user.id, session.user.email)
@@ -134,11 +148,12 @@ export function Profile({ session }: { session: AppSession }) {
       <PageHeader title="Profile" subtitle="This is how other players see you across MIZAKI." />
 
       <div className="profile-layout">
-        <section className="profile-preview-card" aria-label="Profile preview">
+        <section className={`profile-preview-card ${decoration ? "has-deco" : ""}`} style={profileTone(decoration)} aria-label="Profile preview">
           <div
             className="profile-cover"
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
           >
+            <ProfileAura decoration={decoration} />
             <label className={`chip chip-glass profile-cover-button ${busy ? "is-disabled" : ""}`}>
               <ImagePlus size={15} />
               {profile.banner_url ? "Change banner" : "Add banner"}
@@ -153,7 +168,7 @@ export function Profile({ session }: { session: AppSession }) {
           </div>
 
           <div className="profile-avatar-wrap">
-            <div className="profile-avatar">
+            <DecoratedAvatar as="div" block className="profile-avatar" size={88} decoration={decoration}>
               {profile.avatar_url ? (
                 <button
                   type="button"
@@ -177,7 +192,7 @@ export function Profile({ session }: { session: AppSession }) {
                   onChange={(e) => handleFileChange(e, "avatar")}
                 />
               </label>
-            </div>
+            </DecoratedAvatar>
           </div>
 
           <div className="profile-preview-body">
@@ -191,6 +206,11 @@ export function Profile({ session }: { session: AppSession }) {
           </div>
 
           <div className="group profile-links">
+            <Link to="/shop" className="row">
+              <span className="row-body"><span className="row-title">Avatar decoration</span></span>
+              <span className="row-value">{decorationInfo(decoration)?.name ?? "None"}</span>
+              <ChevronRight size={16} className="row-chevron" />
+            </Link>
             <Link to={`/u/${encodeURIComponent(profile.username)}`} className="row">
               <span className="row-body"><span className="row-title">View public profile</span></span>
               <ChevronRight size={16} className="row-chevron" />

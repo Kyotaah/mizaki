@@ -27,9 +27,31 @@ Achievement icons are stored as `glyph:<name>` (for example `glyph:trophy`), or 
 | Achievements | Milestones awarded automatically (including Roblox badge counts), secret achievements, and an admin "Achievement Studio" |
 | Servers (beta) | Create or join servers with an invite link or code, Discover public servers, text channels with realtime messages, edit/delete your own messages, load older history |
 | Roles and moderation | Owner, Admin, Moderator and Member roles with ranks. Nobody can promote, demote, kick or edit anyone at or above their own rank. |
+| Rozaki and shop | MIZAKI's own currency. Earn it by chatting, unlocking achievements, verifying Roblox and checking in daily; spend it in the Shop on avatar decorations. |
+| Avatar decorations | 30 hand-drawn decorations (10 still, 20 animated) that sit around your avatar in chat, member lists and profiles. The profile card picks up a glow in the decoration's colour. |
 | Mobile and desktop | Drawers for servers, channels and members on small screens; a three-column layout on large ones; four themes (dark, midnight, AMOLED, light) |
 
 Not built yet: voice channels, direct messages, file uploads in chat, notifications.
+
+## Rozaki and avatar decorations
+
+Everything about money is enforced in Postgres (`supabase/migrations/20261206120000_rozaki_and_decorations.sql`), never in the browser. The browser can only call four functions: `get_wallet`, `claim_daily`, `buy_decoration` and `equip_decoration`.
+
+| Way to earn | Amount |
+| --- | --- |
+| Welcome gift | 100, once |
+| Chat message | 1, or 2 on weekends (Asia/Manila time). At most one paid message every 8 seconds and 200 a day; messages shorter than 2 characters and servers with fewer than 2 members pay nothing |
+| Achievement | Common 25, Uncommon 50, Rare 100, Epic 200, Legendary 500, Mythical 1,000, Secret 300, Limited 300 (once each) |
+| Roblox verified | 150, once |
+| Daily check-in | 20 + 5 per day of streak, up to 55 |
+
+Decorations cost 150 to 500 (still) and 600 to 2,500 (animated). A purchase is one atomic update, so a balance can never go negative, and `profiles.decoration_id` can only be changed through `equip_decoration`.
+
+- **Apply it:** open the Supabase SQL editor, paste the *contents* of the migration file and run it. Until then the Shop shows "not open yet" and the rest of the site is unaffected.
+- **Give someone Rozaki** (prizes, events), in the SQL editor: `select public.rozaki_credit('<user uuid>', 500, 'grant', gen_random_uuid()::text, 'Event prize');`
+- **Change the weekend timezone** by editing `rozaki_local_day` and `rozaki_is_weekend` in the migration.
+- **Add a decoration:** draw it in `src/components/decorations/art-static.tsx` or `art-animated.tsx`, add it to `catalog.ts` and to the seed in the migration. A test (`worker/tests/rozaki-catalog.test.ts`) fails if the three disagree.
+- Rozaki has no real-money value and cannot be bought.
 
 ## How it fits together
 

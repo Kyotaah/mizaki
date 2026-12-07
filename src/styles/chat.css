@@ -300,7 +300,8 @@
   to { opacity: 1; transform: none; }
 }
 
-.msg-group > .chat-avatar { margin-top: 22px; }
+.msg-group > .chat-avatar,
+.msg-group > .deco-avatar { margin-top: 22px; }
 .msg-body { min-width: 0; display: grid; gap: 2px; justify-items: start; }
 
 .msg-meta { display: flex; align-items: baseline; gap: 8px; padding: 0 14px 2px; }
@@ -336,7 +337,8 @@
 
 /* Your own messages sit on the right in your accent colour. */
 .msg-group.mine { grid-template-columns: minmax(0, 1fr); }
-.msg-group.mine > .chat-avatar { display: none; }
+.msg-group.mine > .chat-avatar,
+.msg-group.mine > .deco-avatar { display: none; }
 .msg-group.mine .msg-body { justify-items: end; }
 .msg-group.mine .msg-meta { justify-content: flex-end; }
 .msg-group.mine .msg-meta strong { display: none; }
@@ -596,6 +598,8 @@ button.member-row[aria-expanded="true"] { background: var(--fill); }
   .composer { padding-inline: 10px; }
   .msg-group { grid-template-columns: 32px minmax(0, 1fr); gap: 0 8px; }
   .msg-group > .chat-avatar { width: 32px !important; height: 32px !important; font-size: 13px !important; }
+  .msg-group > .deco-avatar { width: 32px !important; height: 32px !important; }
+  .msg-group > .deco-avatar .chat-avatar { font-size: 13px !important; }
   .msg-line { max-width: 88%; }
   .edit-form { width: min(82vw, 520px); }
 }

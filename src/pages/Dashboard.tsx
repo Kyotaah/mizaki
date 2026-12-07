@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, Gamepad2, MessageCircle, Palette, Trophy, UserRound, Users, Zap, Compass, Mic, Wrench } from "lucide-react";
+import { ChevronRight, Gamepad2, MessageCircle, Palette, ShoppingBag, Trophy, UserRound, Users, Zap, Compass, Mic, Wrench } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import { listMyServers } from "../lib/chat";
+import { formatRozaki, useEconomy } from "../lib/rozaki";
 import { PageHeader } from "../components/PageHeader";
 
 type Stats = {
@@ -25,6 +26,8 @@ export function Dashboard({ session }: { session: AppSession }) {
   const name = session.user.email?.split("@")[0] || "player";
   const caption = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(now);
   const [stats, setStats] = useState<Stats>({ servers: null, achievements: null, robloxName: undefined });
+  const { status: economy, wallet } = useEconomy();
+  const showRozaki = economy === "ready" && wallet !== null;
 
   useEffect(() => {
     if (!supabase || session.demo) return;
@@ -102,7 +105,17 @@ export function Dashboard({ session }: { session: AppSession }) {
             <span className="widget-label">Achievements</span>
             <span className="widget-note">Unlocked so far</span>
           </Link>
-          <Link to="/roblox" className="widget link-card widget-wide">
+          {showRozaki && wallet && (
+            <Link to="/shop" className="widget link-card">
+              <span className="tile tile-yellow"><ShoppingBag size={17} /></span>
+              <strong>{formatRozaki(wallet.balance)}</strong>
+              <span className="widget-label">Rozaki</span>
+              <span className="widget-note">
+                {wallet.can_claim ? "Daily check-in is ready" : wallet.weekend_boost ? "Messages pay double today" : "Spend it in the shop"}
+              </span>
+            </Link>
+          )}
+          <Link to="/roblox" className={`widget link-card ${showRozaki ? "" : "widget-wide"}`.trim()}>
             <span className="tile tile-red"><Gamepad2 size={17} /></span>
             <strong className="widget-text">{stats.robloxName ? stats.robloxName : stats.robloxName === undefined ? "–" : "Not linked"}</strong>
             <span className="widget-label">Roblox account</span>

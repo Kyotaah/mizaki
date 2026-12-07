@@ -43,6 +43,20 @@ Invite links (`/join/<code>`) and email confirmation links need this to land on 
 - **Publishable / anon key** → goes in the app *build* (`VITE_SUPABASE_ANON_KEY`).
 - **Secret key** (`sb_secret_…`, or the legacy `service_role` key) → goes in the Worker as the secret `SUPABASE_SECRET_KEY`. Never put it in the app build or in GitHub.
 
+### 1e. Turn on Rozaki and avatar decorations (optional, new)
+
+1. **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261206120000_rozaki_and_decorations.sql`, copy **all** of it (the contents, not the file name), paste it in, and press **Run**.
+3. You should see *Success. No rows returned.* It is safe to run twice.
+
+It creates the wallet, the ledger and the 30 decorations, and starts paying Rozaki for chat, achievements, Roblox verification and the daily check-in. Until you run it, the Shop shows "not open yet" and everything else keeps working. Run `1a` first if you have not.
+
+To give a member Rozaki yourself (a prize, an event), run this in the SQL editor with their user id:
+
+```sql
+select public.rozaki_credit('<user uuid>', 500, 'grant', gen_random_uuid()::text, 'Event prize');
+```
+
 ---
 
 ## 2. Cloudflare (about 5 minutes)

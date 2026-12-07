@@ -88,7 +88,7 @@
 .widget-text { font-size: 22px !important; line-height: 1.2 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.02em !important; }
 
 @media (min-width: 720px) {
-  .widget-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .widget-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .widget-wide { grid-column: auto; }
 }
 
@@ -475,6 +475,8 @@
   font-weight: 700;
 }
 
+.profile-avatar-letter,
+.profile-avatar-image { position: relative; }
 .profile-avatar-image { cursor: zoom-in; }
 .profile-avatar-image img { width: 100%; height: 100%; object-fit: cover; }
 
@@ -490,6 +492,7 @@
   background: var(--accent);
   color: var(--on-accent);
   cursor: pointer;
+  z-index: 3;
   box-shadow: 0 0 0 3px var(--panel);
   transition: transform var(--t-slow) var(--spring-bouncy);
 }
@@ -674,6 +677,8 @@
 .is-unlocked .achievement-card-bottom { color: var(--label); }
 .achievement-progress { height: 6px; }
 
+.achievement-tags { display: flex; align-items: center; gap: 6px; }
+.achievement-reward { min-height: 24px; padding: 0 9px 0 6px; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .achievement-rarity { min-height: 24px; padding: 0 10px; font-size: 12px; }
 .rarity-uncommon { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
 .rarity-rare { background: color-mix(in srgb, var(--blue) 20%, transparent); color: var(--blue); }

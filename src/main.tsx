@@ -9,6 +9,8 @@ import "./styles/components.css";
 import "./styles/shell.css";
 import "./styles/pages.css";
 import "./styles/chat.css";
+import "./styles/decorations.css";
+import "./styles/shop.css";
 
 applySavedTheme();
 
