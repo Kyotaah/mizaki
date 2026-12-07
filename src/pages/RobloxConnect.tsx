@@ -27,6 +27,13 @@ interface LinkedAccount {
   roblox_verified_at: string;
 }
 
+interface RobloxAltAccount {
+  id: string;
+  roblox_user_id: number;
+  roblox_username: string;
+  roblox_verified_at: string;
+}
+
 export function RobloxConnect() {
   const [username, setUsername] = useState("");
   const [player, setPlayer] = useState<RobloxPlayer | null>(null);
@@ -38,6 +45,9 @@ export function RobloxConnect() {
   const [code, setCode] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [linked, setLinked] = useState<LinkedAccount | null>(null);
+  const [altAccounts, setAltAccounts] = useState<RobloxAltAccount[]>([]);
+  const [accountType, setAccountType] = useState<"main" | "alt">("main");
+  const [accountsBusy, setAccountsBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [verifyMessage, setVerifyMessage] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -59,6 +69,7 @@ export function RobloxConnect() {
       if (data?.roblox_user_id) {
         const account = data as LinkedAccount;
         setLinked(account);
+        setAccountType("alt");
         try {
           const response = await fetch(`/api/roblox/user?username=${encodeURIComponent(account.roblox_username)}`);
           if (response.ok) setPlayer(await response.json() as RobloxPlayer);
@@ -145,6 +156,21 @@ export function RobloxConnect() {
     return () => window.clearInterval(timer);
   }, [expiresAt]);
 
+  async function loadAccountList() {
+    if (!supabase) return;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    const response = await fetch("/api/roblox/accounts", {
+      headers: { Authorization: "Bearer " + session.access_token },
+      cache: "no-store",
+    });
+    if (!response.ok) return;
+    const data = await response.json() as { main: LinkedAccount | null; alts: RobloxAltAccount[] };
+    setLinked(data.main);
+    setAltAccounts(data.alts || []);
+    setAccountType(data.main ? "alt" : "main");
+  }
+
   async function apiPost(path: string, body: object = {}) {
     if (!supabase) throw new Error("MIZAKI authentication is unavailable.");
 
@@ -206,6 +232,7 @@ export function RobloxConnect() {
     try {
       const data = await apiPost("/api/roblox/verification/start", {
         username: player.username,
+        accountType,
       });
 
       setCode(data.code);
@@ -229,15 +256,14 @@ export function RobloxConnect() {
     try {
       const data = await apiPost("/api/roblox/verification/confirm");
 
-      setLinked({
-        roblox_user_id: data.robloxUserId,
-        roblox_username: data.robloxUsername,
-        roblox_verified_at: data.verifiedAt,
-      });
+      if (data.accountType === "main") {
+        setLinked({ roblox_user_id: data.robloxUserId, roblox_username: data.robloxUsername, roblox_verified_at: data.verifiedAt });
+      }
+      await loadAccountList();
 
       setCode("");
       setExpiresAt("");
-      setVerifyMessage("Your Roblox account is now linked!");
+      setVerifyMessage(data.accountType === "alt" ? "Alternative Roblox account added!" : "Main Roblox account updated!");
     } catch (err) {
       setVerifyMessage(
         err instanceof Error ? err.message : "Verification failed."
@@ -245,6 +271,37 @@ export function RobloxConnect() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function promoteAltAccount(altAccountId: string) {
+    if (accountsBusy) return;
+    setAccountsBusy(true);
+    try {
+      await apiPost("/api/roblox/accounts/main", { altAccountId });
+      await loadAccountList();
+      setVerifyMessage("Main account updated. Your previous main is now an alternative account.");
+    } catch (err) {
+      setVerifyMessage(err instanceof Error ? err.message : "Could not change your main account.");
+    } finally { setAccountsBusy(false); }
+  }
+
+  async function removeAltAccount(altAccountId: string) {
+    if (accountsBusy || !supabase) return;
+    setAccountsBusy(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Please sign in again.");
+      const response = await fetch("/api/roblox/accounts/alt", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ altAccountId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not remove alternative account.");
+      await loadAccountList();
+    } catch (err) {
+      setVerifyMessage(err instanceof Error ? err.message : "Could not remove alternative account.");
+    } finally { setAccountsBusy(false); }
   }
 
   async function copyCode() {
