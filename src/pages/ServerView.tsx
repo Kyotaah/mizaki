@@ -44,6 +44,8 @@ import {
 } from "../lib/chat";
 import { Avatar } from "../components/Avatar";
 import { ServerSettings } from "../components/ServerSettings";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { MenuSelect } from "../components/MenuSelect";
 
 type Permission =
   | "can_manage_channels"
@@ -51,6 +53,14 @@ type Permission =
   | "can_manage_roles"
   | "can_delete_messages"
   | "can_manage_server";
+
+type PendingConfirmation = {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  tone?: "danger" | "accent";
+  action: () => Promise<void>;
+};
 
 function mergeMessages(current: MessageRow[], incoming: MessageRow[]): MessageRow[] {
   const byId = new Map<number, MessageRow>();
@@ -96,6 +106,8 @@ export function ServerView({ session }: { session: AppSession }) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editText, setEditText] = useState("");
   const [activeMessageId, setActiveMessageId] = useState<number | null>(null);
+  const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
+  const [confirmationBusy, setConfirmationBusy] = useState(false);
 
   const [navOpen, setNavOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
@@ -391,14 +403,16 @@ export function ServerView({ session }: { session: AppSession }) {
   }
 
   async function removeMessage(message: MessageRow) {
-    if (!window.confirm("Delete this message?")) return;
-
-    try {
-      await deleteMessage(message.id);
-      setMessages((current) => current.filter((item) => item.id !== message.id));
-    } catch (failure) {
-      setChatError(friendlyError(failure));
-    }
+    setConfirmation({
+      title: "Delete message?",
+      description: "This message will be permanently removed for everyone in this channel.",
+      confirmLabel: "Delete message",
+      tone: "danger",
+      action: async () => {
+        await deleteMessage(message.id);
+        setMessages((current) => current.filter((item) => item.id !== message.id));
+      },
+    });
   }
 
   const isOwner = server?.owner_id === me;
@@ -463,14 +477,31 @@ export function ServerView({ session }: { session: AppSession }) {
   }
 
   async function kick(userId: string) {
-    if (!window.confirm(`Remove ${nameOf(userId)} from this server?`)) return;
+    setConfirmation({
+      title: `Remove ${nameOf(userId)}?`,
+      description: "This member will lose access to the server. They can join again with a valid invite.",
+      confirmLabel: "Remove member",
+      tone: "danger",
+      action: async () => {
+        await removeMember(serverId, userId);
+        setMembers((current) => current.filter((member) => member.user_id !== userId));
+        setExpandedMember(null);
+      },
+    });
+  }
+
+  async function performConfirmation() {
+    if (!confirmation || confirmationBusy) return;
+    setConfirmationBusy(true);
+    setChatError("");
 
     try {
-      await removeMember(serverId, userId);
-      setMembers((current) => current.filter((member) => member.user_id !== userId));
-      setExpandedMember(null);
+      await confirmation.action();
+      setConfirmation(null);
     } catch (failure) {
       setChatError(friendlyError(failure));
+    } finally {
+      setConfirmationBusy(false);
     }
   }
 
@@ -846,17 +877,12 @@ export function ServerView({ session }: { session: AppSession }) {
                     {canAssign && (
                       <label>
                         <span>Role</span>
-                        <select
-                          className="text-input"
+                        <MenuSelect
+                          label="Member role"
                           value={member.role_id ?? ""}
-                          onChange={(event) => void changeRole(member.user_id, event.target.value)}
-                        >
-                          {assignableRoles.map((option) => (
-                            <option key={option.id} value={option.id}>
-                              {option.name}
-                            </option>
-                          ))}
-                        </select>
+                          options={assignableRoles.map((option) => ({ value: option.id, label: option.name }))}
+                          onChange={(value) => void changeRole(member.user_id, value)}
+                        />
                       </label>
                     )}
                     {canKick && (
@@ -871,6 +897,18 @@ export function ServerView({ session }: { session: AppSession }) {
           })}
         </ul>
       </aside>
+
+      {confirmation && (
+        <ConfirmDialog
+          title={confirmation.title}
+          description={confirmation.description}
+          confirmLabel={confirmation.confirmLabel}
+          tone={confirmation.tone}
+          busy={confirmationBusy}
+          onCancel={() => { if (!confirmationBusy) setConfirmation(null); }}
+          onConfirm={() => void performConfirmation()}
+        />
+      )}
 
       {settingsOpen && (
         <ServerSettings

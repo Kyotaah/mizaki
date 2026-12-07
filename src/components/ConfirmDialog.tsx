@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Info } from "lucide-react";
+
+type ConfirmDialogProps = {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  tone?: "danger" | "accent";
+  requiredText?: string;
+  busy?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+};
+
+/** Branded confirmation sheet: bottom sheet on phones, frosted modal on desktop. */
+export function ConfirmDialog({
+  title,
+  description,
+  confirmLabel,
+  tone = "danger",
+  requiredText,
+  busy = false,
+  onCancel,
+  onConfirm,
+}: ConfirmDialogProps) {
+  const [typed, setTyped] = useState("");
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const canConfirm = !busy && (!requiredText || typed === requiredText);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.documentElement.classList.add("has-confirm-dialog");
+    const focusTarget = requiredText ? inputRef.current : dialogRef.current;
+    focusTarget?.focus({ preventScroll: true });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (!busy) onCancel();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.documentElement.classList.remove("has-confirm-dialog");
+      previousFocus?.focus({ preventScroll: true });
+    };
+  }, [busy, onCancel, requiredText]);
+
+  return (
+    <div
+      className="mizaki-dialog-scrim"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) onCancel();
+      }}
+    >
+      <section
+        ref={dialogRef}
+        className={`mizaki-dialog mizaki-dialog-${tone}`}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="mizaki-dialog-title"
+        aria-describedby="mizaki-dialog-description"
+        tabIndex={-1}
+      >
+        <div className="mizaki-dialog-heading">
+          <span className="mizaki-dialog-symbol" aria-hidden="true">
+            {tone === "danger" ? <AlertTriangle size={21} /> : <Info size={21} />}
+          </span>
+          <div className="mizaki-dialog-copy">
+            <h2 id="mizaki-dialog-title">{title}</h2>
+            <p id="mizaki-dialog-description">{description}</p>
+          </div>
+        </div>
+
+        {requiredText && (
+          <label className="mizaki-dialog-confirm-field">
+            <span>Type <strong>{requiredText}</strong> to confirm</span>
+            <input
+              ref={inputRef}
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              placeholder={requiredText}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              disabled={busy}
+            />
+          </label>
+        )}
+
+        <div className="mizaki-dialog-actions">
+          <button type="button" className="mizaki-dialog-cancel" onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={`mizaki-dialog-confirm ${tone === "danger" ? "is-danger" : "is-accent"}`}
+            onClick={onConfirm}
+            disabled={!canConfirm}
+          >
+            {busy ? "Working…" : confirmLabel}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

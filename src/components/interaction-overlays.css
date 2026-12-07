@@ -1,0 +1,164 @@
+/* MIZAKI iOS-style interaction overlays: custom confirms and popover listboxes. */
+
+:root.has-confirm-dialog { overflow: hidden; }
+
+.mizaki-dialog-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: var(--safe-top);
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(5px) saturate(135%);
+  backdrop-filter: blur(5px) saturate(135%);
+  animation: fade-in var(--t-base) ease-out both;
+}
+
+.mizaki-dialog {
+  width: 100%;
+  max-width: 520px;
+  padding: 24px 20px calc(20px + var(--safe-bottom));
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 28px 28px 0 0;
+  background: var(--material-thick);
+  -webkit-backdrop-filter: saturate(180%) blur(30px);
+  backdrop-filter: saturate(180%) blur(30px);
+  box-shadow: var(--shadow-float), var(--highlight);
+  animation: sheet-up var(--t-slow) var(--spring-gentle) both;
+}
+
+:root[data-theme="light"] .mizaki-dialog { background: rgba(255,255,255,.94); }
+
+.mizaki-dialog-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.mizaki-dialog-symbol {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 14px;
+  color: var(--accent);
+  background: var(--tint-soft);
+  box-shadow: inset 0 0 0 .5px var(--line);
+}
+
+.mizaki-dialog-danger .mizaki-dialog-symbol {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+}
+
+.mizaki-dialog-copy { min-width: 0; display: grid; gap: 7px; padding-top: 1px; }
+.mizaki-dialog-copy h2 { color: var(--label); font-size: 19px; line-height: 1.25; font-weight: 680; letter-spacing: -.02em; }
+.mizaki-dialog-copy p { color: var(--soft); font-size: 14px; line-height: 1.5; }
+
+.mizaki-dialog-confirm-field {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.mizaki-dialog-confirm-field strong { color: var(--label); font-weight: 650; }
+.mizaki-dialog-confirm-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  outline: none;
+  background: var(--fill);
+  color: var(--label);
+  font-size: 16px;
+}
+.mizaki-dialog-confirm-field input:focus { box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--accent) 70%, transparent); }
+
+.mizaki-dialog-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 24px; }
+.mizaki-dialog-actions button {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 650;
+  transition: transform var(--t-slow) var(--spring-gentle), filter var(--t-fast), opacity var(--t-fast);
+}
+.mizaki-dialog-actions button:active { transform: scale(.97); }
+.mizaki-dialog-actions button:disabled { opacity: .42; cursor: not-allowed; transform: none; }
+.mizaki-dialog-cancel { color: var(--label); background: var(--fill); }
+.mizaki-dialog-confirm.is-danger { color: #fff; background: var(--red); }
+.mizaki-dialog-confirm.is-accent { color: var(--on-accent); background: var(--accent); }
+
+@media (min-width: 720px) {
+  .mizaki-dialog-scrim { align-items: center; padding: 24px; }
+  .mizaki-dialog {
+    padding: 26px;
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    animation: pop-in var(--t-base) var(--ease-out) both;
+  }
+}
+
+.menu-select { position: relative; min-width: 0; width: 100%; }
+.menu-select-trigger {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--material);
+  color: var(--label);
+  text-align: left;
+  font-size: 14px;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.menu-select-trigger svg { flex: none; color: var(--muted); transition: transform var(--t-base) var(--ease); }
+.menu-select-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.menu-select-popover {
+  position: absolute;
+  z-index: 45;
+  top: calc(100% + 7px);
+  right: 0;
+  left: 0;
+  display: grid;
+  gap: 3px;
+  max-height: min(260px, 42dvh);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--material-thick);
+  -webkit-backdrop-filter: saturate(180%) blur(26px);
+  backdrop-filter: saturate(180%) blur(26px);
+  box-shadow: var(--shadow-float), var(--highlight);
+  animation: pop-in var(--t-fast) var(--ease-out) both;
+}
+.menu-select-option {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--soft);
+  text-align: left;
+  font-size: 14px;
+}
+.menu-select-option[aria-selected="true"] { color: var(--tint-text); background: var(--tint-soft); font-weight: 650; }
+.menu-select-option:active { background: var(--fill-2); }

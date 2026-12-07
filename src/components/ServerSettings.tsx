@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Copy, Hash, LogOut, RefreshCw, Trash2 } from "lucide-react";
 import { Sheet } from "./Sheet";
+import { ConfirmDialog } from "./ConfirmDialog";
 import {
   createChannel,
   deleteChannel,
@@ -13,6 +14,15 @@ import {
   type ChannelRow,
   type ServerRow,
 } from "../lib/chat";
+
+type PendingConfirmation = {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  tone?: "danger" | "accent";
+  requiredText?: string;
+  action: () => Promise<void>;
+};
 
 type Props = {
   server: ServerRow;
@@ -47,6 +57,7 @@ export function ServerSettings({
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
 
   const inviteLink = `${window.location.origin}/join/${server.invite_code}`;
 
@@ -107,43 +118,78 @@ export function ServerSettings({
   }
 
   function removeChannel(channel: ChannelRow) {
-    if (!window.confirm(`Delete #${channel.name} and all of its messages? This cannot be undone.`)) return;
-
-    void run(async () => {
-      await deleteChannel(channel.id);
-      onChannelsChanged();
-    }, `#${channel.name} deleted.`);
+    setConfirmation({
+      title: `Delete #${channel.name}?`,
+      description: "This also permanently deletes every message in this channel. This can't be undone.",
+      confirmLabel: "Delete channel",
+      tone: "danger",
+      action: async () => {
+        await deleteChannel(channel.id);
+        onChannelsChanged();
+        setNote(`#${channel.name} deleted.`);
+      },
+    });
   }
 
   function rotate() {
-    if (!window.confirm("Create a new invite code? The old code will stop working.")) return;
-
-    void run(async () => {
-      const code = await rotateInvite(server.id);
-      onServerUpdated({ ...server, invite_code: code });
-    }, "New invite code created.");
+    setConfirmation({
+      title: "Create a new invite code?",
+      description: "The current invite link and code will stop working as soon as the new one is created.",
+      confirmLabel: "Replace invite",
+      tone: "accent",
+      action: async () => {
+        const code = await rotateInvite(server.id);
+        onServerUpdated({ ...server, invite_code: code });
+        setNote("New invite code created.");
+      },
+    });
   }
 
   function leave() {
-    if (!window.confirm(`Leave ${server.name}?`)) return;
-
-    void run(async () => {
-      await leaveServer(server.id, meId);
-      onLeft();
+    setConfirmation({
+      title: `Leave ${server.name}?`,
+      description: "You'll lose access to this server until you join again with an invite.",
+      confirmLabel: "Leave server",
+      tone: "danger",
+      action: async () => {
+        await leaveServer(server.id, meId);
+        onLeft();
+      },
     });
   }
 
   function removeServer() {
-    const typed = window.prompt(`Type "${server.name}" to delete this server and everything in it forever.`);
-    if (typed !== server.name) return;
-
-    void run(async () => {
-      await deleteServer(server.id);
-      onLeft();
+    setConfirmation({
+      title: "Delete this server forever?",
+      description: `This permanently deletes ${server.name}, its channels, messages, members and roles. This action cannot be undone.`,
+      confirmLabel: "Delete server",
+      tone: "danger",
+      requiredText: server.name,
+      action: async () => {
+        await deleteServer(server.id);
+        onLeft();
+      },
     });
   }
 
+  async function performConfirmation() {
+    if (!confirmation || busy) return;
+    setBusy(true);
+    setError("");
+    setNote("");
+
+    try {
+      await confirmation.action();
+      setConfirmation(null);
+    } catch (failure) {
+      setError(friendlyError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
+    <>
     <Sheet title={`${server.name} settings`} onClose={onClose} className="settings-sheet">
       {error && (
         <div className="banner banner-error" role="alert">
@@ -282,5 +328,18 @@ export function ServerSettings({
         </section>
       </div>
     </Sheet>
+    {confirmation && (
+      <ConfirmDialog
+        title={confirmation.title}
+        description={confirmation.description}
+        confirmLabel={confirmation.confirmLabel}
+        tone={confirmation.tone}
+        requiredText={confirmation.requiredText}
+        busy={busy}
+        onCancel={() => { if (!busy) setConfirmation(null); }}
+        onConfirm={() => void performConfirmation()}
+      />
+    )}
+    </>
   );
 }
