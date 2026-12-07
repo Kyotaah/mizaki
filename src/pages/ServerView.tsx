@@ -309,7 +309,6 @@ export function ServerView({ session }: { session: AppSession }) {
   function selectReaction(emoji: string) {
     if (reactionPickerMessageId === null) return;
     const messageId = reactionPickerMessageId;
-    setReactionPickerMessageId(null);
     void reactToMessage(messageId, emoji);
   }
 
