@@ -30,6 +30,26 @@ create trigger dm_messages_before_insert
   before insert on public.dm_messages
   for each row execute function public.dm_messages_before_insert();
 
+create or replace function public.dm_messages_before_update()
+returns trigger
+language plpgsql
+set search_path = public
+as $
+begin
+  if new.content is distinct from old.content then
+    new.edited_at := now();
+  else
+    new.edited_at := old.edited_at;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists dm_messages_before_update on public.dm_messages;
+create trigger dm_messages_before_update
+  before update on public.dm_messages
+  for each row execute function public.dm_messages_before_update();
+
 create table if not exists public.dm_message_reactions (
   id bigint generated always as identity primary key,
   message_id bigint not null references public.dm_messages(id) on delete cascade,
