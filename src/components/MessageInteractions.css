@@ -160,3 +160,15 @@
 :root[data-reduced-motion="true"] .message-hold-reactions,
 :root[data-reduced-motion="true"] .message-hold-actions,
 :root[data-reduced-motion="true"] .message-hold-spotlight { animation: none; }
+
+/* Keep mobile long-press inside MIZAKI instead of invoking text selection. */
+.message-interaction { outline: none; }
+.message-interaction:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 4px; }
+@media (pointer: coarse) {
+  .message-interaction .msg-text,
+  .message-interaction.dm-message p {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
