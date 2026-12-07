@@ -35,6 +35,7 @@ describe("ruleFor", () => {
     assert.equal(ruleFor("/api/roblox/verification/start").bucket, "verify");
     assert.equal(ruleFor("/api/achievements/check").bucket, "check");
     assert.equal(ruleFor("/api/roblox/user").bucket, "roblox");
+    assert.equal(ruleFor("/api/roblox/showcase/refresh").bucket, "showcase");
     assert.equal(ruleFor("/api/admin/members").bucket, "admin");
     assert.equal(ruleFor("/api/anything").bucket, "api");
   });

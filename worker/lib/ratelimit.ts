@@ -57,6 +57,7 @@ const RULES: Rule[] = [
   { prefix: "/api/link-preview", bucket: "preview", limit: 35, windowSeconds: 60 },
   { prefix: "/api/roblox/verification/", bucket: "verify", limit: 10, windowSeconds: 60 },
   { prefix: "/api/achievements/check", bucket: "check", limit: 8, windowSeconds: 60 },
+  { prefix: "/api/roblox/showcase/", bucket: "showcase", limit: 12, windowSeconds: 60 },
   { prefix: "/api/roblox/", bucket: "roblox", limit: 45, windowSeconds: 60 },
   { prefix: "/api/admin/", bucket: "admin", limit: 120, windowSeconds: 60 },
   { prefix: "/api/", bucket: "api", limit: 120, windowSeconds: 60 },

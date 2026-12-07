@@ -1,0 +1,195 @@
+/* ==========================================================================
+   Roblox showcase: Roblox badges, game badges, last played, and the Plus sign
+   ========================================================================== */
+
+/* The global rule makes svgs blocks. Marks sit inline beside text. */
+.mark { display: block; flex: none; }
+
+/* ---------- Shelves ---------- */
+
+/* A grid item will not shrink below its content unless told to, and a rail of badges is wide. */
+.stack > section { min-width: 0; }
+
+.shelf-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 20px;
+}
+
+.shelf-count {
+  margin-left: 4px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.shelf-more {
+  flex: none;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 0 8px;
+  border: 0;
+  background: none;
+  color: var(--tint-text);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.006em;
+  transition: opacity var(--t-fast);
+}
+
+.shelf-more:active { opacity: 0.5; transition-duration: 60ms; }
+
+/* The panel clips the rail, so a badge never pokes past the rounded corner. */
+.shelf { overflow: hidden; }
+
+.shelf-list {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 16px 12px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.shelf-list::-webkit-scrollbar { display: none; }
+.shelf-list > li { flex: none; scroll-snap-align: start; }
+
+/* The one entrance on this page: badges settle into place left to right. */
+.shelf-list > li .badge-art {
+  animation: badge-in 0.55s var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 38ms);
+}
+
+@keyframes badge-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+
+.badge-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  width: 84px;
+  padding: 4px 0 2px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: inherit;
+  transition: transform var(--t-slow) var(--spring-gentle);
+}
+
+.badge-tile:active { transform: scale(0.93); transition-duration: 80ms; }
+
+@media (hover: hover) {
+  .badge-tile:hover .badge-art { transform: translateY(-2px); }
+}
+
+.badge-label {
+  display: -webkit-box;
+  max-width: 84px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 550;
+  text-align: center;
+  color: var(--soft);
+  overflow-wrap: break-word;
+}
+
+/* ---------- Badge art: a soft glass tile, like the avatar decorations ---------- */
+
+.badge-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 23%;
+  color: var(--tint-text);
+  background:
+    radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 60%),
+    var(--fill);
+  box-shadow: inset 0 0 0 0.5px var(--line), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform var(--t-slow) var(--spring-gentle);
+}
+
+/* A single soft highlight across the top, the same finish as the decorations. */
+.badge-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 38%);
+  pointer-events: none;
+}
+
+.badge-art.sm { width: 40px; height: 40px; }
+.badge-art.md { width: 64px; height: 64px; }
+.badge-art.lg { width: 56px; height: 56px; }
+.badge-art.xl { width: 112px; height: 112px; }
+
+.badge-art img { width: 100%; height: 100%; object-fit: cover; }
+
+.badge-more .badge-art { color: var(--muted); background: var(--fill); }
+
+/* ---------- Empty and loading ---------- */
+
+.shelf-note { display: grid; gap: 3px; padding: 18px 16px; }
+.shelf-note b { font-size: 15px; font-weight: 600; letter-spacing: -0.011em; }
+.shelf-note span { font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+
+.shelf-skeleton { display: flex; gap: 12px; padding: 16px; overflow: hidden; }
+.shelf-skeleton i { display: block; flex: none; width: 64px; height: 92px; border-radius: 18px; }
+
+/* ---------- Detail sheet ---------- */
+
+.badge-detail { display: grid; justify-items: center; gap: 10px; padding: 10px 0 6px; text-align: center; }
+.badge-detail .badge-art { margin-bottom: 6px; }
+.badge-detail h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.badge-detail p { max-width: 36ch; font-size: 15.5px; line-height: 1.45; color: var(--soft); }
+.badge-when { font-size: 13.5px; color: var(--muted); }
+.badge-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
+
+.badge-row { --row-inset: 70px; }
+.badge-row .row-title { overflow-wrap: anywhere; }
+
+/* ---------- Last played ---------- */
+
+.last-game .row-title { overflow-wrap: anywhere; }
+.last-game .row-sub { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* ---------- Plus sign ---------- */
+
+.plus-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px 0 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--yellow) 20%, transparent);
+  color: var(--yellow);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  line-height: 1;
+}
+
+/* Beats ".roblox-linked span", which greys out secondary text in that card. */
+.roblox-linked b span.plus-pill { font-size: 12.5px; color: var(--yellow); }
+
+:root[data-theme="light"] .plus-pill,
+:root[data-theme="light"] .roblox-linked b span.plus-pill { color: #8a5a00; }
+
+/* A tile that only frames a mark that already has its own colour. */
+.tile.tile-clear { background: none; box-shadow: none; }

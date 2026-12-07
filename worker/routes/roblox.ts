@@ -4,6 +4,7 @@ import { json, jsonError, methodNotAllowed, readJson } from "../lib/http.ts";
 import { findRobloxUser, getRobloxProfile } from "../lib/roblox.ts";
 import { authenticate, supabaseRequest } from "../lib/supabase.ts";
 import { VERIFICATION_CODE_REGEX, validUsername } from "../lib/validation.ts";
+import { refreshShowcase } from "./showcase.ts";
 
 const FETCH_TIMEOUT_MS = 8_000;
 const VERIFICATION_MINUTES = 5;
@@ -456,6 +457,11 @@ export async function handleRoblox(
   if (pathname === "/api/roblox/accounts/main") {
     if (request.method !== "POST") return methodNotAllowed();
     return promoteAltAccount(request, env);
+  }
+
+  if (pathname === "/api/roblox/showcase/refresh") {
+    if (request.method !== "POST") return methodNotAllowed();
+    return refreshShowcase(request, env);
   }
 
   if (pathname === "/api/roblox/verification/start") {
