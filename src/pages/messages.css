@@ -162,17 +162,30 @@
 .dm-welcome h2 { color: var(--label); font-size: 19px; font-weight: 650; }
 .dm-welcome p { color: var(--muted); font-size: 13px; }
 @media (max-width: 760px) {
-  .dm-layout { display: block; height: calc(100dvh - 210px); min-height: 420px; border-radius: 20px; }
+  /*
+   * The page title and floating tab bar sit outside this panel. A viewport-minus-
+   * 210px height made the composer extend underneath the fixed tab bar on phones.
+   * Reserve room for both, and let the message list absorb the remaining space.
+   */
+  .dm-layout {
+    display: block;
+    height: clamp(340px, min(58dvh, calc(100dvh - 390px)), 540px);
+    min-height: 0;
+    border-radius: 20px;
+  }
+  @supports not (height: 1dvh) {
+    .dm-layout { height: clamp(340px, min(58vh, calc(100vh - 390px)), 540px); }
+  }
   .dm-sidebar { height: 100%; border-right: 0; }
   .dm-sidebar-hidden { display: none; }
-  .dm-chat { display: none; height: 100%; }
+  .dm-chat { display: none; height: 100%; min-height: 0; }
   .dm-chat-active { display: flex; }
   .dm-back {
     display: inline-flex; align-items: center; justify-content: center;
     width: 36px; height: 36px; border-radius: 50%;
   }
-  .dm-head { min-height: 60px; padding: 10px 12px; }
-  .dm-message-list { padding: 12px; }
-  .dm-composer { padding: 10px; }
+  .dm-head { min-height: 60px; padding: 10px 12px; flex: none; }
+  .dm-message-list { min-height: 0; padding: 12px; }
+  .dm-composer { padding: 10px; flex: none; }
   .dm-message { max-width: 88%; }
 }
