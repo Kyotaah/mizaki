@@ -666,3 +666,15 @@ button.member-row[aria-expanded="true"] { background: var(--fill); }
 
 .msg-group > .msg-profile-avatar { margin-top: 22px; }
 .msg-group.mine > .msg-profile-avatar { display: none; }
+
+
+/* Reaction chips must not reposition the message bubble when they grow. */
+.msg-line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: fit-content;
+}
+.msg-group.mine .msg-line { align-items: flex-end; }
+.msg-line .msg-reactions { width: 100%; }
+.msg-group.mine .msg-line .msg-reactions { justify-content: flex-end; }
