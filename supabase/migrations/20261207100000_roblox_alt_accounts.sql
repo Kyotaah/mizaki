@@ -35,6 +35,7 @@ create index if not exists roblox_alt_accounts_user_idx
 alter table public.roblox_alt_accounts enable row level security;
 revoke all on table public.roblox_alt_accounts from anon, authenticated;
 grant select on table public.roblox_alt_accounts to anon, authenticated;
+grant all on table public.roblox_alt_accounts to service_role;
 drop policy if exists "Public can view verified Roblox alt accounts" on public.roblox_alt_accounts;
 create policy "Public can view verified Roblox alt accounts"
   on public.roblox_alt_accounts for select to anon, authenticated using (true);
