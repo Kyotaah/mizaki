@@ -429,8 +429,8 @@ export function RobloxConnect() {
                 <div className="group verify-card">
                   <p className="verify-intro">Choose whether this verified Roblox account should be your main or an alternative. Add the private code to its Roblox profile description, then confirm ownership.</p>
                   <div className="auth-actions">
-                    <button type="button" className={accountType === "main" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("main")} disabled={busy}>Add as Main</button>
-                    <button type="button" className={accountType === "alt" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("alt")} disabled={busy || !linked}>Add as Alt</button>
+                    <button type="button" className={accountType === "main" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("main")} disabled={busy || Boolean(code)}>Add as Main</button>
+                    <button type="button" className={accountType === "alt" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("alt")} disabled={busy || Boolean(code) || !linked}>Add as Alt</button>
                   </div>
 
                   {!code ? (
