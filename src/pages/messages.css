@@ -282,3 +282,8 @@
 .dm-message.mine { align-items: flex-end; }
 .dm-message .message-reactions { width: 100%; }
 .dm-message.mine .message-reactions { justify-content: flex-end; }
+
+
+.dm-message-text { min-width: 0; width: 100%; margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.dm-message-text .smart-message-content { gap: 8px; }
+.dm-message-text .smart-message-text { white-space: pre-wrap; }

@@ -13,6 +13,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmojiPicker } from "../components/EmojiPicker";
 import { MessageInteractions, type MessageAction } from "../components/MessageInteractions";
+import { SmartMessageContent } from "../components/SmartMessageContent";
 import "./messages.css";
 
 export function Messages({ session }: { session: AppSession }) {
@@ -395,7 +396,7 @@ export function Messages({ session }: { session: AppSession }) {
                           </div>
                         </form>
                       ) : (
-                        <p>{message.content}{message.edited_at && <small className="msg-edited"> (edited)</small>}</p>
+                        <div className="dm-message-text"><SmartMessageContent content={message.content} />{message.edited_at && <small className="msg-edited"> (edited)</small>}</div>
                       )}
 
                       {!editing && (

@@ -30,7 +30,6 @@ import {
   removeMember,
   sendMessage,
   setMemberRole,
-  splitLinks,
   subscribeToChannel,
   subscribeToReactions,
   toggleMessageReaction,
@@ -48,6 +47,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { MenuSelect } from "../components/MenuSelect";
 import { EmojiPicker } from "../components/EmojiPicker";
 import { MessageInteractions, type MessageAction } from "../components/MessageInteractions";
+import { SmartMessageContent } from "../components/SmartMessageContent";
 
 type Permission =
   | "can_manage_channels"
@@ -69,18 +69,6 @@ function mergeMessages(current: MessageRow[], incoming: MessageRow[]): MessageRo
   for (const message of current) byId.set(message.id, message);
   for (const message of incoming) byId.set(message.id, message);
   return [...byId.values()].sort((a, b) => a.id - b.id);
-}
-
-function renderContent(text: string) {
-  return splitLinks(text).map((part, index) =>
-    part.href ? (
-      <a key={index} href={part.href} target="_blank" rel="noopener noreferrer nofollow">
-        {part.text}
-      </a>
-    ) : (
-      <span key={index}>{part.text}</span>
-    )
-  );
 }
 
 export function ServerView({ session }: { session: AppSession }) {
@@ -830,10 +818,10 @@ export function ServerView({ session }: { session: AppSession }) {
                               </div>
                             </form>
                           ) : (
-                            <p className="msg-text">
-                              {renderContent(message.content)}
+                            <div className="msg-text">
+                              <SmartMessageContent content={message.content} />
                               {message.edited_at && <small className="msg-edited"> (edited)</small>}
-                            </p>
+                            </div>
                           )}
 
                           {!editing && (
