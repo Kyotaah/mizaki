@@ -27,6 +27,10 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const canConfirm = !busy && (!requiredText || typed === requiredText);
+  const busyRef = useRef(busy);
+  const onCancelRef = useRef(onCancel);
+  busyRef.current = busy;
+  onCancelRef.current = onCancel;
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -37,7 +41,7 @@ export function ConfirmDialog({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        if (!busy) onCancel();
+        if (!busyRef.current) onCancelRef.current();
         return;
       }
       if (event.key !== "Tab" || !dialogRef.current) return;
@@ -62,12 +66,12 @@ export function ConfirmDialog({
       document.documentElement.classList.remove("has-confirm-dialog");
       previousFocus?.focus({ preventScroll: true });
     };
-  }, [busy, onCancel, requiredText]);
+  }, [requiredText]);
 
   return (
     <div
       className="mizaki-dialog-scrim"
-      onMouseDown={(event) => {
+      onClick={(event) => {
         if (event.target === event.currentTarget && !busy) onCancel();
       }}
     >

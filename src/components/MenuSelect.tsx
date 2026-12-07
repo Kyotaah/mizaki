@@ -82,13 +82,6 @@ export function MenuSelect({ label, value, options, onChange }: MenuSelectProps)
                 onChange(option.value);
                 setOpen(false);
               }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  onChange(option.value);
-                  setOpen(false);
-                }
-              }}
             >
               <span>{option.label}</span>
               {option.value === value && <Check size={16} aria-hidden="true" />}
