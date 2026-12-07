@@ -115,10 +115,17 @@ export function Messages({ session }: { session: AppSession }) {
           {threads.length === 0 ? <p className="dm-muted">No conversations yet. Start one above.</p> : (
             <div className="dm-thread-list">
               {threads.map((thread) => (
-                <Link key={thread.id} to={"/messages/" + thread.id} className={"dm-thread " + (thread.id === conversationId ? "active" : "")}>
-                  <Avatar name={thread.person.display_name || thread.person.username} src={thread.person.avatar_url} size={42} />
-                  <span><b>{thread.person.display_name || thread.person.username}</b><small>{thread.latest_message?.content ?? "Start a conversation"}</small></span>
-                </Link>
+                <div key={thread.id} className={"dm-thread " + (thread.id === conversationId ? "active" : "")}>
+                  <Link className="dm-thread-avatar" to={`/u/${encodeURIComponent(thread.person.username)}`}
+                    aria-label={`View ${thread.person.display_name || thread.person.username}'s profile`}>
+                    <Avatar name={thread.person.display_name || thread.person.username} src={thread.person.avatar_url}
+                      size={42} decoration={thread.person.decoration_id} />
+                  </Link>
+                  <Link className="dm-thread-conversation" to={"/messages/" + thread.id}>
+                    <b>{thread.person.display_name || thread.person.username}</b>
+                    <small>{thread.latest_message?.content ?? "Start a conversation"}</small>
+                  </Link>
+                </div>
               ))}
             </div>
           )}
@@ -130,8 +137,11 @@ export function Messages({ session }: { session: AppSession }) {
             <>
               <header className="dm-head">
                 <Link to="/messages" className="dm-back" aria-label="Back to conversations"><ArrowLeft size={19} /></Link>
-                <Avatar name={active.person.display_name || active.person.username} src={active.person.avatar_url} size={38} />
-                <div><b>{active.person.display_name || active.person.username}</b><small>@{active.person.username}</small></div>
+                <Link className="dm-head-profile" to={`/u/${encodeURIComponent(active.person.username)}`}>
+                  <Avatar name={active.person.display_name || active.person.username} src={active.person.avatar_url}
+                    size={38} decoration={active.person.decoration_id} />
+                  <span><b>{active.person.display_name || active.person.username}</b><small>@{active.person.username}</small></span>
+                </Link>
               </header>
               <div className="dm-message-list" ref={scrollRef} role="log" aria-live="polite">
                 {messages.length === 0 ? <div className="dm-welcome"><Mail size={28} /><p>Say hello to @{active.person.username}.</p></div> : messages.map((message) => (
