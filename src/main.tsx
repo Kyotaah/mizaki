@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { BrowserIndependence } from "./components/BrowserIndependence";
 import { applySavedTheme } from "./lib/theme";
 import "./styles/tokens.css";
 import "./styles/components.css";
@@ -11,6 +12,7 @@ import "./styles/shell.css";
 import "./styles/pages.css";
 import "./styles/chat.css";
 import "./styles/decorations.css";
+import "./styles/browser-independence.css";
 import "./styles/shop.css";
 
 applySavedTheme();
@@ -18,6 +20,7 @@ applySavedTheme();
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>
+      <BrowserIndependence />
       <BrowserRouter>
         <App />
       </BrowserRouter>
