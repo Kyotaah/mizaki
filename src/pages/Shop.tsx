@@ -48,6 +48,8 @@ export function Shop({ session }: { session: AppSession }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [toast, setToast] = useState("");
+  const [toastClosing, setToastClosing] = useState(false);
+  const toastCloseTimer = useRef<number | null>(null);
   const [activity, setActivity] = useState<LedgerEntry[] | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
 
@@ -57,9 +59,27 @@ export function Shop({ session }: { session: AppSession }) {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(""), 2600);
-    return () => window.clearTimeout(timer);
+    setToastClosing(false);
+    const timer = window.setTimeout(() => {
+      setToastClosing(true);
+      toastCloseTimer.current = window.setTimeout(() => {
+        setToast("");
+        setToastClosing(false);
+        toastCloseTimer.current = null;
+      }, 180);
+    }, 2600);
+    return () => {
+      window.clearTimeout(timer);
+      if (toastCloseTimer.current !== null) {
+        window.clearTimeout(toastCloseTimer.current);
+        toastCloseTimer.current = null;
+      }
+    };
   }, [toast]);
+
+  useEffect(() => () => {
+    if (toastCloseTimer.current !== null) window.clearTimeout(toastCloseTimer.current);
+  }, []);
 
   // Prices, what the member owns, and what they are wearing.
   useEffect(() => {
@@ -427,7 +447,7 @@ export function Shop({ session }: { session: AppSession }) {
       )}
 
       {toast && (
-        <div className="toast" role="status">
+        <div className={`toast ${toastClosing ? "is-closing" : ""}`} role="status">
           {toast}
         </div>
       )}
