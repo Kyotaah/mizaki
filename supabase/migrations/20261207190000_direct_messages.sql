@@ -4,7 +4,7 @@ begin;
 create table if not exists public.dm_conversations (
   id uuid primary key default gen_random_uuid(),
   created_by uuid not null references auth.users(id) on delete cascade,
-  is_group boolean not null default false check (is_group = false),
+  is_group boolean not null default false,
   created_at timestamptz not null default now()
 );
 create table if not exists public.dm_participants (
