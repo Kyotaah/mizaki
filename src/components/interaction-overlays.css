@@ -13,7 +13,14 @@
   background: var(--scrim);
   -webkit-backdrop-filter: blur(5px) saturate(135%);
   backdrop-filter: blur(5px) saturate(135%);
+  opacity: 1;
+  transition: opacity 220ms ease;
   animation: fade-in var(--t-base) ease-out both;
+}
+.mizaki-dialog-scrim.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
 }
 
 .mizaki-dialog {
@@ -27,7 +34,14 @@
   -webkit-backdrop-filter: saturate(180%) blur(30px);
   backdrop-filter: saturate(180%) blur(30px);
   box-shadow: var(--shadow-float), var(--highlight);
+  transition: opacity 220ms ease, transform 220ms var(--ease);
   animation: sheet-up var(--t-slow) var(--spring-gentle) both;
+}
+.mizaki-dialog.is-closing {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0) scale(.985);
+  pointer-events: none;
+  animation: none;
 }
 
 :root[data-theme="light"] .mizaki-dialog { background: rgba(255,255,255,.94); }
@@ -105,6 +119,7 @@
     border-radius: 26px;
     animation: pop-in var(--t-base) var(--ease-out) both;
   }
+  .mizaki-dialog.is-closing { transform: translate3d(0, 12px, 0) scale(.985); }
 }
 
 .menu-select { position: relative; min-width: 0; width: 100%; }
@@ -144,7 +159,15 @@
   -webkit-backdrop-filter: saturate(180%) blur(26px);
   backdrop-filter: saturate(180%) blur(26px);
   box-shadow: var(--shadow-float), var(--highlight);
+  transform-origin: top center;
+  transition: opacity 170ms ease, transform 170ms var(--ease);
   animation: pop-in var(--t-fast) var(--ease-out) both;
+}
+.menu-select-popover.is-closing {
+  opacity: 0;
+  transform: translateY(-5px) scale(.98);
+  pointer-events: none;
+  animation: none;
 }
 .menu-select-option {
   min-height: 40px;
