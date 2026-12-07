@@ -262,3 +262,12 @@
     overflow-anchor: auto;
   }
 }
+
+
+/* Direct-message editing and reply context. */
+.dm-edit-form { display: grid; gap: 8px; width: min(78vw, 480px); }
+.dm-edit-form .edit-input { width: 100%; min-height: 66px; padding: 9px 11px; border-radius: 12px; background: var(--fill); color: var(--label); }
+.dm-message .message-reply-preview { width: 100%; }
+.dm-message .message-reactions { margin-top: 8px; }
+.dm-message .message-reaction { min-height: 28px; padding: 2px 8px; }
+.dm-message .message-interaction-trigger { top: -10px; right: 5px; }
