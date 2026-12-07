@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal, Plus } from "lucide-react";
 import "./MessageInteractions.css";
@@ -41,6 +41,9 @@ export function MessageInteractions({
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const closeTimer = useRef<number | null>(null);
   const [layout, setLayout] = useState<InteractionLayout | null>(null);
   const timer = useRef<number | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -54,12 +57,23 @@ export function MessageInteractions({
     start.current = null;
   }
 
-  function dismiss() {
-    setOpen(false);
-    setLayout(null);
-  }
+  const dismiss = useCallback(() => {
+    if (!open || closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => {
+      setOpen(false);
+      setLayout(null);
+      setClosing(false);
+      closingRef.current = false;
+      closeTimer.current = null;
+    }, 180);
+  }, [open]);
 
   function showInteraction() {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+    closingRef.current = false;
+    setClosing(false);
     const root = rootRef.current;
     if (!root) return;
 
@@ -162,15 +176,13 @@ export function MessageInteractions({
 
   useEffect(() => () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
   }, []);
 
   useEffect(() => {
     if (!open) return;
 
-    const close = () => {
-      setOpen(false);
-      setLayout(null);
-    };
+    const close = () => dismiss();
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
     };
@@ -183,7 +195,7 @@ export function MessageInteractions({
       window.removeEventListener("scroll", closeOnScroll, true);
       window.removeEventListener("resize", closeOnScroll);
     };
-  }, [open]);
+  }, [open, dismiss]);
 
   const reactAction = actions.find((action) => action.id === "react");
 
@@ -219,8 +231,11 @@ export function MessageInteractions({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => {
-          if (open) dismiss();
-          else showInteraction();
+          if (open) {
+            if (!closing) dismiss();
+          } else {
+            showInteraction();
+          }
         }}
       >
         <MoreHorizontal size={17} />
@@ -230,12 +245,12 @@ export function MessageInteractions({
         <>
           <button
             type="button"
-            className="message-hold-dismiss"
+            className={`message-hold-dismiss ${closing ? "is-closing" : ""}`}
             aria-label="Close message actions"
             onClick={dismiss}
           />
           <div
-            className="message-hold-spotlight"
+            className={`message-hold-spotlight ${closing ? "is-closing" : ""}`}
             style={{
               left: layout.spotlight.left,
               top: layout.spotlight.top,
@@ -245,7 +260,7 @@ export function MessageInteractions({
             aria-hidden="true"
           />
           <div
-            className="message-hold-reactions"
+            className={`message-hold-reactions ${closing ? "is-closing" : ""}`}
             style={{ left: layout.reaction.left, top: layout.reaction.top }}
             aria-label="Quick reactions"
           >
@@ -276,7 +291,7 @@ export function MessageInteractions({
             </button>
           </div>
           <div
-            className="message-hold-actions"
+            className={`message-hold-actions ${closing ? "is-closing" : ""}`}
             style={{ left: layout.actions.left, top: layout.actions.top }}
             role="menu"
             aria-label="Message actions"
