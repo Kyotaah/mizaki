@@ -11,9 +11,9 @@ describe("chat reactions and social navigation", () => {
     assert.match(server, /<EmojiPicker\b/);
     const interactions = read("../../src/components/MessageInteractions.tsx");
     assert.doesNotMatch(server, /msg-reaction-add/);
-    assert.match(server, /<MessageInteractions\\b/);
+    assert.match(server, /<MessageInteractions\b/);
     assert.match(interactions, /QUICK_REACTIONS/);
-    assert.match(interactions, /onReact\\(emoji\\)/);
+    assert.match(interactions, /onReact\(emoji\)/);
     assert.doesNotMatch(server, /const reactionOptions\s*=\s*\[/);
     assert.match(picker, /type="search"/);
     assert.match(picker, /emoji-picker-categories/);
