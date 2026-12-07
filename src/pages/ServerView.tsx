@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowUp, ArrowDown, ChevronLeft, Hash, Lock, Pencil, Plus, Settings as SettingsIcon, Trash2, UserMinus, Users, X } from "lucide-react";
+import { ArrowUp, ArrowDown, ChevronDown, ChevronLeft, Hash, Lock, Pencil, Plus, Settings as SettingsIcon, Trash2, UserMinus, Users, X } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { hasSupabaseConfig } from "../lib/supabase";
 import {
@@ -46,6 +46,7 @@ import { Avatar } from "../components/Avatar";
 import { ServerSettings } from "../components/ServerSettings";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { MenuSelect } from "../components/MenuSelect";
+import { EmojiPicker } from "../components/EmojiPicker";
 
 type Permission =
   | "can_manage_channels"
@@ -96,6 +97,7 @@ export function ServerView({ session }: { session: AppSession }) {
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [reactions, setReactions] = useState<ReactionRow[]>([]);
   const [reactionBusy, setReactionBusy] = useState<Set<string>>(() => new Set());
+  const [reactionPickerMessageId, setReactionPickerMessageId] = useState<number | null>(null);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -182,6 +184,7 @@ export function ServerView({ session }: { session: AppSession }) {
     setRoles([]);
     setMessages([]);
     setReactions([]);
+    setReactionPickerMessageId(null);
     setExpandedMember(null);
     setNavOpen(false);
     setMembersOpen(false);
@@ -285,7 +288,30 @@ export function ServerView({ session }: { session: AppSession }) {
     }
   }
 
-  const reactionOptions = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
+  const reactionSummary = useMemo(() => {
+    const byMessage = new Map<number, { emoji: string; userIds: string[] }[]>();
+    for (const reaction of reactions) {
+      const entries = byMessage.get(reaction.message_id) ?? [];
+      const existing = entries.find((entry) => entry.emoji === reaction.emoji);
+      if (existing) {
+        if (!existing.userIds.includes(reaction.user_id)) existing.userIds.push(reaction.user_id);
+      } else {
+        entries.push({ emoji: reaction.emoji, userIds: [reaction.user_id] });
+      }
+      byMessage.set(reaction.message_id, entries);
+    }
+    for (const entries of byMessage.values()) {
+      entries.sort((a, b) => b.userIds.length - a.userIds.length || a.emoji.localeCompare(b.emoji));
+    }
+    return byMessage;
+  }, [reactions]);
+
+  function selectReaction(emoji: string) {
+    if (reactionPickerMessageId === null) return;
+    const messageId = reactionPickerMessageId;
+    setReactionPickerMessageId(null);
+    void reactToMessage(messageId, emoji);
+  }
 
   useLayoutEffect(() => {
     const element = scrollerRef.current;
@@ -664,6 +690,7 @@ export function ServerView({ session }: { session: AppSession }) {
           {groups.map((group) => {
             const person = people[group.authorId];
             const color = roleColorOf(group.authorId);
+            const authorProfileUrl = person?.username ? `/u/${encodeURIComponent(person.username)}` : null;
 
             return (
               <div key={group.key}>
@@ -674,10 +701,22 @@ export function ServerView({ session }: { session: AppSession }) {
                 )}
 
                 <article className={`msg-group ${group.authorId === me ? "mine" : ""}`}>
-                  <Avatar name={nameOf(group.authorId)} src={person?.avatar_url} size={38} decoration={person?.decoration_id} />
+                  {authorProfileUrl ? (
+                    <Link className="msg-profile-avatar" to={authorProfileUrl} aria-label={`View ${nameOf(group.authorId)}'s profile`}>
+                      <Avatar name={nameOf(group.authorId)} src={person?.avatar_url} size={38} decoration={person?.decoration_id} />
+                    </Link>
+                  ) : (
+                    <Avatar name={nameOf(group.authorId)} src={person?.avatar_url} size={38} decoration={person?.decoration_id} />
+                  )}
                   <div className="msg-body">
                     <header className="msg-meta">
-                      <strong style={color ? { color } : undefined}>{nameOf(group.authorId)}</strong>
+                      {authorProfileUrl ? (
+                        <Link className="msg-author-link" to={authorProfileUrl}>
+                          <strong style={color ? { color } : undefined}>{nameOf(group.authorId)}</strong>
+                        </Link>
+                      ) : (
+                        <strong style={color ? { color } : undefined}>{nameOf(group.authorId)}</strong>
+                      )}
                       <time dateTime={group.messages[0].created_at}>{formatClock(group.messages[0].created_at)}</time>
                     </header>
 
@@ -735,24 +774,28 @@ export function ServerView({ session }: { session: AppSession }) {
 
                           {!editing && (
                             <div className="msg-reactions" onClick={(event) => event.stopPropagation()}>
-                              {reactionOptions.map((emoji) => {
-                                const matching = reactions.filter((item) => item.message_id === message.id && item.emoji === emoji);
-                                const selected = matching.some((item) => item.user_id === me);
+                              {(reactionSummary.get(message.id) ?? []).map((reaction) => {
+                                const selected = reaction.userIds.includes(me);
                                 return (
                                   <button
-                                    key={emoji}
+                                    key={reaction.emoji}
                                     type="button"
                                     className={`msg-reaction ${selected ? "selected" : ""}`}
-                                    aria-label={`${emoji} reaction, ${matching.length} people`}
+                                    aria-label={`${reaction.emoji} reaction, ${reaction.userIds.length} people`}
                                     aria-pressed={selected}
-                                    disabled={reactionBusy.has(`${message.id}:${emoji}`)}
-                                    onClick={() => void reactToMessage(message.id, emoji)}
+                                    disabled={reactionBusy.has(`${message.id}:${reaction.emoji}`)}
+                                    onClick={() => void reactToMessage(message.id, reaction.emoji)}
                                   >
-                                    <span>{emoji}</span>
-                                    {matching.length > 0 && <small>{matching.length}</small>}
+                                    <span>{reaction.emoji}</span>
+                                    <small>{reaction.userIds.length}</small>
                                   </button>
                                 );
                               })}
+                              <button type="button" className="msg-reaction msg-reaction-add"
+                                aria-label="Add reaction" title="Add reaction"
+                                onClick={() => setReactionPickerMessageId(message.id)}>
+                                <Plus size={14} />
+                              </button>
                             </div>
                           )}
 
@@ -849,6 +892,7 @@ export function ServerView({ session }: { session: AppSession }) {
             const canKick = can("can_manage_members") && reachable;
             const expandable = canAssign || canKick;
             const expanded = expandedMember === member.user_id;
+            const profileUrl = person?.username ? `/u/${encodeURIComponent(person.username)}` : null;
             const rowContent = (
               <>
                 <Avatar name={nameOf(member.user_id)} src={person?.avatar_url} size={32} decoration={person?.decoration_id} />
@@ -861,17 +905,22 @@ export function ServerView({ session }: { session: AppSession }) {
 
             return (
               <li key={member.user_id} className="member-item">
-                {expandable ? (
-                  <button
-                    className="member-row"
-                    onClick={() => setExpandedMember(expanded ? null : member.user_id)}
-                    aria-expanded={expanded}
-                  >
-                    {rowContent}
-                  </button>
-                ) : (
-                  <div className="member-row">{rowContent}</div>
-                )}
+                <div className={`member-row ${expanded ? "expanded" : ""}`}>
+                  {profileUrl ? (
+                    <Link className="member-profile-link" to={profileUrl} aria-label={`View ${nameOf(member.user_id)}'s profile`}>
+                      {rowContent}
+                    </Link>
+                  ) : (
+                    <div className="member-profile-link">{rowContent}</div>
+                  )}
+                  {expandable && (
+                    <button type="button" className="member-manage-toggle"
+                      onClick={() => setExpandedMember(expanded ? null : member.user_id)}
+                      aria-expanded={expanded} aria-label={`Manage ${nameOf(member.user_id)}`}>
+                      <ChevronDown size={16} />
+                    </button>
+                  )}
+                </div>
 
                 {expanded && (
                   <div className="member-tools">
@@ -898,6 +947,10 @@ export function ServerView({ session }: { session: AppSession }) {
           })}
         </ul>
       </aside>
+
+      {reactionPickerMessageId !== null && (
+        <EmojiPicker onClose={() => setReactionPickerMessageId(null)} onSelect={selectReaction} />
+      )}
 
       {confirmation && (
         <ConfirmDialog
