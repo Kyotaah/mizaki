@@ -144,32 +144,82 @@ function CustomDropdown({
   placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const closeTimer = useRef<number | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const selected = options.find((option) => option.value === value);
 
+  function closeMenu(restoreFocus = false) {
+    if (!open || closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true });
+    closeTimer.current = window.setTimeout(() => {
+      setOpen(false);
+      setClosing(false);
+      closingRef.current = false;
+      closeTimer.current = null;
+    }, 170);
+  }
+
+  function openMenu() {
+    closingRef.current = false;
+    setClosing(false);
+    setOpen(true);
+  }
+
+  useEffect(() => () => {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) closeMenu();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeMenu(true);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   return (
-    <div className="admin-dropdown">
+    <div className="admin-dropdown" ref={rootRef}>
       <button
+        ref={triggerRef}
         type="button"
         className="admin-dropdown-trigger"
         aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open && !closing}
+        onClick={() => open ? closeMenu(true) : openMenu()}
       >
         <span>{selected?.label || placeholder || "Choose an option..."}</span>
         <ChevronDown size={15} />
       </button>
       {open && (
-        <div className="admin-dropdown-menu" role="listbox">
+        <div
+          className={`admin-dropdown-menu ${closing ? "is-closing" : ""}`}
+          role="listbox"
+          aria-hidden={closing}
+        >
           {options.map((option) => (
             <button
               type="button"
+              disabled={closing}
               role="option"
               aria-selected={value === option.value}
               className={`admin-dropdown-option ${value === option.value ? "selected" : ""}`}
               key={option.value}
               onClick={() => {
                 onChange(option.value);
-                setOpen(false);
+                closeMenu(true);
               }}
             >
               {option.label}
@@ -198,6 +248,8 @@ export function Admin() {
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [pendingArchive, setPendingArchive] = useState<Achievement | null>(null);
+  const [archiveClosing, setArchiveClosing] = useState(false);
+  const archiveCloseTimer = useRef<number | null>(null);
   const [archiving, setArchiving] = useState(false);
 
   const [editing, setEditing] = useState<Achievement | null>(null);
@@ -266,6 +318,10 @@ export function Admin() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => () => {
+    if (archiveCloseTimer.current !== null) window.clearTimeout(archiveCloseTimer.current);
   }, []);
 
   useEffect(() => {
@@ -504,7 +560,19 @@ export function Admin() {
     }
   }
 
+  function closeArchivePrompt() {
+    if (!pendingArchive || archiveClosing) return;
+    setArchiveClosing(true);
+    archiveCloseTimer.current = window.setTimeout(() => {
+      setPendingArchive(null);
+      setArchiveClosing(false);
+      archiveCloseTimer.current = null;
+    }, 220);
+  }
+
   function archiveAchievement(item: Achievement) {
+    if (archiveCloseTimer.current !== null) window.clearTimeout(archiveCloseTimer.current);
+    setArchiveClosing(false);
     setPendingArchive(item);
   }
 
@@ -521,7 +589,7 @@ export function Admin() {
         method: "DELETE",
       });
 
-      setPendingArchive(null);
+      closeArchivePrompt();
       setNotice(`"${item.name}" has been archived.`);
       await loadAchievements();
     } catch (err) {
@@ -687,7 +755,7 @@ export function Admin() {
       )}
 
       {pendingArchive && (
-        <div className="admin-confirm-panel" role="alertdialog" aria-modal="true" aria-labelledby="archive-confirm-title">
+        <div className={`admin-confirm-panel ${archiveClosing ? "is-closing" : ""}`} role="alertdialog" aria-modal="true" aria-labelledby="archive-confirm-title">
           <div>
             <h2 id="archive-confirm-title">Archive achievement?</h2>
             <p>Archive "{pendingArchive.name}"? Existing earned achievements will be preserved.</p>
@@ -696,7 +764,7 @@ export function Admin() {
             <button className="admin-button danger" type="button" onClick={confirmArchiveAchievement} disabled={archiving}>
               <Trash2 size={14} /> {archiving ? "Archiving..." : "Yes, archive"}
             </button>
-            <button className="admin-button" type="button" onClick={() => setPendingArchive(null)} disabled={archiving}>
+            <button className="admin-button" type="button" onClick={closeArchivePrompt} disabled={archiving || archiveClosing}>
               Cancel
             </button>
           </div>
