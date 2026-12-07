@@ -482,6 +482,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
                   return status === "online" || status === "in_game" || status === "in_studio";
                 }).map((account) => {
                   const activity = robloxAltPresence[account.roblox_user_id];
+                  if (!activity) return null;
                   const statusLabel = activity.status === "in_game"
                     ? "Playing " + (activity.gameName || activity.lastLocation || "a Roblox experience")
                     : activity.status === "in_studio" ? "Creating in Roblox Studio" : "Online on Roblox";
