@@ -63,6 +63,19 @@ describe("handleLinkPreview", () => {
     assert.equal(response.status, 415);
   });
 
+
+  it("drops private-address images from untrusted page metadata", async () => {
+    const html = '<meta property="og:image" content="http://127.0.0.1/private.png">';
+    const response = await handleLinkPreview(
+      requestFor("https://example.com/post"),
+      new URL("https://mizaki.example/api/link-preview?url=https%3A%2F%2Fexample.com%2Fpost"),
+      async () => new Response(html, { headers: { "Content-Type": "text/html" } })
+    );
+    assert.equal(response.status, 200);
+    const data = await response.json() as { image?: string };
+    assert.equal(data.image, undefined);
+  });
+
   it("rejects non-GET methods", async () => {
     const response = await handleLinkPreview(
       requestFor("https://example.com", "POST"),
