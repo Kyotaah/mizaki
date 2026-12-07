@@ -24,6 +24,9 @@ export function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   const [typed, setTyped] = useState("");
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const closeTimer = useRef<number | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const canConfirm = !busy && (!requiredText || typed === requiredText);
@@ -31,6 +34,24 @@ export function ConfirmDialog({
   const onCancelRef = useRef(onCancel);
   busyRef.current = busy;
   onCancelRef.current = onCancel;
+
+  function requestClose() {
+    if (busyRef.current || closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => onCancelRef.current(), 220);
+  }
+
+  function handleConfirm() {
+    if (!canConfirm || closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    onConfirm();
+  }
+
+  useEffect(() => () => {
+    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
+  }, []);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -41,7 +62,7 @@ export function ConfirmDialog({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        if (!busyRef.current) onCancelRef.current();
+        requestClose();
         return;
       }
       if (event.key !== "Tab" || !dialogRef.current) return;
@@ -70,14 +91,15 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="mizaki-dialog-scrim"
+      className={`mizaki-dialog-scrim ${closing ? "is-closing" : ""}`}
+      aria-hidden={closing}
       onClick={(event) => {
-        if (event.target === event.currentTarget && !busy) onCancel();
+        if (event.target === event.currentTarget) requestClose();
       }}
     >
       <div
         ref={dialogRef}
-        className={`mizaki-dialog mizaki-dialog-${tone}`}
+        className={`mizaki-dialog mizaki-dialog-${tone} ${closing ? "is-closing" : ""}`}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="mizaki-dialog-title"
@@ -105,20 +127,20 @@ export function ConfirmDialog({
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
-              disabled={busy}
+              disabled={busy || closing}
             />
           </label>
         )}
 
         <div className="mizaki-dialog-actions">
-          <button type="button" className="mizaki-dialog-cancel" onClick={onCancel} disabled={busy}>
+          <button type="button" className="mizaki-dialog-cancel" onClick={requestClose} disabled={busy || closing}>
             Cancel
           </button>
           <button
             type="button"
             className={`mizaki-dialog-confirm ${tone === "danger" ? "is-danger" : "is-accent"}`}
-            onClick={onConfirm}
-            disabled={!canConfirm}
+            onClick={handleConfirm}
+            disabled={!canConfirm || closing}
           >
             {busy ? "Working…" : confirmLabel}
           </button>

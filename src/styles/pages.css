@@ -542,9 +542,14 @@
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   cursor: zoom-out;
+  transition: opacity 220ms ease;
   animation: fade-in 0.25s var(--ease) both;
 }
-
+.lightbox.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
+}
 .lightbox img {
   max-width: 100%;
   max-height: 82dvh;
@@ -552,7 +557,12 @@
   object-fit: contain;
   cursor: default;
   box-shadow: var(--shadow-float);
+  transition: opacity 220ms ease, transform 220ms var(--ease);
   animation: pop-in 0.5s var(--spring-gentle) both;
+}
+.lightbox.is-closing img {
+  opacity: 0;
+  transform: scale(.94);
 }
 
 .lightbox-close { position: absolute; top: calc(16px + var(--safe-top)); right: 16px; background: rgba(255, 255, 255, 0.16); color: #fff; }
