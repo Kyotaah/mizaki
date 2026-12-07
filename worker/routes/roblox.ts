@@ -353,7 +353,8 @@ async function getLinkedAccounts(request: Request, env: Env): Promise<Response> 
   if (!mainResponse.ok || !altResponse.ok) return jsonError("Could not load linked Roblox accounts.", 500);
   const mainRows = (await mainResponse.json()) as { roblox_user_id: number | null; roblox_username: string | null; roblox_verified_at: string | null }[];
   const alts = (await altResponse.json()) as unknown[];
-  return json({ main: mainRows[0] ?? null, alts });
+  const main = mainRows[0]?.roblox_user_id ? mainRows[0] : null;
+  return json({ main, alts });
 }
 
 async function removeAltAccount(request: Request, env: Env): Promise<Response> {
