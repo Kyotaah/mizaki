@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Award, ChevronRight, Gamepad2, House, LogOut, Mail, MessageCircle, Settings as SettingsIcon, ShoppingBag, Trophy, UserRound } from "lucide-react";
+import { Award, ChevronRight, Gamepad2, House, LogOut, Mail, MessageCircle, Settings as SettingsIcon, ShoppingBag, Trophy, UserRound, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { signOut } from "../lib/auth";
@@ -25,6 +25,7 @@ const navItems: NavItem[] = [
   { to: "/", label: "Home", icon: House, end: true, tile: "blue" },
   { to: "/servers", label: "Servers", icon: MessageCircle, tile: "indigo" },
   { to: "/messages", label: "Messages", icon: Mail, tile: "teal", sidebarOnly: true },
+  { to: "/friends", label: "Friends", icon: Users, tile: "indigo", sidebarOnly: true },
   { to: "/roblox", label: "Roblox", icon: Gamepad2, tile: "red" },
   { to: "/achievements", label: "Achievements", short: "Awards", icon: Trophy, tile: "orange" },
   { to: "/shop", label: "Shop", icon: ShoppingBag, tile: "yellow", sidebarOnly: true },
@@ -171,6 +172,11 @@ function ShellFrame({ session }: { session: AppSession }) {
           </div>
           <div className="stack-sm">
             <div className="group">
+              <Link to="/friends" className="row has-tile" onClick={() => setAccountOpen(false)}>
+                <span className="tile tile-indigo"><Users size={17} /></span>
+                <span className="row-body"><span className="row-title">Friends</span></span>
+                <ChevronRight size={16} className="row-chevron" />
+              </Link>
               <Link to="/messages" className="row has-tile" onClick={() => setAccountOpen(false)}>
                 <span className="tile tile-teal"><Mail size={17} /></span>
                 <span className="row-body"><span className="row-title">Messages</span></span>
