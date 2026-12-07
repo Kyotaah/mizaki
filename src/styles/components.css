@@ -557,7 +557,15 @@ button.chip:active { transform: scale(0.95); transition-duration: 80ms; }
   font-size: 14px;
   font-weight: 550;
   transform: translateX(-50%);
+  opacity: 1;
+  transition: opacity 180ms ease, transform 180ms var(--ease);
   animation: toast-in var(--t-slow) var(--spring-gentle) both;
+}
+.toast.is-closing {
+  opacity: 0;
+  transform: translate(-50%, 10px) scale(.97);
+  pointer-events: none;
+  animation: none;
 }
 
 @keyframes toast-in {
