@@ -1,14 +1,18 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Mail, Plus, Send } from "lucide-react";
+import { ArrowLeft, Copy, Mail, Pencil, Plus, Reply, Send, SmilePlus, Trash2, X } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { hasSupabaseConfig } from "../lib/supabase";
 import {
-  friendlyError, listDMThreads, loadDMMessages, sendDMMessage, startDirectMessage, subscribeToDM,
-  type DMMessageRow, type DMThread,
+  deleteDMMessage, editDMMessage, friendlyError, listDMThreads, loadDMMessages, loadDMReactions,
+  sendDMMessage, startDirectMessage, subscribeToDM, subscribeToDMReactions, toggleDMMessageReaction,
+  type DMMessageRow, type DMReactionRow, type DMThread,
 } from "../lib/chat";
 import { Avatar } from "../components/Avatar";
 import { PageHeader } from "../components/PageHeader";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EmojiPicker } from "../components/EmojiPicker";
+import { MessageInteractions, type MessageAction } from "../components/MessageInteractions";
 import "./messages.css";
 
 export function Messages({ session }: { session: AppSession }) {
@@ -16,6 +20,14 @@ export function Messages({ session }: { session: AppSession }) {
   const { conversationId = "" } = useParams<{ conversationId: string }>();
   const [threads, setThreads] = useState<DMThread[]>([]);
   const [messages, setMessages] = useState<DMMessageRow[]>([]);
+  const [reactions, setReactions] = useState<DMReactionRow[]>([]);
+  const [reactionBusy, setReactionBusy] = useState<Set<string>>(() => new Set());
+  const [reactionPickerMessageId, setReactionPickerMessageId] = useState<number | null>(null);
+  const [replyTarget, setReplyTarget] = useState<DMMessageRow | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editText, setEditText] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<DMMessageRow | null>(null);
+  const [messageBusy, setMessageBusy] = useState(false);
   const [username, setUsername] = useState("");
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
@@ -48,15 +60,33 @@ export function Messages({ session }: { session: AppSession }) {
   }, [refreshThreads, session.demo]);
 
   useEffect(() => {
-    if (!conversationId) { setMessages([]); return; }
+    if (!conversationId) {
+      setMessages([]);
+      setReactions([]);
+      setReplyTarget(null);
+      setEditingId(null);
+      setDeleteTarget(null);
+      setReactionPickerMessageId(null);
+      return;
+    }
     let cancelled = false;
+    setReplyTarget(null);
+    setEditingId(null);
+    setDeleteTarget(null);
+    setReactionPickerMessageId(null);
     const refresh = () => {
       if (document.visibilityState !== "visible") return;
       void loadDMMessages(conversationId).then((rows) => {
         if (cancelled) return;
         setMessages((current) => {
           const unchanged = current.length === rows.length
-            && current.every((item, index) => item.id === rows[index]?.id);
+            && current.every((item, index) => {
+              const next = rows[index];
+              return item.id === next?.id
+                && item.content === next.content
+                && item.edited_at === next.edited_at
+                && item.reply_to === next.reply_to;
+            });
           return unchanged ? current : rows;
         });
       }).catch((failure) => {
@@ -88,6 +118,46 @@ export function Messages({ session }: { session: AppSession }) {
   }, [conversationId, refreshThreads]);
 
   useEffect(() => {
+    if (!conversationId) {
+      setReactions([]);
+      return;
+    }
+    let cancelled = false;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      void loadDMReactions(conversationId)
+        .then((rows) => { if (!cancelled) setReactions(rows); })
+        .catch((failure) => { if (!cancelled) setError(friendlyError(failure)); });
+    };
+    refresh();
+    const unsubscribe = subscribeToDMReactions(conversationId, refresh);
+    const interval = window.setInterval(refresh, 12000);
+    const refreshWhenVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      unsubscribe();
+    };
+  }, [conversationId]);
+
+  const reactionSummary = useMemo(() => {
+    const grouped = new Map<number, { emoji: string; userIds: string[] }[]>();
+    for (const reaction of reactions) {
+      const entries = grouped.get(reaction.message_id) ?? [];
+      const existing = entries.find((entry) => entry.emoji === reaction.emoji);
+      if (existing) {
+        if (!existing.userIds.includes(reaction.user_id)) existing.userIds.push(reaction.user_id);
+      } else {
+        entries.push({ emoji: reaction.emoji, userIds: [reaction.user_id] });
+      }
+      grouped.set(reaction.message_id, entries);
+    }
+    return grouped;
+  }, [reactions]);
+
+  useEffect(() => {
     const element = scrollRef.current;
     if (element) element.scrollTop = element.scrollHeight;
   }, [messages]);
@@ -116,14 +186,76 @@ export function Messages({ session }: { session: AppSession }) {
     setBusy(true);
     setDraft("");
     try {
-      const message = await sendDMMessage(conversationId, me, content);
+      const message = await sendDMMessage(conversationId, me, content, replyTarget?.id ?? null);
       setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
+      setReplyTarget(null);
       void refreshThreads();
     } catch (failure) {
       setDraft(content);
       setError(friendlyError(failure));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function reactToMessage(messageId: number, emoji: string) {
+    const key = `${messageId}:${emoji}`;
+    if (reactionBusy.has(key)) return;
+    setReactionBusy((current) => new Set(current).add(key));
+    try {
+      await toggleDMMessageReaction(messageId, emoji);
+      setReactions(await loadDMReactions(conversationId));
+    } catch (failure) {
+      setError(friendlyError(failure));
+    } finally {
+      setReactionBusy((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      });
+    }
+  }
+
+  async function copyMessage(content: string) {
+    try {
+      await navigator.clipboard.writeText(content);
+    } catch {
+      setError("MIZAKI couldn't copy this message. Check your browser's clipboard permission.");
+    }
+  }
+
+  async function saveEdit(message: DMMessageRow) {
+    const content = editText.trim();
+    if (!content || content === message.content) {
+      setEditingId(null);
+      return;
+    }
+    setMessageBusy(true);
+    try {
+      const updated = await editDMMessage(message.id, content);
+      setMessages((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setEditingId(null);
+      setError("");
+    } catch (failure) {
+      setError(friendlyError(failure));
+    } finally {
+      setMessageBusy(false);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget || messageBusy) return;
+    const id = deleteTarget.id;
+    setMessageBusy(true);
+    try {
+      await deleteDMMessage(id);
+      setMessages((current) => current.filter((item) => item.id !== id));
+      setDeleteTarget(null);
+      setError("");
+    } catch (failure) {
+      setError(friendlyError(failure));
+    } finally {
+      setMessageBusy(false);
     }
   }
 
@@ -174,14 +306,138 @@ export function Messages({ session }: { session: AppSession }) {
                 </Link>
               </header>
               <div className="dm-message-list" ref={scrollRef} role="log" aria-live="polite">
-                {messages.length === 0 ? <div className="dm-welcome"><Mail size={28} /><p>Say hello to @{active.person.username}.</p></div> : messages.map((message) => (
-                  <div key={message.id} className={"dm-message " + (message.author_id === me ? "mine" : "")}>
-                    <p>{message.content}</p>
-                    <time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(message.created_at))}</time>
-                  </div>
-                ))}
+                {messages.length === 0 ? <div className="dm-welcome"><Mail size={28} /><p>Say hello to @{active.person.username}.</p></div> : messages.map((message) => {
+                  const mine = message.author_id === me;
+                  const editing = editingId === message.id;
+                  const repliedTo = message.reply_to === null
+                    ? null
+                    : messages.find((item) => item.id === message.reply_to);
+                  const actions: MessageAction[] = [
+                    {
+                      id: "reply",
+                      label: "Reply",
+                      icon: <Reply size={16} />,
+                      onSelect: () => setReplyTarget(message),
+                    },
+                    {
+                      id: "copy",
+                      label: "Copy message",
+                      icon: <Copy size={16} />,
+                      onSelect: () => void copyMessage(message.content),
+                    },
+                    {
+                      id: "react",
+                      label: "Add reaction",
+                      icon: <SmilePlus size={16} />,
+                      onSelect: () => setReactionPickerMessageId(message.id),
+                    },
+                    ...(mine ? [{
+                      id: "edit",
+                      label: "Edit message",
+                      icon: <Pencil size={16} />,
+                      onSelect: () => {
+                        setEditingId(message.id);
+                        setEditText(message.content);
+                      },
+                    }, {
+                      id: "delete",
+                      label: "Delete message",
+                      icon: <Trash2 size={16} />,
+                      danger: true,
+                      onSelect: () => setDeleteTarget(message),
+                    }] : []),
+                  ];
+
+                  return (
+                    <MessageInteractions
+                      key={message.id}
+                      id={`dm-message-${message.id}`}
+                      className={`dm-message ${mine ? "mine" : ""}`}
+                      actions={actions}
+                    >
+                      {message.reply_to !== null && (
+                        <button
+                          type="button"
+                          className="message-reply-preview"
+                          onClick={() => document.getElementById(`dm-message-${message.reply_to}`)
+                            ?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                        >
+                          <strong>{repliedTo ? (repliedTo.author_id === me ? "You" : active.person.display_name || active.person.username) : "Original message"}</strong>
+                          <span>{repliedTo?.content ?? "This message is outside the loaded history."}</span>
+                        </button>
+                      )}
+
+                      {editing ? (
+                        <form className="dm-edit-form" onSubmit={(event) => {
+                          event.preventDefault();
+                          void saveEdit(message);
+                        }}>
+                          <textarea
+                            className="text-input edit-input"
+                            value={editText}
+                            onChange={(event) => setEditText(event.target.value)}
+                            maxLength={2000}
+                            rows={2}
+                            autoFocus
+                            aria-label="Edit direct message"
+                            onKeyDown={(event) => {
+                              if (event.key === "Escape") setEditingId(null);
+                              if (event.key === "Enter" && !event.shiftKey && !window.matchMedia("(pointer: coarse)").matches) {
+                                event.preventDefault();
+                                void saveEdit(message);
+                              }
+                            }}
+                          />
+                          <div className="edit-actions">
+                            <button type="button" className="btn btn-gray btn-sm" onClick={() => setEditingId(null)}>Cancel</button>
+                            <button type="submit" className="btn btn-primary btn-sm" disabled={messageBusy}>Save</button>
+                          </div>
+                        </form>
+                      ) : (
+                        <p>{message.content}{message.edited_at && <small className="msg-edited"> (edited)</small>}</p>
+                      )}
+
+                      {!editing && (
+                        <div className="message-reactions" onClick={(event) => event.stopPropagation()}>
+                          {(reactionSummary.get(message.id) ?? []).map((reaction) => {
+                            const selected = reaction.userIds.includes(me);
+                            return (
+                              <button
+                                key={reaction.emoji}
+                                type="button"
+                                className={`message-reaction ${selected ? "selected" : ""}`}
+                                aria-label={`${reaction.emoji} reaction, ${reaction.userIds.length} people`}
+                                aria-pressed={selected}
+                                disabled={reactionBusy.has(`${message.id}:${reaction.emoji}`)}
+                                onClick={() => void reactToMessage(message.id, reaction.emoji)}
+                              >
+                                <span>{reaction.emoji}</span><small>{reaction.userIds.length}</small>
+                              </button>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            className="message-reaction"
+                            aria-label="Add reaction"
+                            onClick={() => setReactionPickerMessageId(message.id)}
+                          >+</button>
+                        </div>
+                      )}
+                      <time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(message.created_at))}</time>
+                    </MessageInteractions>
+                  );
+                })}
               </div>
               <form className="dm-composer" onSubmit={send}>
+                {replyTarget && (
+                  <div className="message-reply-composer">
+                    <div className="message-reply-composer-copy">
+                      <strong>Replying to {replyTarget.author_id === me ? "yourself" : active.person.display_name || active.person.username}</strong>
+                      <span>{replyTarget.content}</span>
+                    </div>
+                    <button type="button" aria-label="Cancel reply" onClick={() => setReplyTarget(null)}><X size={16} /></button>
+                  </div>
+                )}
                 <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={"Message @" + active.person.username} maxLength={2000} aria-label="Direct message" enterKeyHint="send" autoComplete="off" />
                 <button type="submit" className="btn btn-primary dm-send-button" disabled={busy || !draft.trim()} aria-label="Send message" title="Send message"><Send size={19} strokeWidth={2.4} aria-hidden="true" /></button>
               </form>
@@ -189,6 +445,23 @@ export function Messages({ session }: { session: AppSession }) {
           )}
         </section>
       </div>
+      {reactionPickerMessageId !== null && (
+        <EmojiPicker
+          onClose={() => setReactionPickerMessageId(null)}
+          onSelect={(emoji) => void reactToMessage(reactionPickerMessageId, emoji)}
+        />
+      )}
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Delete direct message?"
+          description="This message will be permanently removed from this private conversation."
+          confirmLabel="Delete message"
+          tone="danger"
+          busy={messageBusy}
+          onCancel={() => { if (!messageBusy) setDeleteTarget(null); }}
+          onConfirm={() => void confirmDelete()}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,115 @@
+/* Shared long-press/context menu for channel messages and DMs. */
+.message-interaction { position: relative; overflow: visible; -webkit-touch-callout: none; }
+.message-interaction-trigger {
+  position: absolute;
+  z-index: 3;
+  top: -13px;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--material-thick);
+  color: var(--label);
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+  transform: translateY(4px) scale(.92);
+  transition: opacity var(--t-fast), transform var(--t-slow) var(--spring-gentle);
+}
+@media (hover: hover) {
+  .message-interaction:hover .message-interaction-trigger,
+  .message-interaction:focus-within .message-interaction-trigger {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (pointer: coarse) {
+  .message-interaction-trigger { opacity: .82; transform: none; }
+}
+.message-interaction-trigger:active { transform: scale(.9); }
+.message-menu-backdrop { position: fixed; inset: 0; z-index: 1200; padding: 0; border: 0; background: transparent; }
+.message-action-menu {
+  position: fixed;
+  z-index: 1201;
+  width: min(232px, calc(100vw - 24px));
+  max-height: min(70vh, 360px);
+  overflow: auto;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--material-thick);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
+  box-shadow: var(--shadow-float), var(--highlight);
+  animation: message-menu-in .18s var(--spring-gentle) both;
+}
+.message-action-item {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 560;
+  text-align: left;
+}
+.message-action-item > span { width: 19px; display: grid; place-items: center; color: var(--muted); }
+.message-action-item:active { background: var(--fill-2); transform: scale(.985); }
+@media (hover: hover) { .message-action-item:hover { background: var(--fill-2); } }
+.message-action-item.is-danger,
+.message-action-item.is-danger > span { color: var(--red); }
+@keyframes message-menu-in {
+  from { opacity: 0; transform: translateY(7px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+.message-reply-preview {
+  display: grid;
+  gap: 2px;
+  max-width: 100%;
+  margin: 0 0 7px;
+  padding: 6px 9px;
+  border: 0;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--fill);
+  color: var(--muted);
+  text-align: left;
+  font: inherit;
+}
+.message-reply-preview strong { color: var(--tint-text); font-size: 11px; font-weight: 650; }
+.message-reply-preview span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.message-reply-composer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 4px 8px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--fill);
+}
+.message-reply-composer-copy { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.message-reply-composer-copy strong { color: var(--tint-text); font-size: 12px; }
+.message-reply-composer-copy span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+.message-reply-composer button {
+  width: 30px; height: 30px; flex: none; display: grid; place-items: center;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted);
+}
+.message-reply-composer button:active { background: var(--fill-2); }
+.message-reactions { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
+.message-reaction { display:inline-flex; align-items:center; gap:5px; min-height:28px; padding:3px 9px; border:1px solid var(--line); border-radius:999px; background:var(--fill); color:inherit; font:inherit; cursor:pointer; }
+.message-reaction.selected { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 16%,transparent); }
+.message-reaction small { font-size:11px; opacity:.8; }
+@media (prefers-reduced-motion: reduce) {
+  .message-interaction-trigger, .message-action-menu { transition: none; animation: none; }
+}
+:root[data-reduced-motion="true"] .message-interaction-trigger,
+:root[data-reduced-motion="true"] .message-action-menu { transition: none; animation: none; }

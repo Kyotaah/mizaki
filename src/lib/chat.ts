@@ -285,10 +285,15 @@ export async function loadMessages(channelId: string, beforeId?: number): Promis
   return ((data ?? []) as MessageRow[]).reverse();
 }
 
-export async function sendMessage(channelId: string, authorId: string, content: string): Promise<MessageRow> {
+export async function sendMessage(
+  channelId: string,
+  authorId: string,
+  content: string,
+  replyTo: number | null = null
+): Promise<MessageRow> {
   const { data, error } = await client()
     .from("messages")
-    .insert({ channel_id: channelId, author_id: authorId, content })
+    .insert({ channel_id: channelId, author_id: authorId, content, reply_to: replyTo })
     .select(MESSAGE_FIELDS)
     .single();
 
@@ -497,8 +502,18 @@ export type DMMessageRow = {
   conversation_id: string;
   author_id: string;
   content: string;
+  reply_to: number | null;
   created_at: string;
   edited_at: string | null;
+};
+
+export type DMReactionRow = {
+  id: number;
+  message_id: number;
+  conversation_id: string;
+  user_id: string;
+  emoji: string;
+  created_at: string;
 };
 
 export type DMThread = {
@@ -507,7 +522,7 @@ export type DMThread = {
   latest_message: DMMessageRow | null;
 };
 
-const DM_MESSAGE_FIELDS = "id, conversation_id, author_id, content, created_at, edited_at";
+const DM_MESSAGE_FIELDS = "id, conversation_id, author_id, content, reply_to, created_at, edited_at";
 
 /** Lists the signed-in member's one-to-one conversations and their latest message. */
 export async function listDMThreads(userId: string): Promise<DMThread[]> {
@@ -617,7 +632,8 @@ export async function startDirectMessage(username: string): Promise<string> {
 export async function sendDMMessage(
   conversationId: string,
   authorId: string,
-  content: string
+  content: string,
+  replyTo: number | null = null
 ): Promise<DMMessageRow> {
   const trimmed = content.trim();
   if (!trimmed || trimmed.length > MESSAGE_MAX_LENGTH) {
@@ -626,12 +642,68 @@ export async function sendDMMessage(
 
   const { data, error } = await client()
     .from("dm_messages")
-    .insert({ conversation_id: conversationId, author_id: authorId, content: trimmed })
+    .insert({ conversation_id: conversationId, author_id: authorId, content: trimmed, reply_to: replyTo })
     .select(DM_MESSAGE_FIELDS)
     .single();
 
   if (error) throw error;
   return data as DMMessageRow;
+}
+
+/** Updates a private message. RLS allows only its author to edit it. */
+export async function editDMMessage(id: number, content: string): Promise<DMMessageRow> {
+  const trimmed = content.trim();
+  if (!trimmed || trimmed.length > MESSAGE_MAX_LENGTH) {
+    throw new Error("Messages must be between 1 and 2000 characters.");
+  }
+  const { data, error } = await client()
+    .from("dm_messages")
+    .update({ content: trimmed })
+    .eq("id", id)
+    .select(DM_MESSAGE_FIELDS)
+    .single();
+  if (error) throw error;
+  return data as DMMessageRow;
+}
+
+/** Deletes a private message. RLS verifies authorship and conversation membership. */
+export async function deleteDMMessage(id: number): Promise<void> {
+  const { error } = await client().from("dm_messages").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** Loads reactions visible to members of the specified private conversation. */
+export async function loadDMReactions(conversationId: string): Promise<DMReactionRow[]> {
+  const { data, error } = await client()
+    .from("dm_message_reactions")
+    .select("id, message_id, conversation_id, user_id, emoji, created_at")
+    .eq("conversation_id", conversationId);
+  if (error) throw error;
+  return (data ?? []) as DMReactionRow[];
+}
+
+/** Toggles a DM reaction through a membership-checked server function. */
+export async function toggleDMMessageReaction(messageId: number, emoji: string): Promise<boolean> {
+  const { data, error } = await client().rpc("toggle_dm_message_reaction", {
+    p_message: messageId,
+    p_emoji: emoji,
+  });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+/** Keeps private-message reactions live for both participants. */
+export function subscribeToDMReactions(conversationId: string, onChange: () => void): () => void {
+  const db = client();
+  const channel = db
+    .channel(`dm-reactions:${conversationId}:${Math.random().toString(36).slice(2, 8)}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "dm_message_reactions", filter: `conversation_id=eq.${conversationId}` },
+      onChange
+    )
+    .subscribe();
+  return () => { void db.removeChannel(channel); };
 }
 
 /** Subscribes to new messages for a conversation. Returns an unsubscribe function. */

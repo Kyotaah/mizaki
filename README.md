@@ -25,8 +25,11 @@ Achievement icons are stored as `glyph:<name>` (for example `glyph:trophy`), or 
 | Accounts and profiles | Email sign-up, avatar and banner, bio, public profile at `/u/<username>`, verified Roblox main and alternative accounts |
 | Roblox verification | Link a Roblox account by putting a one-time code in your Roblox "About" blurb. An account can only be linked to one MIZAKI member. |
 | Achievements | Milestones awarded automatically (including Roblox badge counts), secret achievements, and an admin "Achievement Studio" |
-| Servers (beta) | Create or join servers with an invite link or code, Discover public servers, text channels with realtime messages, reactions, edit/delete your own messages, load older history |
-| Roles and moderation | Owner, Admin, Moderator and Member roles with ranks. Nobody can promote, demote, kick or edit anyone at or above their own rank. |\n| Friends | Search members, send and manage friend requests, accept requests and remove friends |\n| Direct messages | One-to-one private conversations with realtime updates and a polling fallback |
+| Servers (beta) | Create or join servers with an invite link or code, Discover public servers, text channels with realtime messages, reactions, reply/copy/edit/delete your own messages, load older history |
+| Roles and moderation | Owner, Admin, Moderator and Member roles with ranks. Nobody can promote, demote, kick or edit anyone at or above their own rank. |
+| Friends | Search members, send and manage friend requests, accept requests and remove friends |
+| Direct messages | One-to-one private conversations with realtime updates, replies, reactions, edit/delete and a polling fallback |
+| Message interactions | Long-press/context menus with Reply, Copy, React, Edit and Delete across server channels and DMs |
 | Rozaki and shop | MIZAKI's own currency. Earn it by chatting, unlocking achievements, verifying Roblox and checking in daily; spend it in the Shop on avatar decorations. |
 | Avatar decorations | 30 hand-drawn decorations (10 still, 20 animated) that sit around your avatar in chat, member lists and profiles. The profile card picks up a glow in the decoration's colour. |
 | Mobile and desktop | Drawers for servers, channels and members on small screens; a three-column layout on large ones; four themes (dark, midnight, AMOLED, light) |
