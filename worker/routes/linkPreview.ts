@@ -92,10 +92,8 @@ function metadata(html: string, target: URL) {
   if (rawImage) {
     try {
       const resolved = new URL(rawImage, target);
-      if ((resolved.protocol === "https:" || resolved.protocol === "http:") &&
-          !resolved.username && !resolved.password) {
-        image = resolved.href;
-      }
+      const safeImage = parsePublicUrl(resolved.href);
+      if (!("error" in safeImage)) image = safeImage.url.href;
     } catch {
       // Invalid image metadata is ignored; the domain card remains useful.
     }
