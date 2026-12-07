@@ -34,7 +34,7 @@ create or replace function public.dm_messages_before_update()
 returns trigger
 language plpgsql
 set search_path = public
-as $
+as $$
 begin
   if new.content is distinct from old.content then
     new.edited_at := now();
@@ -43,7 +43,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists dm_messages_before_update on public.dm_messages;
 create trigger dm_messages_before_update
