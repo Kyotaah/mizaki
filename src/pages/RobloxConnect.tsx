@@ -72,16 +72,24 @@ export function RobloxConnect() {
   }, []);
 
   useEffect(() => {
-    if (!player?.id) {
+    const robloxUserId = player?.id;
+    if (!robloxUserId) {
       setActivity(null);
+      setActivityUpdatedAt(null);
+      setActivityLoading(false);
       return;
     }
 
     let cancelled = false;
+    let inFlight = false;
+
     async function loadActivity() {
-      setActivityLoading(true);
+      if (cancelled || inFlight || document.visibilityState === "hidden") return;
+      inFlight = true;
+      if (!activity) setActivityLoading(true);
+
       try {
-        const response = await fetch(`/api/roblox/presence?userId=${encodeURIComponent(player!.id)}`, { cache: "no-store" });
+        const response = await fetch(`/api/roblox/presence?userId=${encodeURIComponent(robloxUserId)}`, { cache: "no-store" });
         if (!response.ok) throw new Error("Activity unavailable");
         const data = await response.json() as RobloxActivity;
         if (!cancelled) {
@@ -89,17 +97,33 @@ export function RobloxConnect() {
           setActivityUpdatedAt(new Date());
         }
       } catch {
-        if (!cancelled) setActivity({ status: "unavailable", lastLocation: null, gameName: null, gameUrl: null });
+        // Preserve the last successful result if Roblox has a temporary outage.
+        if (!cancelled) {
+          setActivity((current) => current ?? {
+            status: "unavailable",
+            lastLocation: null,
+            gameName: null,
+            gameUrl: null,
+          });
+        }
       } finally {
+        inFlight = false;
         if (!cancelled) setActivityLoading(false);
       }
     }
 
-    loadActivity();
-    const interval = window.setInterval(loadActivity, 60_000);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void loadActivity();
+    };
+
+    void loadActivity();
+    const interval = window.setInterval(() => void loadActivity(), 20_000);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [player?.id]);
 
