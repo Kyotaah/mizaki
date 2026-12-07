@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarCheck, ChevronRight, Gamepad2, History, MessageCircle, Trophy } from "lucide-react";
 import type { AppSession } from "../lib/auth";
