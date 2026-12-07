@@ -202,6 +202,13 @@ async function startVerification(request: Request, env: Env): Promise<Response> 
   if (mainRows.length > 0 || altRows.length > 0) {
     return jsonError("That Roblox account is already linked to a MIZAKI member. Remove its existing link before adding it again.", 409);
   }
+  if (accountType === "alt") {
+    const ownedAlts = await supabaseRequest(env, `roblox_alt_accounts?select=id&user_id=eq.${encodeURIComponent(memberId)}`);
+    if (!ownedAlts.ok) return jsonError("Could not check your alternative account limit.", 503);
+    if (((await ownedAlts.json()) as unknown[]).length >= 10) {
+      return jsonError("You can link up to 10 alternative Roblox accounts.", 409);
+    }
+  }
 
   const code = `MIZAKI-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
   const expiresAt = new Date(Date.now() + VERIFICATION_MINUTES * 60 * 1000).toISOString();
