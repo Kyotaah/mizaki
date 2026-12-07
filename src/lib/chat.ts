@@ -488,3 +488,173 @@ export function groupMessages(messages: MessageRow[]): MessageGroup[] {
 
   return groups;
 }
+
+
+/* Direct messages */
+
+export type DMMessageRow = {
+  id: number;
+  conversation_id: string;
+  author_id: string;
+  content: string;
+  created_at: string;
+  edited_at: string | null;
+};
+
+export type DMThread = {
+  id: string;
+  person: PersonRow;
+  latest_message: DMMessageRow | null;
+};
+
+const DM_MESSAGE_FIELDS = "id, conversation_id, author_id, content, created_at, edited_at";
+
+/** Lists the signed-in member's one-to-one conversations and their latest message. */
+export async function listDMThreads(userId: string): Promise<DMThread[]> {
+  const db = client();
+  const { data: memberships, error: membershipError } = await db
+    .from("dm_participants")
+    .select("conversation_id")
+    .eq("user_id", userId);
+
+  if (membershipError) throw membershipError;
+  const conversationIds = [...new Set(
+    ((memberships ?? []) as { conversation_id: string }[]).map((row) => row.conversation_id)
+  )];
+  if (conversationIds.length === 0) return [];
+
+  const { data: conversations, error: conversationError } = await db
+    .from("dm_conversations")
+    .select("id")
+    .in("id", conversationIds)
+    .eq("is_group", false)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (conversationError) throw conversationError;
+  const ids = ((conversations ?? []) as { id: string }[]).map((row) => row.id);
+  if (ids.length === 0) return [];
+
+  const { data: participants, error: participantsError } = await db
+    .from("dm_participants")
+    .select("conversation_id, user_id")
+    .in("conversation_id", ids)
+    .neq("user_id", userId);
+
+  if (participantsError) throw participantsError;
+  const otherParticipants = (participants ?? []) as { conversation_id: string; user_id: string }[];
+  const people = await loadPeople(otherParticipants.map((row) => row.user_id));
+  const peopleById = new Map(people.map((person) => [person.id, person]));
+
+  const { data: recentMessages, error: messagesError } = await db
+    .from("dm_messages")
+    .select(DM_MESSAGE_FIELDS)
+    .in("conversation_id", ids)
+    .order("id", { ascending: false })
+    .limit(500);
+
+  if (messagesError) throw messagesError;
+  const latestByConversation = new Map<string, DMMessageRow>();
+  for (const message of (recentMessages ?? []) as DMMessageRow[]) {
+    if (!latestByConversation.has(message.conversation_id)) {
+      latestByConversation.set(message.conversation_id, message);
+    }
+  }
+
+  return otherParticipants.flatMap((participant) => {
+    const person = peopleById.get(participant.user_id);
+    if (!person) return [];
+    return [{
+      id: participant.conversation_id,
+      person,
+      latest_message: latestByConversation.get(participant.conversation_id) ?? null,
+    }];
+  }).sort((a, b) => {
+    const aTime = a.latest_message?.created_at ?? "";
+    const bTime = b.latest_message?.created_at ?? "";
+    return bTime.localeCompare(aTime);
+  });
+}
+
+/** Loads the newest page of messages in a conversation, in display order. */
+export async function loadDMMessages(conversationId: string): Promise<DMMessageRow[]> {
+  const { data, error } = await client()
+    .from("dm_messages")
+    .select(DM_MESSAGE_FIELDS)
+    .eq("conversation_id", conversationId)
+    .order("id", { ascending: false })
+    .limit(PAGE_SIZE);
+
+  if (error) throw error;
+  return ((data ?? []) as DMMessageRow[]).reverse();
+}
+
+/** Resolves a MIZAKI username and asks the server-side RPC to create/reuse the private thread. */
+export async function startDirectMessage(username: string): Promise<string> {
+  const normalized = username.trim().replace(/^@/, "");
+  if (!/^[a-zA-Z0-9_-]{3,20}$/.test(normalized)) {
+    throw new Error("Enter a valid MIZAKI username.");
+  }
+
+  const { data: person, error: personError } = await client()
+    .from("profiles")
+    .select("id")
+    .ilike("username", normalized)
+    .maybeSingle();
+
+  if (personError) throw personError;
+  if (!person) throw new Error("That MIZAKI member could not be found.");
+
+  const { data, error } = await client().rpc("create_direct_message", {
+    p_user: (person as { id: string }).id,
+  });
+  if (error) throw error;
+  if (typeof data !== "string") throw new Error("Could not start that conversation.");
+  return data;
+}
+
+/** Sends a private text message; RLS verifies membership and authorship. */
+export async function sendDMMessage(
+  conversationId: string,
+  authorId: string,
+  content: string
+): Promise<DMMessageRow> {
+  const trimmed = content.trim();
+  if (!trimmed || trimmed.length > MESSAGE_MAX_LENGTH) {
+    throw new Error("Messages must be between 1 and 2000 characters.");
+  }
+
+  const { data, error } = await client()
+    .from("dm_messages")
+    .insert({ conversation_id: conversationId, author_id: authorId, content: trimmed })
+    .select(DM_MESSAGE_FIELDS)
+    .single();
+
+  if (error) throw error;
+  return data as DMMessageRow;
+}
+
+/** Subscribes to new messages for a conversation. Returns an unsubscribe function. */
+export function subscribeToDM(
+  conversationId: string,
+  onInsert: (message: DMMessageRow) => void
+): () => void {
+  const db = client();
+  const channel = db
+    .channel(`dm-messages:${conversationId}:${Math.random().toString(36).slice(2, 8)}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "dm_messages",
+        filter: `conversation_id=eq.${conversationId}`,
+      },
+      (payload) => onInsert(payload.new as DMMessageRow)
+    )
+    .subscribe();
+
+  return () => {
+    void db.removeChannel(channel);
+  };
+}

@@ -20,6 +20,7 @@ const Admin = lazy(() => import("./pages/Admin").then((m) => ({ default: m.Admin
 const Shop = lazy(() => import("./pages/Shop").then((m) => ({ default: m.Shop })));
 const Servers = lazy(() => import("./pages/Servers").then((m) => ({ default: m.Servers })));
 const ServerView = lazy(() => import("./pages/ServerView").then((m) => ({ default: m.ServerView })));
+const Messages = lazy(() => import("./pages/Messages").then((m) => ({ default: m.Messages })));
 const JoinInvite = lazy(() => import("./pages/JoinInvite").then((m) => ({ default: m.JoinInvite })));
 
 /** Sends signed-out visitors to the sign-in page, remembering an invite link they opened. */
@@ -105,6 +106,8 @@ export default function App() {
           <Route path="shop" element={<Shop session={session!} />} />
           <Route path="admin" element={<Admin />} />
           <Route path="servers" element={<Servers session={session!} />} />
+          <Route path="messages" element={<Messages session={session!} />} />
+          <Route path="messages/:conversationId" element={<Messages session={session!} />} />
           <Route path="servers/:serverId" element={<ServerView session={session!} />} />
           <Route path="servers/:serverId/:channelId" element={<ServerView session={session!} />} />
           <Route path="join/:code" element={<JoinInvite session={session!} />} />
