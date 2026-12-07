@@ -98,7 +98,7 @@ export function RobloxActivityCard({ activity, loading = false, updatedAt = null
         )}
       </div>
       <p className="group-footer">
-        {updatedAt ? `Refreshes every minute. Updated ${updatedAt.toLocaleTimeString()}.` : "Refreshes every minute."}
+        {updatedAt ? `Checks about every 20 seconds while this page is open. Updated ${updatedAt.toLocaleTimeString()}.` : "Checks about every 20 seconds while this page is open."}
       </p>
     </section>
   );
