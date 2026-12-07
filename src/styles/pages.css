@@ -562,7 +562,8 @@
 }
 .lightbox.is-closing img {
   opacity: 0;
-  transform: scale(.94);
+  transform: scale(.985);
+  filter: blur(2px);
 }
 
 .lightbox-close { position: absolute; top: calc(16px + var(--safe-top)); right: 16px; background: rgba(255, 255, 255, 0.16); color: #fff; }

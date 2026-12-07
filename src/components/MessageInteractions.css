@@ -112,7 +112,8 @@
  .message-hold-reactions.is-closing,
 .message-hold-actions.is-closing {
   opacity: 0;
-  transform: translateY(6px) scale(.96);
+  transform: scale(.97);
+  filter: blur(1.5px);
   pointer-events: none;
   animation: none;
 }

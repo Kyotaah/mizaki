@@ -60,7 +60,8 @@
 }
 .admin-confirm-panel.is-closing {
   opacity: 0;
-  transform: translateY(-8px) scale(.985);
+  transform: scale(.985);
+  filter: blur(1.5px);
   pointer-events: none;
   animation: none;
 }
@@ -171,7 +172,8 @@
 }
 .admin-dropdown-menu.is-closing {
   opacity: 0;
-  transform: translateY(-5px) scale(.98);
+  transform: scale(.985);
+  filter: blur(1.5px);
   pointer-events: none;
   animation: none;
 }
