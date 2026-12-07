@@ -226,6 +226,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
       return;
     }
 
+    const encodedRobloxUserId = encodeURIComponent(String(robloxUserId));
     let cancelled = false;
     let inFlight = false;
 
@@ -235,7 +236,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
 
       try {
         const response = await fetch(
-          `/api/roblox/presence?userId=${encodeURIComponent(robloxUserId)}`,
+          `/api/roblox/presence?userId=${encodedRobloxUserId}`,
           { cache: "no-store" }
         );
         if (!response.ok) throw new Error("Presence unavailable");
