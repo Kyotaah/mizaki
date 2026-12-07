@@ -129,6 +129,16 @@ begin
     raise exception 'MIZAKI profile not found.' using errcode = 'P0002';
   end if;
 
+  -- A main-account change may move the previous main into the alt list.
+  -- Count all alts except the account being promoted, which is removed below.
+  if v_old_id is not null and v_old_id <> p_roblox_user_id
+     and (
+       select count(*) from public.roblox_alt_accounts
+       where user_id = p_user_id and roblox_user_id <> p_roblox_user_id
+     ) >= 10 then
+    raise exception 'Remove an alternative account before changing your main account; the limit is 10.' using errcode = 'P0001';
+  end if;
+
   -- Remove the promoted account from the alt list before changing the profile row.
   delete from public.roblox_alt_accounts
   where user_id = p_user_id and roblox_user_id = p_roblox_user_id;
