@@ -39,7 +39,8 @@
 }
 .mizaki-dialog.is-closing {
   opacity: 0;
-  transform: translate3d(0, 24px, 0) scale(.985);
+  transform: scale(.985);
+  filter: blur(2px);
   pointer-events: none;
   animation: none;
 }
@@ -119,7 +120,6 @@
     border-radius: 26px;
     animation: pop-in var(--t-base) var(--ease-out) both;
   }
-  .mizaki-dialog.is-closing { transform: translate3d(0, 12px, 0) scale(.985); }
 }
 
 .menu-select { position: relative; min-width: 0; width: 100%; }
@@ -165,7 +165,8 @@
 }
 .menu-select-popover.is-closing {
   opacity: 0;
-  transform: translateY(-5px) scale(.98);
+  transform: scale(.985);
+  filter: blur(1.5px);
   pointer-events: none;
   animation: none;
 }
