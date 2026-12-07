@@ -207,6 +207,7 @@ export function ServerView({ session }: { session: AppSession }) {
     setChatError("");
     setLoadingMessages(true);
     setEditingId(null);
+    setReplyTarget(null);
     setNavOpen(false);
     stickRef.current = true;
 
