@@ -27,6 +27,13 @@ interface LinkedAccount {
   roblox_verified_at: string;
 }
 
+interface RobloxAltAccount {
+  id: string;
+  roblox_user_id: number;
+  roblox_username: string;
+  roblox_verified_at: string;
+}
+
 export function RobloxConnect() {
   const [username, setUsername] = useState("");
   const [player, setPlayer] = useState<RobloxPlayer | null>(null);
@@ -38,6 +45,10 @@ export function RobloxConnect() {
   const [code, setCode] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [linked, setLinked] = useState<LinkedAccount | null>(null);
+  const [altAccounts, setAltAccounts] = useState<RobloxAltAccount[]>([]);
+  const [accountType, setAccountType] = useState<"main" | "alt">("main");
+  const [accountsBusy, setAccountsBusy] = useState(false);
+  const [confirmRemoveAltId, setConfirmRemoveAltId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [verifyMessage, setVerifyMessage] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -59,6 +70,7 @@ export function RobloxConnect() {
       if (data?.roblox_user_id) {
         const account = data as LinkedAccount;
         setLinked(account);
+        setAccountType("alt");
         try {
           const response = await fetch(`/api/roblox/user?username=${encodeURIComponent(account.roblox_username)}`);
           if (response.ok) setPlayer(await response.json() as RobloxPlayer);
@@ -66,6 +78,7 @@ export function RobloxConnect() {
           // The linked account summary remains available if Roblox is temporarily unavailable.
         }
       }
+      await loadAccountList();
     }
 
     loadLinked();
@@ -145,6 +158,21 @@ export function RobloxConnect() {
     return () => window.clearInterval(timer);
   }, [expiresAt]);
 
+  async function loadAccountList() {
+    if (!supabase) return;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    const response = await fetch("/api/roblox/accounts", {
+      headers: { Authorization: "Bearer " + session.access_token },
+      cache: "no-store",
+    });
+    if (!response.ok) return;
+    const data = await response.json() as { main: LinkedAccount | null; alts: RobloxAltAccount[] };
+    setLinked(data.main);
+    setAltAccounts(data.alts || []);
+    setAccountType(data.main ? "alt" : "main");
+  }
+
   async function apiPost(path: string, body: object = {}) {
     if (!supabase) throw new Error("MIZAKI authentication is unavailable.");
 
@@ -206,6 +234,7 @@ export function RobloxConnect() {
     try {
       const data = await apiPost("/api/roblox/verification/start", {
         username: player.username,
+        accountType,
       });
 
       setCode(data.code);
@@ -229,15 +258,14 @@ export function RobloxConnect() {
     try {
       const data = await apiPost("/api/roblox/verification/confirm");
 
-      setLinked({
-        roblox_user_id: data.robloxUserId,
-        roblox_username: data.robloxUsername,
-        roblox_verified_at: data.verifiedAt,
-      });
+      if (data.accountType === "main") {
+        setLinked({ roblox_user_id: data.robloxUserId, roblox_username: data.robloxUsername, roblox_verified_at: data.verifiedAt });
+      }
+      await loadAccountList();
 
       setCode("");
       setExpiresAt("");
-      setVerifyMessage("Your Roblox account is now linked!");
+      setVerifyMessage(data.accountType === "alt" ? "Alternative Roblox account added!" : "Main Roblox account updated!");
     } catch (err) {
       setVerifyMessage(
         err instanceof Error ? err.message : "Verification failed."
@@ -245,6 +273,42 @@ export function RobloxConnect() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function promoteAltAccount(altAccountId: string) {
+    if (accountsBusy) return;
+    setAccountsBusy(true);
+    try {
+      await apiPost("/api/roblox/accounts/main", { altAccountId });
+      await loadAccountList();
+      setVerifyMessage("Main account updated. Your previous main is now an alternative account.");
+    } catch (err) {
+      setVerifyMessage(err instanceof Error ? err.message : "Could not change your main account.");
+    } finally { setAccountsBusy(false); }
+  }
+
+  async function removeAltAccount(altAccountId: string) {
+    if (confirmRemoveAltId !== altAccountId) {
+      setConfirmRemoveAltId(altAccountId);
+      return;
+    }
+    if (accountsBusy || !supabase) return;
+    setAccountsBusy(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error("Please sign in again.");
+      const response = await fetch("/api/roblox/accounts/alt", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ altAccountId }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not remove alternative account.");
+      await loadAccountList();
+      setConfirmRemoveAltId(null);
+    } catch (err) {
+      setVerifyMessage(err instanceof Error ? err.message : "Could not remove alternative account.");
+    } finally { setAccountsBusy(false); }
   }
 
   async function copyCode() {
@@ -306,6 +370,40 @@ export function RobloxConnect() {
             </div>
           </section>
         )}
+        {linked && (
+          <section aria-label="Alternative Roblox accounts">
+            <h2 className="group-title">Your Roblox accounts</h2>
+            <div className="group">
+              <div className="row has-tile">
+                <span className="tile tile-indigo"><ShieldCheck size={17} /></span>
+                <span className="row-body">
+                  <span className="row-title">@{linked.roblox_username}</span>
+                  <span className="row-sub">Main account · ID {linked.roblox_user_id}</span>
+                </span>
+                <span className="chip chip-green">Main</span>
+              </div>
+              {altAccounts.map((account) => (
+                <div className="row has-tile" key={account.id}>
+                  <span className="tile tile-red"><UserRound size={17} /></span>
+                  <span className="row-body">
+                    <span className="row-title">@{account.roblox_username}</span>
+                    <span className="row-sub">Alternative · ID {account.roblox_user_id}</span>
+                  </span>
+                  <button type="button" className="btn btn-tinted btn-sm" onClick={() => void promoteAltAccount(account.id)} disabled={accountsBusy}>Make main</button>
+                  {confirmRemoveAltId === account.id ? (
+                    <>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => void removeAltAccount(account.id)} disabled={accountsBusy}>Confirm</button>
+                      <button type="button" className="btn btn-gray btn-sm" onClick={() => setConfirmRemoveAltId(null)} disabled={accountsBusy}>Cancel</button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-gray btn-sm" onClick={() => void removeAltAccount(account.id)} disabled={accountsBusy}>Remove</button>
+                  )}
+                </div>
+              ))}
+              {altAccounts.length === 0 && <p className="group-footer">No alternative accounts linked yet.</p>}
+            </div>
+          </section>
+        )}
 
         {player && (
           <>
@@ -339,11 +437,14 @@ export function RobloxConnect() {
 
             <RobloxActivityCard activity={activity} loading={activityLoading} updatedAt={activityUpdatedAt} />
 
-            {!linked && (
-              <section aria-labelledby="verify-title" className="verify-section">
-                <h2 className="group-title" id="verify-title">Verify ownership</h2>
+            <section aria-labelledby="verify-title" className="verify-section">
+                <h2 className="group-title" id="verify-title">{linked ? "Add or change a Roblox account" : "Verify ownership"}</h2>
                 <div className="group verify-card">
-                  <p className="verify-intro">Get a private code, add it to this Roblox account's profile description, then come back and confirm. It proves the account is yours.</p>
+                  <p className="verify-intro">Choose whether this verified Roblox account should be your main or an alternative. Add the private code to its Roblox profile description, then confirm ownership.</p>
+                  <div className="auth-actions">
+                    <button type="button" className={accountType === "main" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("main")} disabled={busy || Boolean(code)}>Add as Main</button>
+                    <button type="button" className={accountType === "alt" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("alt")} disabled={busy || Boolean(code) || !linked}>Add as Alt</button>
+                  </div>
 
                   {!code ? (
                     <button className="btn btn-primary btn-block btn-lg" onClick={startVerification} disabled={busy}>
@@ -394,7 +495,6 @@ export function RobloxConnect() {
                   )}
                 </div>
               </section>
-            )}
           </>
         )}
       </div>
