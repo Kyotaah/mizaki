@@ -6,6 +6,7 @@ import { runRobloxMilestoneSweep } from "./jobs/robloxSweep.ts";
 import { handleAchievements } from "./routes/achievements.ts";
 import { handleAdmin } from "./routes/admin.ts";
 import { handleRoblox } from "./routes/roblox.ts";
+import { handleLinkPreview } from "./routes/linkPreview.ts";
 
 interface ScheduledEventLike {
   cron?: string;
@@ -23,6 +24,10 @@ async function handleApi(request: Request, env: Env, ctx: Ctx, url: URL): Promis
       supabase: Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY),
       robloxApiKey: Boolean(env.ROBLOX_API_KEY),
     });
+  }
+
+  if (url.pathname === "/api/link-preview") {
+    return handleLinkPreview(request, url);
   }
 
   if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
