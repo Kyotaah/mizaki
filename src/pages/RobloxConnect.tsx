@@ -1,13 +1,17 @@
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import {
   Search, Gamepad2, ExternalLink, BadgeCheck,
   CalendarDays, CircleAlert, LoaderCircle, UserRound,
-  ShieldCheck, Copy, Check, Clock, RefreshCw
+  ShieldCheck, Copy, Check, Clock, RefreshCw, ChevronRight
 } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { RobloxActivityCard, type RobloxActivity } from "../components/RobloxActivityCard";
+import { PlusMark } from "../components/RobloxShowcase";
+import { haptic } from "../lib/haptics";
+import { loadRobloxPlus, saveRobloxPlus, timeAgo, useShowcase } from "../lib/showcase";
 
 interface RobloxPlayer {
   id: number;
@@ -25,6 +29,8 @@ interface LinkedAccount {
   roblox_user_id: number;
   roblox_username: string;
   roblox_verified_at: string;
+  /** The member's MIZAKI username, for the link to their public profile. */
+  username?: string;
 }
 
 interface RobloxAltAccount {
@@ -53,6 +59,16 @@ export function RobloxConnect() {
   const [verifyMessage, setVerifyMessage] = useState("");
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [memberId, setMemberId] = useState<string | undefined>();
+  const [plus, setPlus] = useState(false);
+  const [toast, setToast] = useState("");
+  const showcase = useShowcase(memberId, linked?.roblox_user_id);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 2800);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -60,10 +76,11 @@ export function RobloxConnect() {
     async function loadLinked() {
       const { data: { user } } = await supabase!.auth.getUser();
       if (!user) return;
+      setMemberId(user.id);
 
       const { data } = await supabase!
         .from("profiles")
-        .select("roblox_user_id, roblox_username, roblox_verified_at")
+        .select("roblox_user_id, roblox_username, roblox_verified_at, username")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -71,6 +88,7 @@ export function RobloxConnect() {
         const account = data as LinkedAccount;
         setLinked(account);
         setAccountType("alt");
+        loadRobloxPlus(user.id).then(setPlus);
         try {
           const response = await fetch(`/api/roblox/user?username=${encodeURIComponent(account.roblox_username)}`);
           if (response.ok) setPlayer(await response.json() as RobloxPlayer);
@@ -311,6 +329,33 @@ export function RobloxConnect() {
     } finally { setAccountsBusy(false); }
   }
 
+  async function togglePlus() {
+    if (!memberId) return;
+    const next = !plus;
+    haptic(10);
+    setPlus(next);
+    try {
+      await saveRobloxPlus(memberId, next);
+      setToast(next ? "Roblox Plus sign is on." : "Roblox Plus sign is off.");
+    } catch (err) {
+      setPlus(!next);
+      setToast(err instanceof Error ? err.message : "Could not save that.");
+    }
+  }
+
+  async function refreshBadges() {
+    if (showcase.refreshing) return;
+    haptic(10);
+    try {
+      const result = await showcase.refresh();
+      if (result.refreshed) setToast("Roblox badges updated.");
+      else if (result.retryAfterSeconds > 0) setToast(`Already up to date. Try again in ${Math.max(1, Math.ceil(result.retryAfterSeconds / 60))} min.`);
+      else setToast("Already up to date.");
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Roblox badges could not be refreshed.");
+    }
+  }
+
   async function copyCode() {
     if (!code) return;
     try {
@@ -401,6 +446,51 @@ export function RobloxConnect() {
                 </div>
               ))}
               {altAccounts.length === 0 && <p className="group-footer">No alternative accounts linked yet.</p>}
+            </div>
+          </section>
+        )}
+
+        {linked && (
+          <section aria-labelledby="showcase-title">
+            <h2 className="group-title" id="showcase-title">On your profile</h2>
+            <div className="group">
+              <div className="row has-tile">
+                <span className="tile tile-clear"><PlusMark size={30} /></span>
+                <span className="row-body">
+                  <span className="row-title" id="plus-label">Roblox Plus sign</span>
+                  <span className="row-sub">Roblox doesn't let apps check Plus, so this is your word. It shows as set by you.</span>
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={plus}
+                  aria-labelledby="plus-label"
+                  className={`switch ${plus ? "on" : ""}`}
+                  onClick={togglePlus}
+                >
+                  <i />
+                </button>
+              </div>
+              <button type="button" className="row has-tile" onClick={refreshBadges} disabled={showcase.refreshing}>
+                <span className="tile tile-blue"><RefreshCw size={17} className={showcase.refreshing ? "spin" : undefined} /></span>
+                <span className="row-body">
+                  <span className="row-title">Refresh Roblox badges</span>
+                  <span className="row-sub">
+                    {showcase.refreshing
+                      ? "Asking Roblox…"
+                      : showcase.fetchedAt
+                        ? `Main account only. Updated ${timeAgo(showcase.fetchedAt)}, and it refreshes on its own every few hours.`
+                        : "Not loaded yet."}
+                  </span>
+                </span>
+              </button>
+              {linked.username && (
+                <Link className="row has-tile" to={`/u/${linked.username}`}>
+                  <span className="tile tile-indigo"><UserRound size={17} /></span>
+                  <span className="row-body"><span className="row-title">See your public profile</span></span>
+                  <ChevronRight size={16} className="row-chevron" />
+                </Link>
+              )}
             </div>
           </section>
         )}
@@ -504,6 +594,12 @@ export function RobloxConnect() {
           <span className="tile tile-xl tile-red"><Gamepad2 size={28} /></span>
           <b>Ready to find a player?</b>
           <span>Search a Roblox username to see their public profile and start verification.</span>
+        </div>
+      )}
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
         </div>
       )}
     </div>

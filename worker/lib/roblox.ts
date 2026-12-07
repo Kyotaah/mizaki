@@ -41,7 +41,7 @@ export async function getRobloxProfile(id: number, budget?: Budget) {
   };
 }
 
-async function fetchInventoryPage(url: string, apiKey: string, budget?: Budget): Promise<Response> {
+export async function fetchInventoryPage(url: string, apiKey: string, budget?: Budget): Promise<Response> {
   const maxAttempts = 3;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {

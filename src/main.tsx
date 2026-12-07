@@ -14,6 +14,7 @@ import "./styles/chat.css";
 import "./styles/decorations.css";
 import "./styles/browser-independence.css";
 import "./styles/shop.css";
+import "./styles/showcase.css";
 
 applySavedTheme();
 
