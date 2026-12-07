@@ -1,0 +1,32 @@
+/*
+ * MIZAKI browser independence
+ * Suppress Chrome/WebView link and image callouts without disabling normal taps.
+ */
+a,
+img,
+picture,
+svg,
+button,
+[role="button"] {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+img,
+picture,
+svg {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+/* Preserve native editing, selection and paste menus in form controls. */
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  -webkit-touch-callout: default;
+  user-select: text;
+  -webkit-user-select: text;
+}
