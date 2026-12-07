@@ -82,11 +82,11 @@ export function RobloxConnect() {
 
     let cancelled = false;
     let inFlight = false;
+    setActivityLoading(true);
 
     async function loadActivity() {
       if (cancelled || inFlight || document.visibilityState === "hidden") return;
       inFlight = true;
-      if (!activity) setActivityLoading(true);
 
       try {
         const response = await fetch(`/api/roblox/presence?userId=${encodeURIComponent(robloxUserId)}`, { cache: "no-store" });
