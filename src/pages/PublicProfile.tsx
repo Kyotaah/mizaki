@@ -1,13 +1,15 @@
 
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { Award, BadgeCheck, ExternalLink, Gamepad2, ShieldCheck, Trophy, UserRoundX } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Award, BadgeCheck, ExternalLink, Gamepad2, MessageCircle, ShieldCheck, Trophy, UserRoundX } from "lucide-react";
+import type { AppSession } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import type { MizakiProfile } from "../lib/profile";
 import { RobloxActivityCard, type RobloxActivity } from "../components/RobloxActivityCard";
 import { AchievementIcon } from "../components/Glyph";
 import { DecoratedAvatar, ProfileAura, profileTone } from "../components/decorations";
 import { loadDecorationFor } from "../lib/rozaki";
+import { friendlyError, startDirectMessage } from "../lib/chat";
 
 type PublicProfileData = MizakiProfile & {
   roblox_user_id: number | null;
@@ -56,7 +58,8 @@ function PublicFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function PublicProfile() {
+export function PublicProfile({ session }: { session: AppSession | null }) {
+  const navigate = useNavigate();
   const { username } = useParams<{ username: string }>();
   const [profile, setProfile] = useState<PublicProfileData | null>(null);
   const [robloxPlayer, setRobloxPlayer] = useState<RobloxPublicData | null>(null);
@@ -65,6 +68,8 @@ export function PublicProfile() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [decoration, setDecoration] = useState<string | null>(null);
+  const [dmBusy, setDmBusy] = useState(false);
+  const [dmError, setDmError] = useState("");
 
   const profileId = profile?.id;
   useEffect(() => {
@@ -251,6 +256,20 @@ export function PublicProfile() {
     };
   }, [profile?.roblox_user_id]);
 
+  async function messagePlayer() {
+    if (!profile || !session || session.demo || session.user.id === profile.id || dmBusy) return;
+    setDmBusy(true);
+    setDmError("");
+    try {
+      const conversationId = await startDirectMessage(profile.username);
+      navigate(`/messages/${conversationId}`);
+    } catch (failure) {
+      setDmError(friendlyError(failure));
+    } finally {
+      setDmBusy(false);
+    }
+  }
+
   if (loading) {
     return (
       <PublicFrame>
@@ -306,6 +325,15 @@ export function PublicProfile() {
               <span className="chip"><Gamepad2 size={14} /> Gamer</span>
               {profile.roblox_user_id && <span className="chip chip-green"><BadgeCheck size={14} /> Roblox verified</span>}
             </div>
+            {session && !session.demo && session.user.id !== profile.id && (
+              <div className="profile-contact-actions">
+                <button type="button" className="btn btn-primary" onClick={() => void messagePlayer()} disabled={dmBusy}>
+                  <MessageCircle size={16} />
+                  {dmBusy ? "Opening conversation…" : "Message"}
+                </button>
+                {dmError && <span className="profile-contact-error" role="alert">{dmError}</span>}
+              </div>
+            )}
           </div>
         </section>
 
