@@ -17,6 +17,7 @@ const RobloxConnect = lazy(() => import("./pages/RobloxConnect").then((m) => ({ 
 const Achievements = lazy(() => import("./pages/Achievements").then((m) => ({ default: m.Achievements })));
 const PublicProfile = lazy(() => import("./pages/PublicProfile").then((m) => ({ default: m.PublicProfile })));
 const Admin = lazy(() => import("./pages/Admin").then((m) => ({ default: m.Admin })));
+const Shop = lazy(() => import("./pages/Shop").then((m) => ({ default: m.Shop })));
 const Servers = lazy(() => import("./pages/Servers").then((m) => ({ default: m.Servers })));
 const ServerView = lazy(() => import("./pages/ServerView").then((m) => ({ default: m.ServerView })));
 const JoinInvite = lazy(() => import("./pages/JoinInvite").then((m) => ({ default: m.JoinInvite })));
@@ -101,6 +102,7 @@ export default function App() {
           <Route path="settings" element={<Settings session={session!} />} />
           <Route path="roblox" element={<RobloxConnect />} />
           <Route path="achievements" element={<Achievements />} />
+          <Route path="shop" element={<Shop session={session!} />} />
           <Route path="admin" element={<Admin />} />
           <Route path="servers" element={<Servers session={session!} />} />
           <Route path="servers/:serverId" element={<ServerView session={session!} />} />

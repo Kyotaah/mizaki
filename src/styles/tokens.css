@@ -302,8 +302,10 @@ p {
   to { transform: rotate(360deg); }
 }
 
+/* "backwards" and not "both": a transform that is held after the animation ends makes this box the
+   containing block for every fixed-position child, which pushes sheets and dialogs off the screen. */
 .page-enter {
-  animation: page-in var(--t-slow) var(--ease-out) both;
+  animation: page-in var(--t-slow) var(--ease-out) backwards;
 }
 
 .skeleton {

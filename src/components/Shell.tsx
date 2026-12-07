@@ -1,22 +1,50 @@
 import { useEffect, useState } from "react";
 import { NavLink, Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Award, ChevronRight, Gamepad2, House, LogOut, MessageCircle, Settings as SettingsIcon, Trophy, UserRound } from "lucide-react";
+import { Award, ChevronRight, Gamepad2, House, LogOut, MessageCircle, Settings as SettingsIcon, ShoppingBag, Trophy, UserRound } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { signOut } from "../lib/auth";
 import { haptic } from "../lib/haptics";
+import { EconomyProvider, formatRozaki, useEconomy } from "../lib/rozaki";
 import { Sheet } from "./Sheet";
+import { WalletPill } from "./WalletPill";
+import { RozakiCoin } from "./decorations";
 
-const navItems = [
+type NavItem = {
+  to: string;
+  label: string;
+  short?: string;
+  icon: LucideIcon;
+  end?: boolean;
+  tile: string;
+  /** Shown in the sidebar and account menu only. The phone tab bar keeps five tabs. */
+  sidebarOnly?: boolean;
+};
+
+const navItems: NavItem[] = [
   { to: "/", label: "Home", icon: House, end: true, tile: "blue" },
   { to: "/servers", label: "Servers", icon: MessageCircle, tile: "indigo" },
   { to: "/roblox", label: "Roblox", icon: Gamepad2, tile: "red" },
   { to: "/achievements", label: "Achievements", short: "Awards", icon: Trophy, tile: "orange" },
+  { to: "/shop", label: "Shop", icon: ShoppingBag, tile: "yellow", sidebarOnly: true },
   { to: "/profile", label: "Profile", icon: UserRound, tile: "teal" },
 ];
 
+const tabItems = navItems.filter((item) => !item.sidebarOnly);
+
 type NavState = { scrolled: boolean; collapsed: boolean; title: string };
 
+/** The app frame. Rozaki (the wallet) is provided here so the top bar, the shop and Home all share one balance. */
 export function Shell({ session }: { session: AppSession }) {
+  return (
+    <EconomyProvider session={session}>
+      <ShellFrame session={session} />
+    </EconomyProvider>
+  );
+}
+
+function ShellFrame({ session }: { session: AppSession }) {
+  const { status, wallet } = useEconomy();
   const [accountOpen, setAccountOpen] = useState(false);
   const [nav, setNav] = useState<NavState>({ scrolled: false, collapsed: false, title: "" });
   const navigate = useNavigate();
@@ -95,6 +123,7 @@ export function Shell({ session }: { session: AppSession }) {
             </NavLink>
           ))}
         </nav>
+        <WalletPill className="side-wallet" />
         <button type="button" className="side-account" onClick={() => setAccountOpen(true)} aria-haspopup="dialog">
           <span className="avatar" style={{ "--size": "36px" } as React.CSSProperties}>{initial}</span>
           <span className="side-account-text"><b>{name}</b><small>{role}</small></span>
@@ -106,9 +135,12 @@ export function Shell({ session }: { session: AppSession }) {
         <header className="navbar" data-scrolled={nav.scrolled} data-collapsed={nav.collapsed}>
           <Link to="/" className="navbar-brand" aria-label="MIZAKI home"><span className="brand-mark">M</span></Link>
           <span className="navbar-title" aria-hidden="true">{nav.title}</span>
-          <button type="button" className="navbar-account" onClick={() => setAccountOpen(true)} aria-label="Account" aria-haspopup="dialog">
-            <span className="avatar" style={{ "--size": "34px" } as React.CSSProperties}>{initial}</span>
-          </button>
+          <div className="navbar-right">
+            <WalletPill />
+            <button type="button" className="navbar-account" onClick={() => setAccountOpen(true)} aria-label="Account" aria-haspopup="dialog">
+              <span className="avatar" style={{ "--size": "34px" } as React.CSSProperties}>{initial}</span>
+            </button>
+          </div>
         </header>
         <div className="page-content">
           <div className="page-enter" key={pathname}><Outlet /></div>
@@ -116,7 +148,7 @@ export function Shell({ session }: { session: AppSession }) {
       </main>
 
       <nav className="tabbar" aria-label="Main">
-        {navItems.map((item) => (
+        {tabItems.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -125,7 +157,7 @@ export function Shell({ session }: { session: AppSession }) {
             className={({ isActive }) => `tab-link ${isActive ? "active" : ""}`}
           >
             <item.icon size={24} strokeWidth={1.9} />
-            <span>{"short" in item ? item.short : item.label}</span>
+            <span>{item.short ?? item.label}</span>
           </NavLink>
         ))}
       </nav>
@@ -146,6 +178,14 @@ export function Shell({ session }: { session: AppSession }) {
               <Link to="/achievements" className="row has-tile" onClick={() => setAccountOpen(false)}>
                 <span className="tile tile-orange"><Award size={17} /></span>
                 <span className="row-body"><span className="row-title">Achievements</span></span>
+                <ChevronRight size={16} className="row-chevron" />
+              </Link>
+              <Link to="/shop" className="row has-tile" onClick={() => setAccountOpen(false)}>
+                <span className="tile tile-yellow"><ShoppingBag size={17} /></span>
+                <span className="row-body"><span className="row-title">Shop</span></span>
+                {status === "ready" && wallet && (
+                  <span className="chip chip-coin"><RozakiCoin size={14} />{formatRozaki(wallet.balance)}</span>
+                )}
                 <ChevronRight size={16} className="row-chevron" />
               </Link>
               <Link to="/settings" className="row has-tile" onClick={() => setAccountOpen(false)}>

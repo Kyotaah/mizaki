@@ -56,6 +56,7 @@ export type PersonRow = {
   username: string;
   display_name: string;
   avatar_url: string | null;
+  decoration_id?: string | null;
 };
 
 export const MESSAGE_MAX_LENGTH = 2000;
@@ -307,11 +308,14 @@ export async function loadPeople(ids: string[]): Promise<PersonRow[]> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return [];
 
-  const { data, error } = await client()
-    .from("profiles")
-    .select("id, username, display_name, avatar_url")
-    .in("id", unique);
+  const base = "id, username, display_name, avatar_url";
+  const db = client();
 
+  // Ask for the decoration too. If the database has not been updated yet, fall back to the plain list.
+  const withDecoration = await db.from("profiles").select(`${base}, decoration_id`).in("id", unique);
+  if (!withDecoration.error) return (withDecoration.data ?? []) as PersonRow[];
+
+  const { data, error } = await db.from("profiles").select(base).in("id", unique);
   if (error) throw error;
   return (data ?? []) as PersonRow[];
 }

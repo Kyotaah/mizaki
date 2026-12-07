@@ -4,6 +4,8 @@ import { Award, LockKeyhole, Search, Trophy } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { PageHeader } from "../components/PageHeader";
 import { AchievementIcon } from "../components/Glyph";
+import { RozakiCoin } from "../components/decorations";
+import { achievementReward, formatRozaki } from "../lib/rozaki";
 
 type Achievement = {
   id: string;
@@ -329,7 +331,13 @@ export function Achievements() {
           >
             <div className="achievement-card-top">
               <div className="achievement-art"><AchievementIcon icon={item.icon} /></div>
-              <span className={`chip achievement-rarity rarity-${item.rarity.toLowerCase()}`}>{item.rarity}</span>
+              <span className="achievement-tags">
+                <span className="chip chip-coin achievement-reward" title="Rozaki you earn when you unlock this">
+                  <RozakiCoin size={14} />
+                  {formatRozaki(achievementReward(item.rarity))}
+                </span>
+                <span className={`chip achievement-rarity rarity-${item.rarity.toLowerCase()}`}>{item.rarity}</span>
+              </span>
             </div>
 
             <h3>{item.name}</h3>
