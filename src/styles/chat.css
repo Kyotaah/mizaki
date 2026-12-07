@@ -678,3 +678,76 @@ button.member-row[aria-expanded="true"] { background: var(--fill); }
 .msg-group.mine .msg-line { align-items: flex-end; }
 .msg-line .msg-reactions { width: 100%; }
 .msg-group.mine .msg-line .msg-reactions { justify-content: flex-end; }
+
+
+/* Smart link and media previews */
+.smart-message-content { display: grid; gap: 9px; min-width: 0; width: 100%; }
+.smart-message-text { display: block; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.smart-message-text a {
+  color: var(--tint-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.smart-message-text a:focus-visible { border-radius: 4px; outline: 2px solid var(--accent); outline-offset: 3px; }
+.smart-link-previews { display: grid; gap: 9px; width: min(100%, 520px); min-width: 0; }
+.smart-link-card {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  color: var(--label);
+  text-decoration: none;
+  box-shadow: var(--highlight);
+  transition: transform var(--t-base) var(--spring-gentle), border-color var(--t-fast), background var(--t-fast);
+}
+.smart-link-card:active { transform: scale(.99); }
+@media (hover: hover) {
+  .smart-link-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--panel); }
+}
+.smart-video-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #111; }
+.smart-video-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.smart-video-poster {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 0;
+  display: grid; place-items: center; border: 0; background: #181818; color: white;
+}
+.smart-video-poster > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.smart-play-button {
+  position: relative; z-index: 1; width: 58px; height: 58px; display: grid; place-items: center;
+  border-radius: 50%; color: white; background: color-mix(in srgb, var(--accent) 90%, #171717);
+  box-shadow: 0 5px 24px #0007; transition: transform var(--t-base) var(--spring-bouncy);
+}
+.smart-video-poster:active .smart-play-button { transform: scale(.9); }
+.smart-link-card-footer {
+  min-height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 11px; color: var(--muted); font-size: 12px;
+}
+.smart-link-card-footer a { display: inline-flex; align-items: center; gap: 5px; flex: none; color: var(--tint-text); font-weight: 650; text-decoration: none; }
+.smart-link-domain { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.smart-image-card a { display: block; color: inherit; text-decoration: none; }
+.smart-image-card > a > img { display: block; width: 100%; max-height: 340px; object-fit: contain; background: #101014; }
+.smart-image-card .smart-link-card-footer { display: flex; }
+.smart-direct-video video { display: block; width: 100%; max-height: 360px; background: #080808; }
+.smart-web-card {
+  display: flex; align-items: stretch; gap: 0; color: inherit; text-decoration: none;
+}
+.smart-web-image { width: 112px; min-height: 104px; max-height: 136px; flex: none; object-fit: cover; background: var(--fill); }
+.smart-web-icon {
+  width: 112px; min-height: 104px; flex: none; display: grid; place-items: center;
+  color: var(--tint-text); background: var(--fill);
+}
+.smart-web-copy { min-width: 0; flex: 1; display: grid; align-content: center; gap: 5px; padding: 11px 12px; }
+.smart-web-copy strong { overflow: hidden; color: var(--label); font-size: 13px; font-weight: 700; text-overflow: ellipsis; }
+.smart-web-copy > span { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.smart-web-copy small { overflow: hidden; color: var(--faint); font-size: 11px; text-overflow: ellipsis; }
+.smart-web-open { flex: none; align-self: center; margin: 0 12px 0 2px; color: var(--muted); }
+.msg-group.mine .smart-message-text a { color: inherit; }
+.msg-group.mine .smart-link-card { color: var(--label); }
+@media (max-width: 560px) {
+  .smart-web-image, .smart-web-icon { width: 88px; min-height: 88px; }
+  .smart-web-copy { padding: 9px 10px; }
+  .smart-web-open { margin-inline: 0 9px; }
+}
