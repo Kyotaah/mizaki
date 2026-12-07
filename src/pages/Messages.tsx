@@ -327,7 +327,7 @@ export function Messages({ session }: { session: AppSession }) {
                     },
                     {
                       id: "react",
-                      label: "Add reaction",
+                      label: "More reactions",
                       icon: <SmilePlus size={16} />,
                       onSelect: () => setReactionPickerMessageId(message.id),
                     },
@@ -354,6 +354,7 @@ export function Messages({ session }: { session: AppSession }) {
                       id={`dm-message-${message.id}`}
                       className={`dm-message ${mine ? "mine" : ""}`}
                       actions={actions}
+                      onReact={(emoji) => void reactToMessage(message.id, emoji)}
                     >
                       {message.reply_to !== null && (
                         <button
