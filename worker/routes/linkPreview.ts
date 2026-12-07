@@ -160,6 +160,11 @@ export async function handleLinkPreview(
       return jsonError("This site does not allow a safe preview.", 422);
     }
 
+    const declaredSize = Number(response.headers.get("content-length") || 0);
+    if (Number.isFinite(declaredSize) && declaredSize > MAX_HTML_BYTES) {
+      return jsonError("This page is too large to preview.", 413);
+    }
+
     const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
     if (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
       return jsonError("This link does not provide a web-page preview.", 415);
