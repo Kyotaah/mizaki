@@ -20,6 +20,7 @@ export function Friends({ session }: { session: AppSession }) {
   const [results, setResults] = useState<FriendPerson[]>([]);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [confirmRemove, setConfirmRemove] = useState("");
   const [error, setError] = useState("");
@@ -70,6 +71,7 @@ export function Friends({ session }: { session: AppSession }) {
     setNotice("");
     try {
       setResults(await searchMembers(query, userId));
+      setHasSearched(true);
     } catch (failure) {
       setError(friendError(failure));
     } finally {
@@ -120,8 +122,8 @@ export function Friends({ session }: { session: AppSession }) {
         <form className="friends-search" onSubmit={search}>
           <label className="sr-only" htmlFor="friend-search">Search usernames</label>
           <Search size={18} aria-hidden="true" />
-          <input id="friend-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by username…" autoCapitalize="none" autoCorrect="off" maxLength={24} />
-          <button className="btn btn-primary btn-sm" type="submit" disabled={searching || query.trim().replace(/^@+/, "").length < 2}>
+          <input id="friend-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by username…" autoCapitalize="none" autoCorrect="off" maxLength={24} disabled={session.demo || !supabase} onChange={(event) => { setQuery(event.target.value); setHasSearched(false); setResults([]); }} />
+          <button className="btn btn-primary btn-sm" type="submit" disabled={session.demo || !supabase || searching || query.trim().replace(/^@+/, "").length < 2}>
             {searching ? "Searching…" : "Search"}
           </button>
         </form>
@@ -144,7 +146,7 @@ export function Friends({ session }: { session: AppSession }) {
             })}
           </div>
         )}
-        {query.trim().length >= 2 && !searching && results.length === 0 && <p className="friends-muted">No matching members found. Try another username.</p>}
+        {hasSearched && query.trim().length >= 2 && !searching && results.length === 0 && <p className="friends-muted">No matching members found. Try another username.</p>}
       </section>
 
       {session.demo || !supabase ? (
