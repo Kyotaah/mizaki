@@ -74,7 +74,7 @@
   backdrop-filter: blur(3px);
   cursor: default;
   opacity: 1;
-  transition: opacity 220ms ease;
+  transition: opacity 420ms ease;
   animation: fade-in var(--t-base) ease-out both;
 }
 .chat-scrim.is-closing {
