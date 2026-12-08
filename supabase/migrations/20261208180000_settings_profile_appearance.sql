@@ -94,7 +94,7 @@ declare
 begin
   v_text := coalesce(new.display_name, '') || ' ' || coalesce(new.bio, '');
 
-  if v_text ~* E'\\m(porn|hentai|nudes?|xxx|onlyfans|blowjob|handjob|cumshot|deepthroat|rape[ -]?fantasy)\\M' then
+  if v_text ~* E'\\m(porn|hentai|nudes?|nudity|nsfw|lewd|ecchi|rule.?34|xxx|onlyfans|blowjob|handjob|cumshot|deepthroat|orgasm|sexual[ -]?content|rape[ -]?fantasy)\\M' then
     raise exception 'This profile text is not allowed on MIZAKI.'
       using errcode = '22023';
   end if;
