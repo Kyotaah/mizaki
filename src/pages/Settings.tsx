@@ -209,7 +209,7 @@ export function Settings({ session }: { session: AppSession }) {
     let alive = true;
     void (async () => {
       try {
-        const { data } = await supabase.auth.getSession();
+        const { data } = await client.auth.getSession();
         const token = data.session?.access_token;
         if (!token) throw new Error("Your session expired. Sign in again.");
         const response = await fetch("/api/mochy/settings", { headers: { Authorization: `Bearer ${token}` } });
@@ -230,7 +230,8 @@ export function Settings({ session }: { session: AppSession }) {
   }, [selected, session.demo, session.user.id]);
 
   useEffect(() => {
-    if (selected !== "connections" || session.demo || !supabase || !mochyPairingCode || !mochyPairingStartedAt) return;
+    const client = supabase;
+    if (selected !== "connections" || session.demo || !client || !mochyPairingCode || !mochyPairingStartedAt) return;
     let alive = true;
     let busy = false;
     const pollConnection = async () => {
