@@ -127,7 +127,10 @@ async function createPairingCode(request: Request, env: Env): Promise<Response> 
     { user_id: memberId, enabled: false, visibility: "friends", updated_at: nowIso() },
     "resolution=ignore-duplicates,return=minimal"
   );
-  if (!settingResponse.ok) return jsonError("Could not prepare Mochy sharing settings.", 500);
+  if (!settingResponse.ok) {
+    console.error("[mochy] sharing settings preparation failed:", settingResponse.status, (await settingResponse.text()).slice(0, 180));
+    return jsonError("Could not prepare Mochy sharing settings.", 500);
+  }
 
   await supabaseRequest(
     env,
