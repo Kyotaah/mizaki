@@ -120,6 +120,7 @@ beforeEach(() => {
     }
 
     if (table === "mochy_presence") {
+      if (method === "GET") return reply(presence.filter((row) => row.user_id === eq("user_id")));
       if (method === "POST") {
         const existing = presence.find((row) => row.user_id === body.user_id);
         if (existing) Object.assign(existing, body);
@@ -221,6 +222,15 @@ describe("Mochy Rich Presence pairing and publishing", () => {
     assert.equal(presence[0].track_title, "Test song");
     assert.equal(presence[0].playback_state, "playing");
     assert.ok(new Date(presence[0].expires_at).getTime() > Date.now());
+
+    const diagnostic = await call("/api/mochy/settings");
+    assert.equal(diagnostic.status, 200);
+    const diagnosticBody = await diagnostic.json() as {
+      presence?: { trackTitle?: string; playbackState?: string; expiresAt?: string };
+    };
+    assert.equal(diagnosticBody.presence?.trackTitle, "Test song");
+    assert.equal(diagnosticBody.presence?.playbackState, "playing");
+    assert.ok(diagnosticBody.presence?.expiresAt);
 
     const disabled = await call("/api/mochy/settings", "PUT", { enabled: false, visibility: "nobody" });
     assert.equal(disabled.status, 200);
