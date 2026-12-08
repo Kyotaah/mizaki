@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Archive, ChevronLeft, ChevronRight, Download, FileAudio, FileImage, FileText, FileVideo, X } from "lucide-react";
+import { Archive, ChevronLeft, ChevronRight, Download, FileAudio, FileImage, FileText, FileVideo, Pause, Play, X } from "lucide-react";
 import type { ChatAttachment } from "../lib/chat";
 import { supabase } from "../lib/supabase";
 
@@ -22,6 +22,82 @@ function iconFor(attachment: ChatAttachment) {
   if (attachment.mimeType.startsWith("image/")) return <FileImage size={20} />;
   return <FileText size={20} />;
 }
+
+function isVoiceMessage(attachment: ChatAttachment): boolean {
+  return attachment.mimeType.startsWith("audio/")
+    && /^voice (?:message|note)\./i.test(attachment.name);
+}
+
+function formatAudioTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+function VoiceMessagePlayer({ src, name }: { src: string; name: string }) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [current, setCurrent] = useState(0);
+  const [playError, setPlayError] = useState("");
+
+  async function togglePlayback() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      try {
+        setPlayError("");
+        await audio.play();
+      } catch {
+        setPlayError("Couldn't play this voice message.");
+        setPlaying(false);
+      }
+    } else {
+      audio.pause();
+    }
+  }
+
+  const progress = duration > 0 ? Math.min(1, current / duration) : 0;
+
+  return (
+    <div className="chat-voice-message">
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+        onDurationChange={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+        onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); setCurrent(0); }}
+        onError={() => setPlayError("This voice message is unavailable.")}
+      />
+      <button
+        type="button"
+        className="chat-voice-play"
+        onClick={() => void togglePlayback()}
+        aria-label={playing ? "Pause voice message" : `Play voice message: ${name}`}
+      >
+        {playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}
+      </button>
+      <div className="chat-voice-track">
+        <div className="chat-voice-waveform" aria-hidden="true">
+          {Array.from({ length:  32 }, (_, index) => {
+            const height = 20 + ((index * 17 + 11) % 72);
+            return <span key={index} className={index / 32 < progress ? "heard" : ""} style={{ height: `${height}%` }} />;
+          })}
+        </div>
+        <div className="chat-voice-meta">
+          <span>{formatAudioTime(current)}</span>
+          <span>{duration > 0 ? formatAudioTime(duration) : "Voice message"}</span>
+        </div>
+        {playError && <small className="chat-voice-error">{playError}</small>}
+      </div>
+    </div>
+  );
+}
+
 
 export function MessageAttachments({ attachments = [] }: Props) {
   const items = attachments ?? [];
@@ -114,6 +190,11 @@ export function MessageAttachments({ attachments = [] }: Props) {
           }
 
           if (attachment.mimeType.startsWith("audio/")) {
+            if (isVoiceMessage(attachment)) {
+              return url
+                ? <VoiceMessagePlayer key={attachment.id} src={url} name={attachment.name} />
+                : <div className="chat-message-audio" key={attachment.id}><small>Preparing voice message…</small></div>;
+            }
             return (
               <div className="chat-message-audio" key={attachment.id}>
                 <span className="chat-file-icon">{iconFor(attachment)}</span>
