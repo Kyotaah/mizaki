@@ -1067,3 +1067,148 @@ button.member-row[aria-expanded="true"] { background: var(--fill); }
   .chat-media-viewer-nav.previous { left: 7px; }
   .chat-media-viewer-nav.next { right: 7px; }
 }
+
+
+/* Server role and permission editor */
+.server-role-settings { min-width: 0; }
+.server-role-list { overflow: hidden; }
+.server-role-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 13px;
+}
+.server-role-row + .server-role-row { border-top: 1px solid var(--line); }
+.server-role-swatch {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 2px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fill) 85%, transparent);
+}
+.server-role-copy { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.server-role-copy b { overflow-wrap: anywhere; font-size: 13px; font-weight: 680; }
+.server-role-copy small { color: var(--muted); font-size: 11px; }
+.server-role-row .icon-button { width: 34px; height: 34px; flex: none; }
+.server-role-row .icon-button.danger { color: var(--red); }
+.server-role-editor {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel2) 74%, transparent);
+  animation: role-editor-in 220ms var(--ease) both;
+}
+.server-role-editor-heading,
+.server-role-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.server-role-editor-heading b { font-size: 14px; font-weight: 720; }
+.server-role-name { display: grid; gap: 7px; color: var(--soft); font-size: 12px; font-weight: 650; }
+.server-role-name input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  outline: none;
+  background: var(--panel);
+  color: var(--label);
+  font: inherit;
+  font-size: 14px;
+}
+.server-role-name input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.server-role-color-field { display: grid; gap: 8px; color: var(--soft); font-size: 12px; font-weight: 650; }
+.server-role-colors { display: flex; flex-wrap: wrap; gap: 9px; }
+.server-role-color {
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 180ms var(--spring-gentle), box-shadow 180ms ease;
+}
+.server-role-color.selected {
+  border-color: var(--label);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+  transform: scale(1.08);
+}
+.server-role-color:active { transform: scale(.9); }
+.server-role-permission-list { display: grid; gap: 0; }
+.server-role-permission-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  color: var(--label);
+  font-size: 13px;
+  font-weight: 700;
+}
+.server-role-permission {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: 8px 2px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.server-role-permission > span { display: grid; gap: 2px; min-width: 0; }
+.server-role-permission b { color: var(--label); font-size: 12px; font-weight: 650; }
+.server-role-permission small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.server-role-permission-switch {
+  position: relative;
+  width: 42px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--fill-2);
+  cursor: pointer;
+  transition: background 200ms ease, border-color 200ms ease, opacity 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.server-role-permission-switch i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--label);
+  box-shadow: 0 1px 3px rgba(0,0,0,.24);
+  transition: transform 220ms var(--spring-gentle), background 180ms ease;
+}
+.server-role-permission-switch.on {
+  border-color: color-mix(in srgb, var(--accent) 68%, transparent);
+  background: var(--accent);
+}
+.server-role-permission-switch.on i { transform: translateX(16px); background: var(--on-accent); }
+.server-role-permission-switch:disabled { opacity: .38; cursor: not-allowed; }
+.server-role-permission-switch:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: 3px;
+}
+.server-role-editor-actions { justify-content: flex-start; flex-wrap: wrap; }
+.server-role-editor-actions .btn { min-height: 40px; }
+@keyframes role-editor-in {
+  from { opacity: 0; transform: translateY(6px) scale(.99); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .server-role-editor, .server-role-color, .server-role-permission-switch, .server-role-permission-switch i { animation: none; transition: none; }
+}
+:root[data-reduced-motion="true"] .server-role-editor,
+:root[data-reduced-motion="true"] .server-role-color,
+:root[data-reduced-motion="true"] .server-role-permission-switch,
+:root[data-reduced-motion="true"] .server-role-permission-switch i { animation: none; transition: none; }

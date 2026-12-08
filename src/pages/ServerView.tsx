@@ -473,6 +473,13 @@ export function ServerView({ session }: { session: AppSession }) {
   const myPosition = isOwner ? Number.POSITIVE_INFINITY : (myRole?.position ?? -1);
 
   const can = (permission: Permission): boolean => isOwner || Boolean(myRole?.[permission]);
+  const grantablePermissions = {
+    can_manage_channels: isOwner || Boolean(myRole?.can_manage_channels),
+    can_manage_members: isOwner || Boolean(myRole?.can_manage_members),
+    can_manage_roles: isOwner || Boolean(myRole?.can_manage_roles),
+    can_delete_messages: isOwner || Boolean(myRole?.can_delete_messages),
+    can_manage_server: isOwner || Boolean(myRole?.can_manage_server),
+  };
 
   const roleColorOf = (userId: string): string | undefined => {
     const roleId = memberByUser.get(userId)?.role_id;
@@ -1058,15 +1065,20 @@ export function ServerView({ session }: { session: AppSession }) {
         <ServerSettings
           server={server}
           channels={channels ?? []}
+          roles={roles}
           meId={me}
           isOwner={isOwner}
+          myRolePosition={myPosition}
           canManageServer={can("can_manage_server")}
           canManageChannels={can("can_manage_channels")}
+          canManageRoles={can("can_manage_roles")}
+          grantablePermissions={grantablePermissions}
           onClose={() => setSettingsOpen(false)}
           onServerUpdated={(updated) =>
             setServers((current) => (current ?? []).map((item) => (item.id === updated.id ? updated : item)))
           }
           onChannelsChanged={() => void loadServerData()}
+          onRolesChanged={() => void loadServerData()}
           onLeft={() => {
             setSettingsOpen(false);
             void refreshServers().then(() => navigate("/servers"));
