@@ -430,30 +430,68 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
                             <span>{label}</span>
                             <span className="profile-picker-swatch" style={{ background: profile.profile_appearance[key] }} aria-label={label + " preview"} />
                           </div>
-                          <div className="profile-picker-presets" role="group" aria-label={label + " suggested colors"}>
-                            {presets.map((preset) => (
-                              <button type="button" key={preset} className={profile.profile_appearance[key].toLowerCase() === preset ? "profile-picker-preset selected" : "profile-picker-preset"}
-                                style={{ background: preset }} aria-label={label + " " + preset}
-                                aria-pressed={profile.profile_appearance[key].toLowerCase() === preset}
-                                onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: preset } })} />
-                            ))}
+                          <div className="profile-spectrum-picker">
+                            <div className="profile-spectrum-wheel-wrap">
+                              <div
+                                className="profile-spectrum-wheel"
+                                role="slider"
+                                tabIndex={0}
+                                aria-label={label + " color wheel"}
+                                aria-valuemin={0}
+                                aria-valuemax={360}
+                                aria-valuenow={hue}
+                                onPointerDown={(event) => {
+                                  event.currentTarget.setPointerCapture(event.pointerId);
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  const angle = Math.atan2(event.clientY - rect.top - rect.height / 2, event.clientX - rect.left - rect.width / 2) * 180 / Math.PI;
+                                  updateColor((angle + 360 + 90) % 360, saturation, lightness);
+                                }}
+                                onPointerMove={(event) => {
+                                  if (event.buttons !== 1) return;
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  const angle = Math.atan2(event.clientY - rect.top - rect.height / 2, event.clientX - rect.left - rect.width / 2) * 180 / Math.PI;
+                                  updateColor((angle + 360 + 90) % 360, saturation, lightness);
+                                }}
+                                onKeyDown={(event) => {
+                                  if (event.key === "ArrowRight" || event.key === "ArrowUp") updateColor((hue + 1) % 360, saturation, lightness);
+                                  if (event.key === "ArrowLeft" || event.key === "ArrowDown") updateColor((hue + 359) % 360, saturation, lightness);
+                                }}
+                              >
+                                <span className="profile-spectrum-wheel-indicator" style={{ transform: `rotate(${hue}deg) translateY(-61px)` }} />
+                                <span className="profile-spectrum-wheel-center"><span style={{ background: profile.profile_appearance[key] }} /></span>
+                              </div>
+                              <div className="profile-spectrum-shade"
+                                role="group"
+                                aria-label={label + " saturation and brightness"}
+                                style={{ backgroundColor: `hsl(${hue} ${saturation}% 50%)` }}
+                                onPointerDown={(event) => {
+                                  event.currentTarget.setPointerCapture(event.pointerId);
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  updateColor(hue, Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100)), Math.max(5, Math.min(95, 95 - ((event.clientY - rect.top) / rect.height) * 90)));
+                                }}
+                                onPointerMove={(event) => {
+                                  if (event.buttons !== 1) return;
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  updateColor(hue, Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100)), Math.max(5, Math.min(95, 95 - ((event.clientY - rect.top) / rect.height) * 90)));
+                                }}
+                              >
+                                <span className="profile-spectrum-shade-indicator" style={{ left: `${saturation}%`, top: `${(95 - lightness) / 90 * 100}%` }} />
+                              </div>
+                            </div>
+                            <div className="profile-picker-presets" role="group" aria-label={label + " suggested colors"}>
+                              {presets.map((preset) => (
+                                <button type="button" key={preset} className={profile.profile_appearance[key].toLowerCase() === preset ? "profile-picker-preset selected" : "profile-picker-preset"}
+                                  style={{ background: preset }} aria-label={label + " " + preset}
+                                  aria-pressed={profile.profile_appearance[key].toLowerCase() === preset}
+                                  onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: preset } })} />
+                              ))}
+                            </div>
+                            <label className="profile-picker-slider">
+                              <span>Brightness</span>
+                              <input type="range" min="5" max="95" value={lightness} aria-label={label + " brightness"}
+                                onChange={(event) => updateColor(hue, saturation, Number(event.target.value))} />
+                            </label>
                           </div>
-                          <label className="profile-picker-slider">
-                            <span>Hue</span>
-                            <input type="range" min="0" max="360" value={hue} aria-label={label + " hue"}
-                              style={{ "--picker-hue": hue } as React.CSSProperties}
-                              onChange={(event) => updateColor(Number(event.target.value), saturation, lightness)} />
-                          </label>
-                          <label className="profile-picker-slider">
-                            <span>Vibrancy</span>
-                            <input type="range" min="0" max="100" value={saturation} aria-label={label + " vibrancy"}
-                              onChange={(event) => updateColor(hue, Number(event.target.value), lightness)} />
-                          </label>
-                          <label className="profile-picker-slider">
-                            <span>Brightness</span>
-                            <input type="range" min="5" max="95" value={lightness} aria-label={label + " brightness"}
-                              onChange={(event) => updateColor(hue, saturation, Number(event.target.value))} />
-                          </label>
                         </div>
                       );
                     })}
