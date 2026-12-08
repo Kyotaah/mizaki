@@ -36,10 +36,17 @@ function readableTextColor(background: string, gradient: string): { primary: str
       .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
   };
-  const average = (luminance(background) + luminance(gradient)) / 2;
-  return average > 0.42
-    ? { primary: "#171923", muted: "rgba(23,25,35,.72)" }
-    : { primary: "#f8f9ff", muted: "rgba(248,249,255,.78)" };
+  const backgrounds = [luminance(background), luminance(gradient)];
+  const contrast = (foreground: number, backdrop: number) =>
+    (Math.max(foreground, backdrop) + 0.05) / (Math.min(foreground, backdrop) + 0.05);
+  const minimumContrast = (foreground: number) =>
+    Math.min(...backgrounds.map((backdrop) => contrast(foreground, backdrop)));
+  const useDarkText = minimumContrast(0) >= minimumContrast(1);
+
+  // Opaque muted colors keep secondary labels readable on both mouse and touch devices.
+  return useDarkText
+    ? { primary: "#171923", muted: "#343746" }
+    : { primary: "#f8f9ff", muted: "#e3e5f0" };
 }
 
 function hexToHsl(hex: string): [number, number, number] {
