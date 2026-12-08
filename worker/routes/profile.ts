@@ -93,11 +93,11 @@ type PendingMedia = {
   created_at: string;
 };
 
-const MEDIA_TYPES: Record<string, { extension: string; maxBytes: number }> = {
-  "image/jpeg": { extension: "jpg", maxBytes: 10 * 1024 * 1024 },
-  "image/png": { extension: "png", maxBytes: 10 * 1024 * 1024 },
-  "image/webp": { extension: "webp", maxBytes: 10 * 1024 * 1024 },
-  "image/gif": { extension: "gif", maxBytes: 10 * 1024 * 1024 },
+const MEDIA_TYPES: Record<string, { extension: string }> = {
+  "image/jpeg": { extension: "jpg" },
+  "image/png": { extension: "png" },
+  "image/webp": { extension: "webp" },
+  "image/gif": { extension: "gif" },
 };
 
 function validImageSignature(bytes: Uint8Array, mime: string): boolean {
@@ -127,6 +127,9 @@ async function uploadReviewMedia(request: Request, env: Env): Promise<Response> 
   const budget = newBudget();
   const memberId = await authenticate(request, env, budget);
   if (!memberId) return jsonError("Please sign in first.", 401);
+
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > 10 * 1024 * 1024 + 512 * 1024) return jsonError("That upload is too large.", 413);
 
   const form = await request.formData();
   const rawFile = form.get("file");
