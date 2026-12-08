@@ -5,6 +5,7 @@ export type ProfileAppearance = {
   background: string;
   gradient: string;
   accent: string;
+  colorsEnabled: boolean;
   effect: "none" | "aurora" | "sparkle" | "grid";
   layout: "classic" | "wide" | "compact";
   radius: number;
@@ -14,6 +15,7 @@ export const DEFAULT_PROFILE_APPEARANCE: ProfileAppearance = {
   background: "#172033",
   gradient: "#35234c",
   accent: "#b8a2ff",
+  colorsEnabled: false,
   effect: "aurora",
   layout: "classic",
   radius: 24,
@@ -29,6 +31,7 @@ export function normalizeProfileAppearance(value: unknown): ProfileAppearance {
     background: safeColor(raw.background, DEFAULT_PROFILE_APPEARANCE.background),
     gradient: safeColor(raw.gradient, DEFAULT_PROFILE_APPEARANCE.gradient),
     accent: safeColor(raw.accent, DEFAULT_PROFILE_APPEARANCE.accent),
+    colorsEnabled: raw.colorsEnabled === true,
     effect: raw.effect === "aurora" || raw.effect === "sparkle" || raw.effect === "grid" ? raw.effect : "none",
     layout: raw.layout === "wide" || raw.layout === "compact" ? raw.layout : "classic",
     radius: typeof raw.radius === "number" && Number.isFinite(raw.radius)
@@ -37,12 +40,34 @@ export function normalizeProfileAppearance(value: unknown): ProfileAppearance {
   };
 }
 
+function profileTextColors(background: string, gradient: string): { primary: string; muted: string } {
+  const luminance = (hex: string) => {
+    const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "172033";
+    const channels = [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255)
+      .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  };
+  const backgrounds = [luminance(background), luminance(gradient)];
+  const contrast = (foreground: number, backdrop: number) =>
+    (Math.max(foreground, backdrop) + 0.05) / (Math.min(foreground, backdrop) + 0.05);
+  const minimumContrast = (foreground: number) =>
+    Math.min(...backgrounds.map((backdrop) => contrast(foreground, backdrop)));
+  return minimumContrast(0) >= minimumContrast(1)
+    ? { primary: "#171923", muted: "#343746" }
+    : { primary: "#f8f9ff", muted: "#e3e5f0" };
+}
+
 export function profileAppearanceStyle(value: unknown): CSSProperties {
   const appearance = normalizeProfileAppearance(value);
+  const text = appearance.colorsEnabled
+    ? profileTextColors(appearance.background, appearance.gradient)
+    : { primary: "var(--label)", muted: "var(--soft)" };
   return {
-    "--profile-background": appearance.background,
-    "--profile-gradient": appearance.gradient,
-    "--profile-accent": appearance.accent,
+    "--profile-background": appearance.colorsEnabled ? appearance.background : "var(--panel)",
+    "--profile-gradient": appearance.colorsEnabled ? appearance.gradient : "var(--panel2)",
+    "--profile-accent": appearance.colorsEnabled ? appearance.accent : "var(--accent)",
+    "--profile-text": text.primary,
+    "--profile-muted-text": text.muted,
     "--profile-radius": `${appearance.radius}px`,
   } as CSSProperties;
 }
