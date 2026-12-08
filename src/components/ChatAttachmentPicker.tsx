@@ -1,6 +1,6 @@
 import { useId, useRef, useState, useEffect, type DragEvent } from "react";
 import { FileArchive, FileAudio, FileImage, FileText, FileVideo, Mic, Paperclip, Square, X } from "lucide-react";
-import { CHAT_ATTACHMENT_MAX_FILE_BYTES, CHAT_ATTACHMENT_MAX_FILES, mergeChatFiles } from "../lib/chat";
+import { CHAT_ATTACHMENT_ACCEPT, CHAT_ATTACHMENT_MAX_FILE_BYTES, CHAT_ATTACHMENT_MAX_FILES, chatAttachmentMimeType, mergeChatFiles } from "../lib/chat";
 
 type Props = {
   files: File[];
@@ -16,21 +16,23 @@ function formatSize(bytes: number): string {
 
 function PendingFile({ file, onRemove, disabled }: { file: File; onRemove: () => void; disabled: boolean }) {
   const [preview, setPreview] = useState<string | null>(null);
+  const image = chatAttachmentMimeType(file).startsWith("image/");
 
   useEffect(() => {
-    if (!file.type.startsWith("image/")) return;
+    if (!image) return;
     const url = URL.createObjectURL(file);
     setPreview(url);
     return () => URL.revokeObjectURL(url);
-  }, [file]);
+  }, [file, image]);
 
-  const icon = file.type.startsWith("image/")
+  const mimeType = chatAttachmentMimeType(file);
+  const icon = mimeType.startsWith("image/")
     ? <FileImage size={18} />
-    : file.type.startsWith("video/")
+    : mimeType.startsWith("video/")
       ? <FileVideo size={18} />
-      : file.type.startsWith("audio/")
+      : mimeType.startsWith("audio/")
         ? <FileAudio size={18} />
-        : file.type === "application/zip"
+        : mimeType === "application/zip"
           ? <FileArchive size={18} />
           : <FileText size={18} />;
 
@@ -160,7 +162,7 @@ export function ChatAttachmentPicker({ files, onChange, onError, disabled = fals
         type="file"
         multiple
         disabled={disabled}
-        accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm,application/pdf,text/plain,text/markdown,application/zip,.docx,.xlsx,.pptx"
+        accept={CHAT_ATTACHMENT_ACCEPT}
         onChange={(event) => {
           addFiles(Array.from(event.currentTarget.files ?? []));
           event.currentTarget.value = "";
