@@ -231,7 +231,7 @@ export function friendlyError(error: unknown): string {
     return "The chat-media Storage bucket is missing. Run supabase/migrations/20261208160000_chat_media_attachments.sql in Supabase → SQL Editor, then try again.";
   }
   if (/^CHAT_MEDIA_UPLOAD:/i.test(message)) {
-    return "MIZAKI couldn't upload this media: " + message.replace(/^CHAT_MEDIA_UPLOAD:\\s*/i, "");
+    return "MIZAKI couldn't upload this media: " + message.replace(/^CHAT_MEDIA_UPLOAD:\s*/i, "");
   }
   if (/row-level security|permission denied/i.test(message)) {
     return "You do not have permission to do that.";
