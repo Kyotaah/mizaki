@@ -29,12 +29,17 @@ import {
   loadPeople,
   removeMember,
   sendMessage,
+  uploadChatAttachments,
+  removeChatAttachments,
+  mergeChatFiles,
+  clipboardChatFiles,
   setMemberRole,
   subscribeToChannel,
   subscribeToReactions,
   toggleMessageReaction,
   type ChannelRow,
   type MemberRow,
+  type ChatAttachment,
   type MessageRow,
   type ReactionRow,
   type PersonRow,
@@ -48,6 +53,8 @@ import { MenuSelect } from "../components/MenuSelect";
 import { EmojiPicker } from "../components/EmojiPicker";
 import { MessageInteractions, type MessageAction } from "../components/MessageInteractions";
 import { SmartMessageContent } from "../components/SmartMessageContent";
+import { ChatAttachmentPicker } from "../components/ChatAttachmentPicker";
+import { MessageAttachments } from "../components/MessageAttachments";
 
 type Permission =
   | "can_manage_channels"
@@ -93,6 +100,7 @@ export function ServerView({ session }: { session: AppSession }) {
   const [chatError, setChatError] = useState("");
 
   const [draft, setDraft] = useState("");
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [sendError, setSendError] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editText, setEditText] = useState("");
@@ -202,6 +210,8 @@ export function ServerView({ session }: { session: AppSession }) {
     let connections = 0;
 
     setMessages([]);
+    setPendingFiles([]);
+    setSendError("");
     setHasMore(false);
     setChatError("");
     setLoadingMessages(true);
@@ -375,7 +385,8 @@ export function ServerView({ session }: { session: AppSession }) {
 
   async function submit() {
     const text = draft.trim();
-    if (!text || sendingRef.current || !activeChannelId) return;
+    const files = pendingFiles;
+    if ((!text && files.length === 0) || sendingRef.current || !activeChannelId) return;
 
     if (text.length > MESSAGE_MAX_LENGTH) {
       setSendError(`Messages can be up to ${MESSAGE_MAX_LENGTH} characters.`);
@@ -386,13 +397,17 @@ export function ServerView({ session }: { session: AppSession }) {
     setSendError("");
     setDraft("");
     requestAnimationFrame(resizeComposer);
+    let uploaded: ChatAttachment[] = [];
 
     try {
-      const row = await sendMessage(activeChannelId, me, text, replyTarget?.id ?? null);
+      uploaded = await uploadChatAttachments(me, { kind: "server", id: serverId }, files);
+      const row = await sendMessage(activeChannelId, me, text, replyTarget?.id ?? null, uploaded);
       stickRef.current = true;
       setMessages((current) => mergeMessages(current, [row]));
+      setPendingFiles([]);
       setReplyTarget(null);
     } catch (failure) {
+      if (uploaded.length > 0) await removeChatAttachments(uploaded).catch(() => undefined);
       setDraft((current) => current || text);
       setSendError(friendlyError(failure));
     } finally {
@@ -797,7 +812,7 @@ export function ServerView({ session }: { session: AppSession }) {
                                 ?.scrollIntoView({ behavior: "smooth", block: "center" })}
                             >
                               <strong>{repliedTo ? nameOf(repliedTo.author_id) : "Original message"}</strong>
-                              <span>{repliedTo?.content ?? "This message is outside the loaded history."}</span>
+                              <span>{repliedTo?.content || (repliedTo?.attachments?.length ? "Attachment" : "This message is outside the loaded history.")}</span>
                             </button>
                           )}
 
@@ -835,10 +850,15 @@ export function ServerView({ session }: { session: AppSession }) {
                               </div>
                             </form>
                           ) : (
-                            <div className="msg-text">
-                              <SmartMessageContent content={message.content} />
-                              {message.edited_at && <small className="msg-edited"> (edited)</small>}
-                            </div>
+                            <>
+                              {message.content.trim() && (
+                                <div className="msg-text">
+                                  <SmartMessageContent content={message.content} />
+                                  {message.edited_at && <small className="msg-edited"> (edited)</small>}
+                                </div>
+                              )}
+                              <MessageAttachments attachments={message.attachments} />
+                            </>
                           )}
 
                           {!editing && (
@@ -890,6 +910,12 @@ export function ServerView({ session }: { session: AppSession }) {
               {sendError}
             </div>
           )}
+          <ChatAttachmentPicker
+            files={pendingFiles}
+            onChange={setPendingFiles}
+            onError={setSendError}
+            disabled={!canType || sendingRef.current}
+          />
           {replyTarget && (
             <div className="message-reply-composer">
               <div className="message-reply-composer-copy">
@@ -908,13 +934,24 @@ export function ServerView({ session }: { session: AppSession }) {
               value={draft}
               onChange={handleDraftChange}
               onKeyDown={handleComposerKey}
+              onPaste={(event) => {
+                const files = clipboardChatFiles(event.clipboardData);
+                if (files.length === 0) return;
+                event.preventDefault();
+                try {
+                  setPendingFiles(mergeChatFiles(pendingFiles, files));
+                  setSendError("");
+                } catch (failure) {
+                  setSendError(friendlyError(failure));
+                }
+              }}
               placeholder={channel ? `Message #${channel.name}` : "No channel selected"}
               aria-label="Message"
               rows={1}
               disabled={!canType}
               enterKeyHint="send"
             />
-            <button className={`send-button ${draft.trim() ? "ready" : ""}`} type="submit" aria-label="Send message" disabled={!canType || !draft.trim() || overLimit}>
+            <button className={`send-button ${draft.trim() || pendingFiles.length ? "ready" : ""}`} type="submit" aria-label="Send message" disabled={!canType || (!draft.trim() && pendingFiles.length === 0) || overLimit}>
               <ArrowUp size={20} strokeWidth={2.6} />
             </button>
           </div>
