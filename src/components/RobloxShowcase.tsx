@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronRight, ExternalLink, Folder, Gamepad2, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, Folder, Gamepad2, Search } from "lucide-react";
 import { Glyph } from "./Glyph";
 import { Sheet } from "./Sheet";
 import { haptic } from "../lib/haptics";
@@ -164,6 +164,7 @@ export function GameBadgesRow({
   const [gameQuery, setGameQuery] = useState("");
   const [badgeQuery, setBadgeQuery] = useState("");
   const [badgeSort, setBadgeSort] = useState("recent");
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const games = showcase?.games ?? null;
   const recent = badges.length > 0 ? badges : games?.recent ?? [];
   const folders = groupGameBadges(recent);
@@ -324,14 +325,54 @@ export function GameBadgesRow({
               aria-label="Search badges in this game"
             />
           </label>
-          <label className="badge-library-filter-label">
+          <div className="badge-library-filter-label">
             <span>Sort by</span>
-            <select className="badge-library-filter" value={badgeSort} onChange={(event) => setBadgeSort(event.target.value)}>
-              <option value="recent">Recently earned</option>
-              <option value="lowest">Lowest past-day earn rate</option>
-              <option value="highest">Highest past-day earn rate</option>
-            </select>
-          </label>
+            <div
+              className="badge-sort-control"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSortMenuOpen(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setSortMenuOpen(false);
+              }}
+            >
+              <button
+                type="button"
+                className="badge-sort-trigger"
+                aria-haspopup="listbox"
+                aria-expanded={sortMenuOpen}
+                onClick={() => setSortMenuOpen((open) => !open)}
+              >
+                <span>{badgeSort === "lowest" ? "Lowest past-day earn rate" : badgeSort === "highest" ? "Highest past-day earn rate" : "Recently earned"}</span>
+                <ChevronDown size={15} className={sortMenuOpen ? "is-open" : ""} />
+              </button>
+              {sortMenuOpen && (
+                <div className="badge-sort-menu" role="listbox" aria-label="Sort badges">
+                  {[
+                    { value: "recent", label: "Recently earned" },
+                    { value: "lowest", label: "Lowest past-day earn rate" },
+                    { value: "highest", label: "Highest past-day earn rate" },
+                  ].map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="option"
+                      aria-selected={badgeSort === option.value}
+                      className={"badge-sort-option" + (badgeSort === option.value ? " is-selected" : "")}
+                      onClick={() => {
+                        setBadgeSort(option.value);
+                        setSortMenuOpen(false);
+                        haptic(5);
+                      }}
+                    >
+                      <span>{option.label}</span>
+                      {badgeSort === option.value && <span className="badge-sort-check" aria-hidden="true">✓</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
           {filteredBadges.length > 0 ? (
             <div className="group">
               {filteredBadges.map((badge) => (
