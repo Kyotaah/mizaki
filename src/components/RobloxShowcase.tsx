@@ -206,7 +206,7 @@ export function GameBadgesRow({
     <section aria-label="Game badges">
       <div className="shelf-head">
         <h2 className="group-title">
-          Game badge gallery {games && games.total > 0 && <span className="shelf-count">{count}</span>}
+          Game badge gallery {totalRead > 0 && <span className="shelf-count">{count}</span>}
         </h2>
         <div className="shelf-actions">
           {canScanBadges && badgeScan && !badgeScan.complete && onScanBadges && (
@@ -227,9 +227,9 @@ export function GameBadgesRow({
           <div className="shelf-skeleton" aria-busy="true" aria-label="Loading game badges">
             <i className="skeleton" /><i className="skeleton" /><i className="skeleton" /><i className="skeleton" />
           </div>
-        ) : !showcase ? (
+        ) : !showcase && recent.length === 0 ? (
           <ShelfNote title="Not loaded yet" text="Game badges load when a signed-in member opens this profile." />
-        ) : !games ? (
+        ) : !games && recent.length === 0 ? (
           <ShelfNote
             title="Couldn't read game badges"
             text="Roblox doesn't share them when a player keeps their inventory private, or it didn't answer."
