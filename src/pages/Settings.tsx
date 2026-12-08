@@ -579,8 +579,9 @@ export function Settings({ session }: { session: AppSession }) {
           {sections.filter((item) => item.id !== "moderation" || isAdmin).map((item) => {
             const Icon = item.icon;
             return (
-              <button type="button" key={item.id} className={selected === item.id ? "settings-nav-item active" : "settings-nav-item"}
-                onClick={() => { setSearchParams(item.id === "account" ? {} : { section: item.id }); setNotice(""); }}>
+              <button type="button" key={item.id} aria-current={selected === item.id ? "page" : undefined}
+                className={selected === item.id ? "settings-nav-item active" : "settings-nav-item"}
+                onClick={() => { setSearchParams({ section: item.id }); setNotice(""); }}>
                 <span className="settings-nav-icon"><Icon size={18} /></span>
                 <span className="settings-nav-title">{item.label}</span>
                 {selected === item.id && <ChevronRight size={16} />}
@@ -590,11 +591,13 @@ export function Settings({ session }: { session: AppSession }) {
         </nav>
         <main className="settings-panel">
           <button type="button" className="settings-mobile-back" onClick={() => setSearchParams({})}><ChevronLeft size={18} /> All settings</button>
-          <div className="settings-panel-heading">
-            <div><h2>{selected === "moderation" && !isAdmin ? "Media review" : activeSection.label}</h2><p>{selected === "moderation" && !isAdmin ? "Moderator permissions are required" : activeSection.description}</p></div>
-            <span className="settings-panel-mark">{(() => { const Icon = selected === "moderation" ? ShieldCheck : activeSection.icon; return <Icon size={21} />; })()}</span>
+          <div key={selected} className="settings-screen">
+            <div className="settings-panel-heading">
+              <div><h2>{selected === "moderation" && !isAdmin ? "Media review" : activeSection.label}</h2><p>{selected === "moderation" && !isAdmin ? "Moderator permissions are required" : activeSection.description}</p></div>
+              <span className="settings-panel-mark">{(() => { const Icon = selected === "moderation" ? ShieldCheck : activeSection.icon; return <Icon size={21} />; })()}</span>
+            </div>
+            {renderContent()}
           </div>
-          {renderContent()}
         </main>
       </div>
 
