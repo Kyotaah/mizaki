@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  Accessibility, Bell, Check, ChevronRight, CircleHelp, Database, Eye, Gamepad2,
-  Globe, Image, KeyRound, Languages, Lock, LogOut, MessageCircle, MonitorSmartphone,
-  Palette, ShieldCheck, Sparkles, Volume2, Wind, X,
+  Accessibility, Bell, Check, ChevronRight, Database, Globe, Image, KeyRound, Lock,
+  MessageCircle, MonitorSmartphone, Palette, ShieldCheck, Volume2,
 } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { supabase } from "../lib/supabase";
@@ -209,7 +208,7 @@ export function Settings({ session }: { session: AppSession }) {
     setEmailSheet(true);
   }
 
-  async function submitEmailChange(event: React.FormEvent) {
+  async function submitEmailChange(event: FormEvent) {
     event.preventDefault();
     if (!supabase || session.demo || !session.user.email) {
       setSecurityError("Account email changes are unavailable in Preview mode.");
@@ -352,7 +351,7 @@ export function Settings({ session }: { session: AppSession }) {
               <h3 className="settings-section-title">Accent color</h3>
               <div className="group settings-accent-group"><div className="settings-accent-options" role="group" aria-label="Accent color">
                 {accents.map((item) => <button key={item.value} type="button" className={accent === item.value ? "accent-swatch selected" : "accent-swatch"}
-                  style={{ "--swatch": item.value } as React.CSSProperties} onClick={() => { haptic(6); setAccent(item.value); }} aria-label={item.name} aria-pressed={accent === item.value}><Check size={16} strokeWidth={3} /></button>)}
+                  style={{ "--swatch": item.value } as CSSProperties} onClick={() => { haptic(6); setAccent(item.value); }} aria-label={item.name} aria-pressed={accent === item.value}><Check size={16} strokeWidth={3} /></button>)}
               </div></div>
               <p className="settings-helper">{accentName} is used for buttons, links and highlights. Your Profile section has a separate free-form editor.</p>
             </section>
@@ -360,7 +359,7 @@ export function Settings({ session }: { session: AppSession }) {
               <h3 className="settings-section-title">Interface effects</h3>
               <SettingGroup>
                 <SettingSwitch label="Glass effects" detail="Frosted, see-through bars and panels." checked={glassEffects} onChange={setGlassEffects} />
-                <SettingSwitch label="Reduce motion" detail="Fewer animations and transitions." checked={reducedMotion} onChange={(value) => { setReducedMotion(value); updatePreference("compactChat", preferences.compactChat); }} />
+                <SettingSwitch label="Reduce motion" detail="Fewer animations and transitions." checked={reducedMotion} onChange={setReducedMotion} />
               </SettingGroup>
             </section>
           </div>
