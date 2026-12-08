@@ -29,6 +29,35 @@ import {
   type MizakiProfile,
 } from "../lib/profile";
 
+type ProfileColorKey = "background" | "gradient" | "accent";
+function hexToHsl(hex: string): [number, number, number] {
+  const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "172033";
+  const r = parseInt(value.slice(0, 2), 16) / 255;
+  const g = parseInt(value.slice(2, 4), 16) / 255;
+  const b = parseInt(value.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const delta = max - min;
+  let h = 0;
+  const l = (max + min) / 2;
+  const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+  if (delta !== 0) {
+    if (max === r) h = ((g - b) / delta) % 6;
+    else if (max === g) h = (b - r) / delta + 2;
+    else h = (r - g) / delta + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+}
+function hslToHex(h: number, s: number, l: number): string {
+  const saturation = s / 100, lightness = l / 100;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const x = chroma * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = lightness - chroma / 2;
+  const [r, g, b] = h < 60 ? [chroma, x, 0] : h < 120 ? [x, chroma, 0] : h < 180 ? [0, chroma, x] : h < 240 ? [0, x, chroma] : h < 300 ? [x, 0, chroma] : [chroma, 0, x];
+  return "#" + [r, g, b].map((part) => Math.round((part + m) * 255).toString(16).padStart(2, "0")).join("");
+}
+
 export function Profile({ session, embedded = false }: { session: AppSession; embedded?: boolean }) {
   const [profile, setProfile] = useState<MizakiProfile | null>(null);
   const [busy, setBusy] = useState(false);
@@ -368,23 +397,53 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
               </button>
               {appearanceSectionsOpen.colors && (
                 <div className="profile-editor-disclosure-body">
-                  <div className="profile-editor-color-grid">
+                  <div className="profile-editor-color-grid profile-color-picker-grid">
                     {([
                       ["background", "Base color"],
                       ["gradient", "Gradient color"],
                       ["accent", "Highlight color"],
-                    ] as const).map(([key, label]) => (
-                      <label className="profile-editor-color" key={key}>
-                        <span>{label}</span>
-                        <div className="profile-color-control">
-                          <i style={{ background: profile.profile_appearance[key] }} />
-                          <input className="text-input" value={profile.profile_appearance[key]} maxLength={7} spellCheck={false} autoCapitalize="none" aria-label={label + " hex color"}
-                            onChange={(event) => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: event.target.value } })}
-                            onBlur={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: /^#[0-9a-f]{6}$/i.test(profile.profile_appearance[key]) ? profile.profile_appearance[key] : key === "background" ? "#172033" : key === "gradient" ? "#35234c" : "#b8a2ff" } })}
-                          />
+                    ] as const).map(([key, label]) => {
+                      const [hue, saturation, lightness] = hexToHsl(profile.profile_appearance[key]);
+                      const updateColor = (nextHue: number, nextSaturation: number, nextLightness: number) => {
+                        setProfile({ ...profile, profile_appearance: {
+                          ...profile.profile_appearance,
+                          [key]: hslToHex(nextHue, nextSaturation, nextLightness),
+                        } });
+                      };
+                      const presets = ["#172033", "#35234c", "#b8a2ff", "#78b7ff", "#78d7b0", "#f19ac7", "#f0ad76", "#f5f5f5", "#111827", "#dc6b78", "#e0bd69", "#45a7a0"];
+                      return (
+                        <div className="profile-editor-color profile-custom-picker" key={key}>
+                          <div className="profile-picker-heading">
+                            <span>{label}</span>
+                            <span className="profile-picker-swatch" style={{ background: profile.profile_appearance[key] }} aria-label={label + " preview"} />
+                          </div>
+                          <div className="profile-picker-presets" role="group" aria-label={label + " suggested colors"}>
+                            {presets.map((preset) => (
+                              <button type="button" key={preset} className={profile.profile_appearance[key].toLowerCase() === preset ? "profile-picker-preset selected" : "profile-picker-preset"}
+                                style={{ background: preset }} aria-label={label + " " + preset}
+                                aria-pressed={profile.profile_appearance[key].toLowerCase() === preset}
+                                onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: preset } })} />
+                            ))}
+                          </div>
+                          <label className="profile-picker-slider">
+                            <span>Hue</span>
+                            <input type="range" min="0" max="360" value={hue} aria-label={label + " hue"}
+                              style={{ "--picker-hue": hue } as React.CSSProperties}
+                              onChange={(event) => updateColor(Number(event.target.value), saturation, lightness)} />
+                          </label>
+                          <label className="profile-picker-slider">
+                            <span>Vibrancy</span>
+                            <input type="range" min="0" max="100" value={saturation} aria-label={label + " vibrancy"}
+                              onChange={(event) => updateColor(hue, Number(event.target.value), lightness)} />
+                          </label>
+                          <label className="profile-picker-slider">
+                            <span>Brightness</span>
+                            <input type="range" min="5" max="95" value={lightness} aria-label={label + " brightness"}
+                              onChange={(event) => updateColor(hue, saturation, Number(event.target.value))} />
+                          </label>
                         </div>
-                      </label>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
