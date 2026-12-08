@@ -12,6 +12,7 @@ import { Sheet } from "../components/Sheet";
 import { Profile } from "./Profile";
 import { haptic } from "../lib/haptics";
 import { syncThemeColor } from "../lib/theme";
+import "./mochy-presence.css";
 
 type Theme = "dark" | "midnight" | "amoled" | "light";
 type Section =
