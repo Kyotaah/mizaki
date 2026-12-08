@@ -103,10 +103,10 @@ type SheetView =
 
 function winRateLabel(value: number | null): string {
   if (value === null || !Number.isFinite(value) || value < 0 || value > 100) {
-    return "Roblox win rate unavailable";
+    return "Roblox past-day earn rate unavailable";
   }
   const formatted = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 }).format(value);
-  return formatted + "% win rate";
+  return formatted + "% past-day earn rate";
 }
 
 function WinRate({ value }: { value: number | null }) {
@@ -328,8 +328,8 @@ export function GameBadgesRow({
             <span>Sort by</span>
             <select className="badge-library-filter" value={badgeSort} onChange={(event) => setBadgeSort(event.target.value)}>
               <option value="recent">Recently earned</option>
-              <option value="lowest">Lowest Roblox win rate</option>
-              <option value="highest">Highest Roblox win rate</option>
+              <option value="lowest">Lowest past-day earn rate</option>
+              <option value="highest">Highest past-day earn rate</option>
             </select>
           </label>
           {filteredBadges.length > 0 ? (
@@ -364,7 +364,7 @@ export function GameBadgesRow({
             {view.badge.description && <p>{view.badge.description}</p>}
             <div className="badge-rarity-card">
               <WinRate value={view.badge.winRatePercentage} />
-              <span className="badge-rarity-rate">Exact percentage returned by Roblox. Lower rates indicate fewer players earned the badge.</span>
+              <span className="badge-rarity-rate">Roblox's past-day earn-rate statistic, not lifetime rarity. A 0% value means no measurable awards in that period.</span>
             </div>
             <div className="badge-actions">
               <a className="btn btn-tinted" href={"https://www.roblox.com/badges/" + view.badge.id} target="_blank" rel="noreferrer">
