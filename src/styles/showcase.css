@@ -299,6 +299,62 @@
   font-size: 13px;
 }
 
+.badge-gallery-searches {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.badge-gallery-searches .badge-library-search { margin: 0; }
+
+.badge-gallery-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 0 0 12px;
+}
+
+.badge-gallery-result-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.badge-gallery-menu-row {
+  display: flex;
+  flex: 1 1 230px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.badge-gallery-menu-row .badge-sort-control {
+  flex: 0 1 245px;
+}
+
+.badge-gallery-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 2px 0 12px;
+}
+
+.badge-gallery-filter-grid .badge-gallery-menu-row {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.badge-gallery-filter-grid .badge-sort-control {
+  width: 100%;
+  max-width: none;
+}
+
 .badge-library-filter {
   max-width: 60%;
   min-height: 38px;
@@ -309,6 +365,125 @@
   color: var(--text);
   font: inherit;
   font-size: 13px;
+}
+
+.badge-sort-control {
+  position: relative;
+  flex: 0 1 270px;
+  min-width: 0;
+}
+
+.badge-sort-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.badge-sort-trigger:active { transform: scale(.985); }
+.badge-sort-trigger:focus-visible,
+.badge-sort-option:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.badge-sort-trigger svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+  transition: transform 180ms ease;
+}
+
+.badge-sort-trigger svg.is-open { transform: rotate(180deg); }
+
+.badge-sort-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 7px);
+  right: 0;
+  display: grid;
+  gap: 3px;
+  width: min(270px, 76vw);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel, var(--surface));
+  box-shadow: 0 14px 36px rgb(0 0 0 / 28%);
+  animation: badge-sort-menu-in 150ms ease-out both;
+  transform-origin: top right;
+}
+
+.badge-sort-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.badge-sort-option:hover,
+.badge-sort-option.is-selected {
+  background: color-mix(in srgb, var(--tint) 13%, var(--fill));
+}
+
+.badge-sort-option.is-selected { color: var(--tint-text, var(--text)); }
+.badge-sort-check { color: var(--tint); font-weight: 800; }
+
+@keyframes badge-sort-menu-in {
+  from { opacity: 0; transform: translateY(-5px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-sort-trigger,
+  .badge-sort-trigger svg,
+  .badge-sort-option { transition: none; }
+  .badge-sort-menu { animation: none; }
+}
+
+@media (max-width: 520px) {
+  .badge-gallery-toolbar {
+    align-items: stretch;
+  }
+
+  .badge-gallery-toolbar > .badge-gallery-menu-row {
+    flex-basis: 100%;
+  }
+
+  .badge-gallery-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .badge-gallery-filter-grid .badge-gallery-menu-row {
+    grid-template-columns: minmax(86px, .7fr) minmax(0, 1.3fr);
+    align-items: center;
+  }
+
+  .badge-gallery-filter-grid .badge-gallery-menu-row .badge-sort-control {
+    min-width: 0;
+  }
 }
 
 .badge-row-content {

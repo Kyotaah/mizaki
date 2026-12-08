@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronRight, ExternalLink, Folder, Gamepad2, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, Folder, Gamepad2, Search } from "lucide-react";
 import { Glyph } from "./Glyph";
 import { Sheet } from "./Sheet";
 import { haptic } from "../lib/haptics";
@@ -113,6 +113,68 @@ function WinRate({ value }: { value: number | null }) {
   return <span className="badge-rate-chip">{winRateLabel(value)}</span>;
 }
 
+type MenuOption = { value: string; label: string };
+
+function GalleryMenu({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+}: {
+  value: string;
+  options: MenuOption[];
+  onChange: (value: string) => void;
+  ariaLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((option) => option.value === value) ?? options[0];
+
+  return (
+    <div
+      className="badge-sort-control"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setOpen(false);
+      }}
+    >
+      <button
+        type="button"
+        className="badge-sort-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span>{selected?.label ?? "Choose"}</span>
+        <ChevronDown size={15} className={open ? "is-open" : ""} />
+      </button>
+      {open && (
+        <div className="badge-sort-menu" role="listbox" aria-label={ariaLabel}>
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="option"
+              aria-selected={value === option.value}
+              className={"badge-sort-option" + (value === option.value ? " is-selected" : "")}
+              onClick={() => {
+                onChange(option.value);
+                setOpen(false);
+                haptic(5);
+              }}
+            >
+              <span>{option.label}</span>
+              {value === option.value && <span className="badge-sort-check" aria-hidden="true">✓</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function subtitle(badge: GameBadge): string {
   return [badge.gameName ? "in " + badge.gameName : "", formatDay(badge.awardedAt)].filter(Boolean).join(" · ");
 }
@@ -163,16 +225,43 @@ export function GameBadgesRow({
   const [view, setView] = useState<SheetView | null>(null);
   const [gameQuery, setGameQuery] = useState("");
   const [badgeQuery, setBadgeQuery] = useState("");
+  const [gameSort, setGameSort] = useState("name");
   const [badgeSort, setBadgeSort] = useState("recent");
+  const [rateFilter, setRateFilter] = useState("all");
   const games = showcase?.games ?? null;
   const recent = badges.length > 0 ? badges : games?.recent ?? [];
   const folders = groupGameBadges(recent);
   const totalRead = badgeScan?.scannedCount ?? games?.total ?? recent.length;
   const count = totalRead.toLocaleString() + (badgeScan?.complete || (!badgeScan && games?.complete) ? "" : "+");
   const selectedFolder = view?.kind === "folder" ? folders.find((folder) => folder.key === view.folderKey) ?? null : null;
-  const filteredFolders = folders.filter((folder) => folder.name.toLocaleLowerCase().includes(gameQuery.trim().toLocaleLowerCase()));
+  const normalizedGameQuery = gameQuery.trim().toLocaleLowerCase();
+  const normalizedBadgeQuery = badgeQuery.trim().toLocaleLowerCase();
+  const matchesBadgeQuery = (badge: GameBadge) =>
+    (badge.name ?? "Game badge").toLocaleLowerCase().includes(normalizedBadgeQuery);
+  const rateMatches = (badge: GameBadge) => {
+    const rate = badge.winRatePercentage;
+    if (rateFilter === "unavailable") return rate === null || !Number.isFinite(rate);
+    if (rate === null || !Number.isFinite(rate) || rate < 0 || rate > 100) return false;
+    if (rateFilter === "under1") return rate < 1;
+    if (rateFilter === "1to5") return rate >= 1 && rate < 5;
+    if (rateFilter === "5to10") return rate >= 5 && rate < 10;
+    if (rateFilter === "10plus") return rate >= 10;
+    return true;
+  };
+  const filteredFolders = folders
+    .filter((folder) =>
+      folder.name.toLocaleLowerCase().includes(normalizedGameQuery) &&
+      (normalizedBadgeQuery.length === 0 || folder.badges.some(matchesBadgeQuery))
+    )
+    .sort((a, b) => {
+      if (gameSort === "most") return b.badges.length - a.badges.length || a.name.localeCompare(b.name);
+      if (gameSort === "fewest") return a.badges.length - b.badges.length || a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name);
+    });
+  const matchingBadgeCount = (folder: GameFolder) =>
+    normalizedBadgeQuery ? folder.badges.filter(matchesBadgeQuery).length : folder.badges.length;
   const filteredBadges = (selectedFolder?.badges ?? [])
-    .filter((badge) => (badge.name ?? "Game badge").toLocaleLowerCase().includes(badgeQuery.trim().toLocaleLowerCase()))
+    .filter((badge) => matchesBadgeQuery(badge) && rateMatches(badge))
     .sort((a, b) => {
       const leftRate = a.winRatePercentage;
       const rightRate = b.winRatePercentage;
@@ -185,7 +274,8 @@ export function GameBadgesRow({
       }
       const leftDate = a.awardedAt ? Date.parse(a.awardedAt) : 0;
       const rightDate = b.awardedAt ? Date.parse(b.awardedAt) : 0;
-      return rightDate - leftDate;
+      if (leftDate !== rightDate) return badgeSort === "oldest" ? leftDate - rightDate : rightDate - leftDate;
+      return (a.name ?? "").localeCompare(b.name ?? "");
     });
 
   const open = (next: SheetView) => {
@@ -193,9 +283,10 @@ export function GameBadgesRow({
     setView(next);
   };
 
-  const openFolder = (folder: GameFolder) => {
-    setBadgeQuery("");
+  const openFolder = (folder: GameFolder, keepBadgeSearch = false) => {
+    if (!keepBadgeSearch) setBadgeQuery("");
     setBadgeSort("recent");
+    setRateFilter("all");
     open({ kind: "folder", folderKey: folder.key });
   };
 
@@ -272,26 +363,60 @@ export function GameBadgesRow({
 
       {view?.kind === "folders" && (
         <Sheet title="Game badge gallery" onClose={() => setView(null)}>
-          <label className="badge-library-search">
-            <Search size={17} aria-hidden="true" />
-            <input
-              type="search"
-              value={gameQuery}
-              onChange={(event) => setGameQuery(event.target.value)}
-              placeholder="Search games by name"
-              aria-label="Search games by name"
-            />
-          </label>
+          <div className="badge-gallery-searches">
+            <label className="badge-library-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                type="search"
+                value={gameQuery}
+                onChange={(event) => setGameQuery(event.target.value)}
+                placeholder="Search games by name"
+                aria-label="Search games by name"
+              />
+            </label>
+            <label className="badge-library-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                type="search"
+                value={badgeQuery}
+                onChange={(event) => setBadgeQuery(event.target.value)}
+                placeholder="Search badge names across games"
+                aria-label="Search badge names across games"
+              />
+            </label>
+          </div>
+          <div className="badge-gallery-toolbar">
+            <span className="badge-gallery-result-count">
+              {filteredFolders.length.toLocaleString()} {filteredFolders.length === 1 ? "game" : "games"}
+              {normalizedBadgeQuery ? " · matching badges" : ""}
+            </span>
+            <div className="badge-gallery-menu-row">
+              <span>Sort games</span>
+              <GalleryMenu
+                value={gameSort}
+                onChange={setGameSort}
+                ariaLabel="Sort games"
+                options={[
+                  { value: "name", label: "Name · A to Z" },
+                  { value: "most", label: "Most badges" },
+                  { value: "fewest", label: "Fewest badges" },
+                ]}
+              />
+            </div>
+          </div>
           {filteredFolders.length > 0 ? (
             <div className="game-folder-grid">
               {filteredFolders.map((folder) => (
-                <button key={folder.key} type="button" className="game-folder-card" onClick={() => openFolder(folder)}>
+                <button key={folder.key} type="button" className="game-folder-card" onClick={() => openFolder(folder, true)}>
                   <Art src={folder.iconUrl} size="lg">
                     <Folder size={24} />
                   </Art>
                   <span className="game-folder-copy">
                     <strong>{folder.name}</strong>
-                    <small>{folder.badges.length} {folder.badges.length === 1 ? "badge" : "badges"}</small>
+                    <small>
+                      {matchingBadgeCount(folder).toLocaleString()} {matchingBadgeCount(folder) === 1 ? "badge" : "badges"}
+                      {normalizedBadgeQuery ? " found" : ""}
+                    </small>
                   </span>
                   <ChevronRight size={16} className="row-chevron" />
                 </button>
@@ -312,7 +437,7 @@ export function GameBadgesRow({
         <Sheet title={selectedFolder.name} onClose={() => setView(null)}>
           <div className="game-folder-summary">
             <Art src={selectedFolder.iconUrl} size="lg"><Gamepad2 size={24} /></Art>
-            <span>{selectedFolder.badges.length} badges</span>
+            <span>{selectedFolder.badges.length.toLocaleString()} badges</span>
           </div>
           <label className="badge-library-search">
             <Search size={17} aria-hidden="true" />
@@ -324,14 +449,38 @@ export function GameBadgesRow({
               aria-label="Search badges in this game"
             />
           </label>
-          <label className="badge-library-filter-label">
-            <span>Sort by</span>
-            <select className="badge-library-filter" value={badgeSort} onChange={(event) => setBadgeSort(event.target.value)}>
-              <option value="recent">Recently earned</option>
-              <option value="lowest">Lowest past-day earn rate</option>
-              <option value="highest">Highest past-day earn rate</option>
-            </select>
-          </label>
+          <div className="badge-gallery-filter-grid">
+            <div className="badge-gallery-menu-row">
+              <span>Sort badges</span>
+              <GalleryMenu
+                value={badgeSort}
+                onChange={setBadgeSort}
+                ariaLabel="Sort badges"
+                options={[
+                  { value: "recent", label: "Newest earned" },
+                  { value: "oldest", label: "Oldest earned" },
+                  { value: "lowest", label: "Lowest past-day earn rate" },
+                  { value: "highest", label: "Highest past-day earn rate" },
+                ]}
+              />
+            </div>
+            <div className="badge-gallery-menu-row">
+              <span>Rarity filter</span>
+              <GalleryMenu
+                value={rateFilter}
+                onChange={setRateFilter}
+                ariaLabel="Filter badges by Roblox past-day earn rate"
+                options={[
+                  { value: "all", label: "All badges" },
+                  { value: "under1", label: "Under 1% past-day" },
+                  { value: "1to5", label: "1% to under 5%" },
+                  { value: "5to10", label: "5% to under 10%" },
+                  { value: "10plus", label: "10% or higher" },
+                  { value: "unavailable", label: "Rate unavailable" },
+                ]}
+              />
+            </div>
+          </div>
           {filteredBadges.length > 0 ? (
             <div className="group">
               {filteredBadges.map((badge) => (
@@ -351,7 +500,7 @@ export function GameBadgesRow({
           ) : (
             <ShelfNote title="No badges found" text="Try another badge name or change the sort order." />
           )}
-          <p className="group-footer">Roblox's response supplies a percentage rather than a named tier. Sort by the lowest rate to find the least commonly earned badges.</p>
+          <p className="group-footer">Roblox provides a past-day earn-rate percentage, not official named rarity tiers. The rate filters are percentage ranges and do not represent lifetime rarity.</p>
         </Sheet>
       )}
 
