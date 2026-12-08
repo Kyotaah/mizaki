@@ -280,9 +280,7 @@ export function Settings({ session }: { session: AppSession }) {
         setCooldownError(false);
         setCooldownReady(true);
       })
-      .catch(() => {
-        if (alive) { setCooldownReady(false); setCooldownError(true); }
-      });
+      ;
     return () => { alive = false; };
   }, [session.demo, session.user.id]);
 
@@ -340,7 +338,7 @@ export function Settings({ session }: { session: AppSession }) {
     }
   }
 
-  async function submitPasswordChange(event: React.FormEvent) {
+  async function submitPasswordChange(event: FormEvent) {
     event.preventDefault();
     if (!supabase || session.demo || !session.user.email) {
       setSecurityError("Password changes are unavailable in Preview mode.");
