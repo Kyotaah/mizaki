@@ -574,7 +574,7 @@ export function Settings({ session }: { session: AppSession }) {
 
   return (
     <div className="settings-page settings-hub">
-      <PageHeader title="Settings" subtitle="Your MIZAKI account, profile and experience — all in one place." />
+      <PageHeader title="Settings" />
       <div className="settings-hub-layout">
         <nav className="settings-nav" aria-label="Settings categories">
           {sections.filter((item) => item.id !== "moderation" || isAdmin).map((item) => {
@@ -583,7 +583,7 @@ export function Settings({ session }: { session: AppSession }) {
               <button type="button" key={item.id} className={selected === item.id ? "settings-nav-item active" : "settings-nav-item"}
                 onClick={() => { setSearchParams(item.id === "account" ? {} : { section: item.id }); setNotice(""); }}>
                 <span className="settings-nav-icon"><Icon size={18} /></span>
-                <span><b>{item.label}</b><small>{item.description}</small></span>
+                <span className="settings-nav-title">{item.label}</span>
                 {selected === item.id && <ChevronRight size={16} />}
               </button>
             );
