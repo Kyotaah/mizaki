@@ -64,7 +64,8 @@ export async function readShowcase(userId: string): Promise<Saved> {
     if (error || !data) return { showcase: null, fetchedAt: null };
 
     const row = data as { data: Showcase | null; fetched_at: string };
-    return { showcase: row.data?.version === 2 ? row.data : null, fetchedAt: row.fetched_at };
+    const compatible = row.data?.version === 2;
+    return { showcase: compatible ? row.data : null, fetchedAt: compatible ? row.fetched_at : null };
   } catch {
     return { showcase: null, fetchedAt: null };
   }
