@@ -42,6 +42,7 @@ type PublicMochyPresence = {
   artist: string;
   album: string;
   playback_state: "playing" | "paused" | "buffering";
+  artwork_url: string | null;
   updated_at: string;
   expires_at: string;
 };
@@ -103,7 +104,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
     const loadMochyPresence = async () => {
       const { data, error: presenceError } = await supabase
         .from("mochy_presence")
-        .select("track_title, artist, album, playback_state, updated_at, expires_at")
+        .select("track_title, artist, album, playback_state, artwork_url, updated_at, expires_at")
         .eq("user_id", profileId)
         .gt("expires_at", new Date().toISOString())
         .maybeSingle();
@@ -455,7 +456,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
             </div>
             {mochyPresence && (
               <div className="mochy-now-playing" aria-label="Mochy Music listening status">
-                <span className="mochy-now-playing-icon"><Music2 size={19} /></span>
+                <span className="mochy-now-playing-icon">{mochyPresence.artwork_url ? <img src={mochyPresence.artwork_url} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <Music2 size={19} />}</span>
                 <div className="mochy-now-playing-copy">
                   <small>{mochyPresence.playback_state === "paused" ? "Paused on Mochy Music" : "Listening on Mochy Music"}</small>
                   <strong>{mochyPresence.track_title}</strong>
