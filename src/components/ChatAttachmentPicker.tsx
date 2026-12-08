@@ -1,6 +1,6 @@
 import { useId, useRef, useState, useEffect, type DragEvent } from "react";
 import { FileArchive, FileAudio, FileImage, FileText, FileVideo, ImagePlus, Mic, Plus, Square, X } from "lucide-react";
-import { CHAT_ATTACHMENT_ACCEPT, CHAT_ATTACHMENT_MAX_FILE_BYTES, CHAT_ATTACHMENT_MAX_FILES, chatAttachmentMimeType, mergeChatFiles } from "../lib/chat";
+import { CHAT_ATTACHMENT_ACCEPT, CHAT_ATTACHMENT_MAX_FILES, chatAttachmentMimeType, mergeChatFiles } from "../lib/chat";
 
 type Props = {
   files: File[];
