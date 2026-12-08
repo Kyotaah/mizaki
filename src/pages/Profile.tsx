@@ -360,7 +360,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
             <section className="profile-editor-disclosure">
               <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.colors}
                 onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, colors: !current.colors }))}>
-                <span><b>Colors & gradients</b><small>Set the profile background and highlight colors</small></span>
+                <span><b>Colors & gradients</b></span>
                 <ChevronDown className={appearanceSectionsOpen.colors ? "is-open" : ""} size={19} />
               </button>
               {appearanceSectionsOpen.colors && (
@@ -389,7 +389,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
             <section className="profile-editor-disclosure">
               <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.effects}
                 onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, effects: !current.effects }))}>
-                <span><b>Atmosphere effects</b><small>Choose a clean, aurora, starlight or tech-grid finish</small></span>
+                <span><b>Atmosphere effects</b></span>
                 <ChevronDown className={appearanceSectionsOpen.effects ? "is-open" : ""} size={19} />
               </button>
               {appearanceSectionsOpen.effects && (
@@ -409,7 +409,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
             <section className="profile-editor-disclosure">
               <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.layout}
                 onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, layout: !current.layout }))}>
-                <span><b>Layout & shape</b><small>Choose the profile layout and adjust corner rounding</small></span>
+                <span><b>Layout & shape</b></span>
                 <ChevronDown className={appearanceSectionsOpen.layout ? "is-open" : ""} size={19} />
               </button>
               {appearanceSectionsOpen.layout && (
