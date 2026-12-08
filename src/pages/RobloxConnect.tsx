@@ -573,7 +573,7 @@ export function RobloxConnect() {
                   )}
                 </div>
               </section>
-            ) : null}
+            )}
           </>
         )}
       </div>
