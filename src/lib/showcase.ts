@@ -97,6 +97,7 @@ export async function readBadgeCollection(userId: string): Promise<BadgeCollecti
         .from("roblox_game_badges")
         .select("badge_id,awarded_at,name,description,icon_url,universe_id,game_name,place_id,game_icon_url,win_rate_percentage")
         .eq("user_id", userId)
+        .in("detail_status", ["ready", "unavailable"])
         .order("awarded_at", { ascending: false, nullsFirst: false })
         .range(offset, offset + pageSize - 1);
       if (error) return { badges: [], scan: null };
