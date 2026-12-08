@@ -30,6 +30,19 @@ import {
 } from "../lib/profile";
 
 type ProfileColorKey = "background" | "gradient" | "accent";
+function readableTextColor(background: string, gradient: string): { primary: string; muted: string } {
+  const luminance = (hex: string) => {
+    const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "172033";
+    const channels = [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255)
+      .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  };
+  const average = (luminance(background) + luminance(gradient)) / 2;
+  return average > 0.42
+    ? { primary: "#171923", muted: "rgba(23,25,35,.72)" }
+    : { primary: "#f8f9ff", muted: "rgba(248,249,255,.78)" };
+}
+
 function hexToHsl(hex: string): [number, number, number] {
   const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "172033";
   const r = parseInt(value.slice(0, 2), 16) / 255;
@@ -252,7 +265,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
       {!embedded && <PageHeader title="Profile" subtitle="This is how other players see you across MIZAKI." />}
 
       <div className="profile-layout">
-        <section className="profile-preview-card profile-studio-preview" style={{ ...profileAppearanceStyle(profile.profile_appearance), ...profileTone(decoration) }} data-profile-effect={profile.profile_appearance.effect} data-profile-layout={profile.profile_appearance.layout} aria-label="Live profile preview">
+        <section className="profile-preview-card profile-studio-preview" style={{ ...profileAppearanceStyle(profile.profile_appearance), ...profileTone(decoration), "--profile-text": readableTextColor(profile.profile_appearance.background, profile.profile_appearance.gradient).primary, "--profile-muted-text": readableTextColor(profile.profile_appearance.background, profile.profile_appearance.gradient).muted } as React.CSSProperties} data-profile-effect={profile.profile_appearance.effect} data-profile-layout={profile.profile_appearance.layout} aria-label="Live profile preview">
           <div
             className="profile-cover"
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
