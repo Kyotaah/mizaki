@@ -142,7 +142,7 @@ export function Settings({ session }: { session: AppSession }) {
   const selected = (sections.some((item) => item.id === searchParams.get("section"))
     ? searchParams.get("section")
     : "account") as Section;
-  const activeSection = sections.find((item) => item.id === selected && (item.id !== "moderation" || isAdmin)) ?? sections[0];
+  const activeSection = sections.find((item) => item.id === selected) ?? sections[0];
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = read("mizaki-theme");
     return themes.some((item) => item.id === saved) ? saved as Theme : "dark";
@@ -154,6 +154,7 @@ export function Settings({ session }: { session: AppSession }) {
   const [notice, setNotice] = useState("");
   const [emailChangedAt, setEmailChangedAt] = useState<string | null>(null);
   const [cooldownReady, setCooldownReady] = useState(session.demo);
+  const [cooldownError, setCooldownError] = useState(false);
   const [emailSheet, setEmailSheet] = useState(false);
   const [passwordSheet, setPasswordSheet] = useState(false);
   const [emailPassword, setEmailPassword] = useState("");
@@ -257,10 +258,18 @@ export function Settings({ session }: { session: AppSession }) {
     void supabase.from("profiles").select("email_changed_at").eq("id", session.user.id).maybeSingle()
       .then(({ data, error }) => {
         if (!alive) return;
-        if (!error) setEmailChangedAt((data as { email_changed_at?: string | null } | null)?.email_changed_at ?? null);
+        if (error) {
+          setCooldownReady(false);
+          setCooldownError(true);
+          return;
+        }
+        setEmailChangedAt((data as { email_changed_at?: string | null } | null)?.email_changed_at ?? null);
+        setCooldownError(false);
         setCooldownReady(true);
       })
-      .catch(() => alive && setCooldownReady(false));
+      .catch(() => {
+        if (alive) { setCooldownReady(false); setCooldownError(true); }
+      });
     return () => { alive = false; };
   }, [session.demo, session.user.id]);
 
@@ -391,7 +400,8 @@ export function Settings({ session }: { session: AppSession }) {
                 <ChevronRight size={16} />
               </button>
               {session.demo && <p className="settings-helper">Preview mode has no real email account.</p>}
-              {!session.demo && !cooldownReady && <p className="settings-helper">Loading your email security status…</p>}
+              {!session.demo && !cooldownReady && !cooldownError && <p className="settings-helper">Loading your email security status…</p>}
+              {!session.demo && cooldownError && <p className="settings-helper">Email changes are locked until the MIZAKI account-security database update is available.</p>}
               {inEmailCooldown && cooldownUntil && <p className="settings-helper">Email changes unlock on {cooldownUntil.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}.</p>}
               <div className="settings-account-line password-line">
                 <div><b>Password</b><span>••••••••••••</span></div>
