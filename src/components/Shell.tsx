@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Award, ChevronRight, Gamepad2, House, LogOut, Mail, MessageCircle, Settings as SettingsIcon, ShoppingBag, Trophy, UserRound, Users } from "lucide-react";
+import { Award, ChevronRight, Gamepad2, House, LogOut, Mail, MessageCircle, Settings as SettingsIcon, ShoppingBag, Trophy, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { signOut } from "../lib/auth";
@@ -29,7 +29,7 @@ const navItems: NavItem[] = [
   { to: "/roblox", label: "Roblox", icon: Gamepad2, tile: "red" },
   { to: "/achievements", label: "Achievements", short: "Awards", icon: Trophy, tile: "orange" },
   { to: "/shop", label: "Shop", icon: ShoppingBag, tile: "yellow", sidebarOnly: true },
-  { to: "/profile", label: "Profile", icon: UserRound, tile: "teal" },
+  { to: "/settings", label: "Settings", icon: SettingsIcon, tile: "gray" },
 ];
 
 const tabItems = navItems.filter((item) => !item.sidebarOnly);
@@ -182,9 +182,9 @@ function ShellFrame({ session }: { session: AppSession }) {
                 <span className="row-body"><span className="row-title">Messages</span></span>
                 <ChevronRight size={16} className="row-chevron" />
               </Link>
-              <Link to="/profile" className="row has-tile" onClick={() => setAccountOpen(false)}>
-                <span className="tile tile-teal"><UserRound size={17} /></span>
-                <span className="row-body"><span className="row-title">Edit profile</span></span>
+              <Link to="/settings?section=profile" className="row has-tile" onClick={() => setAccountOpen(false)}>
+                <span className="tile tile-teal"><SettingsIcon size={17} /></span>
+                <span className="row-body"><span className="row-title">Profile</span></span>
                 <ChevronRight size={16} className="row-chevron" />
               </Link>
               <Link to="/achievements" className="row has-tile" onClick={() => setAccountOpen(false)}>
