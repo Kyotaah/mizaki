@@ -981,7 +981,6 @@ export function ServerView({ session }: { session: AppSession }) {
             const canKick = can("can_manage_members") && reachable;
             const expandable = canAssign || canKick;
             const expanded = expandedMember === member.user_id;
-            const profileUrl = person?.username ? `/u/${encodeURIComponent(person.username)}` : null;
             const rowContent = (
               <>
                 <Avatar name={nameOf(member.user_id)} src={person?.avatar_url} size={32} decoration={person?.decoration_id} />
