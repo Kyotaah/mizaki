@@ -155,9 +155,17 @@ create or replace function public.guard_profile_media_publication()
 returns trigger
 language plpgsql
 set search_path = public
-as $
+as $$
 begin
-  if (
+  -- Direct profile inserts with a public media URL are blocked as well as updates.
+  if tg_op = 'INSERT' then
+    if (new.avatar_url is not null or new.banner_url is not null)
+       and coalesce(auth.role(), '') <> 'service_role'
+       and current_user not in ('postgres', 'supabase_admin') then
+      raise exception 'Profile media must be approved by MIZAKI before publishing.'
+        using errcode = '42501';
+    end if;
+  elsif (
     (new.avatar_url is distinct from old.avatar_url and new.avatar_url is not null)
     or
     (new.banner_url is distinct from old.banner_url and new.banner_url is not null)
@@ -169,12 +177,15 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists profiles_media_requires_review on public.profiles;
+drop trigger if exists profiles_media_insert_requires_review on public.profiles;
+create trigger profiles_media_insert_requires_review
+before insert on public.profiles
+for each row execute function public.guard_profile_media_publication();
 create trigger profiles_media_requires_review
 before update of avatar_url, banner_url on public.profiles
 for each row execute function public.guard_profile_media_publication();
-
 
 commit;
