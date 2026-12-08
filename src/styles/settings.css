@@ -263,3 +263,36 @@
   .profile-studio-preview .profile-cover::before { animation: none !important; }
 }
 :root[data-reduced-motion="true"] .profile-studio-preview .profile-cover::before { animation: none !important; }
+
+.media-review-card {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.media-review-preview {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  overflow: hidden;
+  border-radius: 13px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+.media-review-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.media-review-copy { display: grid; gap: 4px; min-width: 0; }
+.media-review-copy b { font-size: 14px; }
+.media-review-copy small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.media-review-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 8px; }
+@media (min-width: 560px) {
+  .media-review-card { grid-template-columns: 104px minmax(0, 1fr) auto; }
+  .media-review-preview { width: 104px; height: 104px; }
+  .media-review-actions { grid-column: auto; flex-direction: column; }
+}
