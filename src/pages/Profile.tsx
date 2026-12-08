@@ -3,10 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
+import { Sheet } from "../components/Sheet";
 import { DecoratedAvatar, ProfileAura, decorationInfo, profileTone } from "../components/decorations";
 import {
   Camera,
+  KeyRound,
+  Sparkles,
   ChevronRight,
+  ChevronDown,
   Gamepad2,
   ImagePlus,
   Trash2,
@@ -20,10 +24,60 @@ import {
   loadProfile,
   saveProfile,
   uploadProfileMedia,
+  changeUsernameWithPassword,
+  profileAppearanceStyle,
   type MizakiProfile,
 } from "../lib/profile";
 
-export function Profile({ session }: { session: AppSession }) {
+function readableTextColor(background: string, gradient: string): { primary: string; muted: string } {
+  const luminance = (hex: string) => {
+    const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "172033";
+    const channels = [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255)
+      .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  };
+  const backgrounds = [luminance(background), luminance(gradient)];
+  const contrast = (foreground: number, backdrop: number) =>
+    (Math.max(foreground, backdrop) + 0.05) / (Math.min(foreground, backdrop) + 0.05);
+  const minimumContrast = (foreground: number) =>
+    Math.min(...backgrounds.map((backdrop) => contrast(foreground, backdrop)));
+  const useDarkText = minimumContrast(0) >= minimumContrast(1);
+
+  // Opaque muted colors keep secondary labels readable on both mouse and touch devices.
+  return useDarkText
+    ? { primary: "#171923", muted: "#343746" }
+    : { primary: "#f8f9ff", muted: "#e3e5f0" };
+}
+
+function hexToHsl(hex: string): [number, number, number] {
+  const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "172033";
+  const r = parseInt(value.slice(0, 2), 16) / 255;
+  const g = parseInt(value.slice(2, 4), 16) / 255;
+  const b = parseInt(value.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const delta = max - min;
+  let h = 0;
+  const l = (max + min) / 2;
+  const s = delta === 0 ? 0 : delta / (1 - Math.abs(2 * l - 1));
+  if (delta !== 0) {
+    if (max === r) h = ((g - b) / delta) % 6;
+    else if (max === g) h = (b - r) / delta + 2;
+    else h = (r - g) / delta + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+}
+function hslToHex(h: number, s: number, l: number): string {
+  const saturation = s / 100, lightness = l / 100;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const x = chroma * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = lightness - chroma / 2;
+  const [r, g, b] = h < 60 ? [chroma, x, 0] : h < 120 ? [x, chroma, 0] : h < 180 ? [0, chroma, x] : h < 240 ? [0, x, chroma] : h < 300 ? [x, 0, chroma] : [chroma, 0, x];
+  return "#" + [r, g, b].map((part) => Math.round((part + m) * 255).toString(16).padStart(2, "0")).join("");
+}
+
+export function Profile({ session, embedded = false }: { session: AppSession; embedded?: boolean }) {
   const [profile, setProfile] = useState<MizakiProfile | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -32,6 +86,15 @@ export function Profile({ session }: { session: AppSession }) {
   const lightboxClosingRef = useRef(false);
   const lightboxCloseTimer = useRef<number | null>(null);
   const [decoration, setDecoration] = useState<string | null>(null);
+  const [savedUsername, setSavedUsername] = useState<string | null>(null);
+  const [usernamePasswordOpen, setUsernamePasswordOpen] = useState(false);
+  const [usernamePassword, setUsernamePassword] = useState("");
+  const [usernamePasswordError, setUsernamePasswordError] = useState("");
+  const [appearanceSectionsOpen, setAppearanceSectionsOpen] = useState({
+    colors: true,
+    effects: false,
+    layout: false,
+  });
   const { api } = useEconomy();
 
   function openAvatarLightbox(src: string) {
@@ -78,14 +141,17 @@ export function Profile({ session }: { session: AppSession }) {
 
   useEffect(() => {
     loadProfile(session.user.id, session.user.email)
-      .then(setProfile)
+      .then((loaded) => {
+        setProfile(loaded);
+        setSavedUsername(loaded.username);
+      })
       .catch((e) => setNotice(e.message));
   }, [session.user.id, session.user.email]);
 
   if (!profile) {
     return (
       <div className="profile-page">
-        <PageHeader title="Profile" />
+        {!embedded && <PageHeader title="Profile" />}
         {notice ? (
           <div className="banner banner-error">Couldn't load your profile. {notice}</div>
         ) : (
@@ -100,19 +166,48 @@ export function Profile({ session }: { session: AppSession }) {
 
   const currentProfile = profile;
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function saveCurrentProfile() {
     setBusy(true);
     setNotice("");
-
     try {
       const updatedProfile = await saveProfile(currentProfile);
       setProfile(updatedProfile);
+      setSavedUsername(updatedProfile.username);
       setNotice("Profile saved successfully.");
     } catch (error) {
-      setNotice(
-        error instanceof Error ? error.message : "Could not save profile."
-      );
+      setNotice(error instanceof Error ? error.message : "Could not save profile.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setNotice("");
+    if (!session.demo && savedUsername !== null && currentProfile.username !== savedUsername) {
+      setUsernamePassword("");
+      setUsernamePasswordError("");
+      setUsernamePasswordOpen(true);
+      return;
+    }
+    await saveCurrentProfile();
+  }
+
+  async function confirmUsernameChange() {
+    if (!profile || !usernamePassword || busy) return;
+    setBusy(true);
+    setUsernamePasswordError("");
+    setNotice("");
+    try {
+      const verifiedUsername = await changeUsernameWithPassword(profile.username, usernamePassword);
+      const updatedProfile = await saveProfile({ ...profile, username: verifiedUsername });
+      setProfile(updatedProfile);
+      setSavedUsername(updatedProfile.username);
+      setUsernamePasswordOpen(false);
+      setUsernamePassword("");
+      setNotice("Username verified and profile saved.");
+    } catch (error) {
+      setUsernamePasswordError(error instanceof Error ? error.message : "Could not verify your password.");
     } finally {
       setBusy(false);
     }
@@ -123,16 +218,9 @@ export function Profile({ session }: { session: AppSession }) {
     setNotice("");
 
     try {
-      const url = await uploadProfileMedia(session.user.id, file, type);
-
-      const updatedProfile = await saveProfile({
-        ...currentProfile,
-        [type === "avatar" ? "avatar_url" : "banner_url"]: url,
-      });
-
-      setProfile(updatedProfile);
+      await uploadProfileMedia(session.user.id, file, type);
       setNotice(
-        `${type === "avatar" ? "Avatar" : "Banner"} updated successfully.`
+        `${type === "avatar" ? "Avatar" : "Banner"} received. It will appear after MIZAKI safety review.`
       );
     } catch (error) {
       setNotice(
@@ -179,17 +267,17 @@ export function Profile({ session }: { session: AppSession }) {
   const failed = /fail|could not|couldn't|unable|error|invalid|denied|too large|not allowed/i.test(notice);
 
   return (
-    <div className="profile-page">
-      <PageHeader title="Profile" subtitle="This is how other players see you across MIZAKI." />
+    <div className={`profile-page ${embedded ? "profile-page-embedded" : ""}`}>
+      {!embedded && <PageHeader title="Profile" subtitle="This is how other players see you across MIZAKI." />}
 
       <div className="profile-layout">
-        <section className={`profile-preview-card ${decoration ? "has-deco" : ""}`} style={profileTone(decoration)} aria-label="Profile preview">
+        <section className="profile-preview-card profile-studio-preview" style={{ ...profileAppearanceStyle(profile.profile_appearance), ...profileTone(decoration), "--profile-text": readableTextColor(profile.profile_appearance.background, profile.profile_appearance.gradient).primary, "--profile-muted-text": readableTextColor(profile.profile_appearance.background, profile.profile_appearance.gradient).muted } as React.CSSProperties} data-profile-effect={profile.profile_appearance.effect} data-profile-layout={profile.profile_appearance.layout} aria-label="Live profile preview">
           <div
             className="profile-cover"
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
           >
             <ProfileAura decoration={decoration} />
-            <label className={`chip chip-glass profile-cover-button ${busy ? "is-disabled" : ""}`}>
+            <label className={`chip chip-glass profile-cover-button ${busy ? "is-disabled" : ""}`} style={{ position: "absolute", inset: "auto 12px 12px auto" }}>
               <ImagePlus size={15} />
               {profile.banner_url ? "Change banner" : "Add banner"}
               <input
@@ -266,6 +354,7 @@ export function Profile({ session }: { session: AppSession }) {
         </section>
 
         <form className="profile-form" onSubmit={submit}>
+          <div className="profile-details-fields">
           <h2 className="group-title">Your details</h2>
           <div className="group form-group">
             <label className="form-row" htmlFor="pf-name">
@@ -284,7 +373,7 @@ export function Profile({ session }: { session: AppSession }) {
               <span className="at-prefix">@</span>
               <input
                 id="pf-username"
-                maxLength={24}
+                maxLength={20}
                 minLength={3}
                 pattern="[a-zA-Z0-9_]+"
                 autoCapitalize="none"
@@ -311,6 +400,164 @@ export function Profile({ session }: { session: AppSession }) {
           </div>
           <p className="group-footer char-count" aria-live="polite">{profile.bio.length} of 160</p>
 
+          </div>
+          <div className="profile-appearance-fields">
+          <h2 className="group-title profile-form-gap">Profile appearance</h2>
+          <section className="profile-appearance-editor" aria-label="Free-form profile appearance editor">
+            <div className="profile-editor-intro">
+              <span className="tile tile-purple"><Sparkles size={17} /></span>
+              <div><b>Make it yours</b><small>Free-form colors, layout, decoration effects and shape. Preview updates instantly.</small></div>
+            </div>
+            <section className="profile-editor-disclosure">
+              <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.colors}
+                onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, colors: !current.colors }))}>
+                <span><b>Colors & gradients</b></span>
+                <ChevronDown className={appearanceSectionsOpen.colors ? "is-open" : ""} size={19} />
+              </button>
+              {appearanceSectionsOpen.colors && (
+                <div className="profile-editor-disclosure-body">
+                  <div className="profile-editor-color-grid profile-color-picker-grid">
+                    {([
+                      ["background", "Base color"],
+                      ["gradient", "Gradient color"],
+                      ["accent", "Highlight color"],
+                    ] as const).map(([key, label]) => {
+                      const [hue, saturation, lightness] = hexToHsl(profile.profile_appearance[key]);
+                      const updateColor = (nextHue: number, nextSaturation: number, nextLightness: number) => {
+                        setProfile({ ...profile, profile_appearance: {
+                          ...profile.profile_appearance,
+                          [key]: hslToHex(nextHue, nextSaturation, nextLightness),
+                        } });
+                      };
+                      const presets = ["#172033", "#35234c", "#b8a2ff", "#78b7ff", "#78d7b0", "#f19ac7", "#f0ad76", "#f5f5f5", "#111827", "#dc6b78", "#e0bd69", "#45a7a0"];
+                      return (
+                        <div className="profile-editor-color profile-custom-picker" key={key}>
+                          <div className="profile-picker-heading">
+                            <span>{label}</span>
+                            <span className="profile-picker-swatch" style={{ background: profile.profile_appearance[key] }} aria-label={label + " preview"} />
+                          </div>
+                          <div className="profile-spectrum-picker">
+                            <div className="profile-spectrum-wheel-wrap">
+                              <div
+                                className="profile-spectrum-wheel"
+                                role="slider"
+                                tabIndex={0}
+                                aria-label={label + " color wheel"}
+                                aria-valuemin={0}
+                                aria-valuemax={360}
+                                aria-valuenow={hue}
+                                onPointerDown={(event) => {
+                                  event.currentTarget.setPointerCapture(event.pointerId);
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  const angle = Math.atan2(event.clientY - rect.top - rect.height / 2, event.clientX - rect.left - rect.width / 2) * 180 / Math.PI;
+                                  updateColor((angle + 360 + 90) % 360, saturation, lightness);
+                                }}
+                                onPointerMove={(event) => {
+                                  if (event.buttons !== 1) return;
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  const angle = Math.atan2(event.clientY - rect.top - rect.height / 2, event.clientX - rect.left - rect.width / 2) * 180 / Math.PI;
+                                  updateColor((angle + 360 + 90) % 360, saturation, lightness);
+                                }}
+                                onKeyDown={(event) => {
+                                  if (event.key === "ArrowRight" || event.key === "ArrowUp") updateColor((hue + 1) % 360, saturation, lightness);
+                                  if (event.key === "ArrowLeft" || event.key === "ArrowDown") updateColor((hue + 359) % 360, saturation, lightness);
+                                }}
+                              >
+                                <span className="profile-spectrum-wheel-indicator" style={{ transform: `rotate(${hue}deg) translateY(-61px)` }} />
+                                <span className="profile-spectrum-wheel-center"><span style={{ background: profile.profile_appearance[key] }} /></span>
+                              </div>
+                              <div className="profile-spectrum-shade"
+                                role="group"
+                                aria-label={label + " saturation and brightness"}
+                                style={{ backgroundColor: `hsl(${hue} ${saturation}% 50%)` }}
+                                onPointerDown={(event) => {
+                                  event.currentTarget.setPointerCapture(event.pointerId);
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  updateColor(hue, Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100)), Math.max(5, Math.min(95, 95 - ((event.clientY - rect.top) / rect.height) * 90)));
+                                }}
+                                onPointerMove={(event) => {
+                                  if (event.buttons !== 1) return;
+                                  const rect = event.currentTarget.getBoundingClientRect();
+                                  updateColor(hue, Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100)), Math.max(5, Math.min(95, 95 - ((event.clientY - rect.top) / rect.height) * 90)));
+                                }}
+                              >
+                                <span className="profile-spectrum-shade-indicator" style={{ left: `${saturation}%`, top: `${(95 - lightness) / 90 * 100}%` }} />
+                              </div>
+                            </div>
+                            <div className="profile-picker-presets" role="group" aria-label={label + " suggested colors"}>
+                              {presets.map((preset) => (
+                                <button type="button" key={preset} className={profile.profile_appearance[key].toLowerCase() === preset ? "profile-picker-preset selected" : "profile-picker-preset"}
+                                  style={{ background: preset }} aria-label={label + " " + preset}
+                                  aria-pressed={profile.profile_appearance[key].toLowerCase() === preset}
+                                  onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: preset } })} />
+                              ))}
+                            </div>
+                            <label className="profile-picker-slider">
+                              <span>Brightness</span>
+                              <input type="range" min="5" max="95" value={lightness} aria-label={label + " brightness"}
+                                onChange={(event) => updateColor(hue, saturation, Number(event.target.value))} />
+                            </label>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+            <section className="profile-editor-disclosure">
+              <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.effects}
+                onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, effects: !current.effects }))}>
+                <span><b>Atmosphere effects</b></span>
+                <ChevronDown className={appearanceSectionsOpen.effects ? "is-open" : ""} size={19} />
+              </button>
+              {appearanceSectionsOpen.effects && (
+                <div className="profile-editor-disclosure-body">
+                  <div className="profile-editor-options" role="group" aria-label="Profile atmosphere">
+                    {([
+                      ["none", "Clean"], ["aurora", "Aurora"], ["sparkle", "Starlight"], ["grid", "Tech grid"],
+                    ] as const).map(([value, label]) => (
+                      <button key={value} type="button" className={profile.profile_appearance.effect === value ? "profile-editor-option selected" : "profile-editor-option"} aria-pressed={profile.profile_appearance.effect === value}
+                        onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, effect: value } })}
+                      >{label}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+            <section className="profile-editor-disclosure">
+              <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.layout}
+                onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, layout: !current.layout }))}>
+                <span><b>Layout & shape</b></span>
+                <ChevronDown className={appearanceSectionsOpen.layout ? "is-open" : ""} size={19} />
+              </button>
+              {appearanceSectionsOpen.layout && (
+                <div className="profile-editor-disclosure-body">
+                  <div className="profile-editor-block">
+                    <span className="profile-editor-label">Profile layout</span>
+                    <div className="profile-editor-options" role="group" aria-label="Profile layout">
+                      {([
+                        ["classic", "Classic"], ["wide", "Wide"], ["compact", "Compact"],
+                      ] as const).map(([value, label]) => (
+                        <button key={value} type="button" className={profile.profile_appearance.layout === value ? "profile-editor-option selected" : "profile-editor-option"} aria-pressed={profile.profile_appearance.layout === value}
+                          onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, layout: value } })}
+                        >{label}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="profile-editor-block profile-radius-control">
+                    <span className="profile-editor-label">Corner shape <b>{profile.profile_appearance.radius}px</b></span>
+                    <input type="range" min={12} max={36} step={1} value={profile.profile_appearance.radius} aria-label="Profile corner radius"
+                      onChange={(event) => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, radius: Number(event.target.value) } })}
+                    />
+                  </label>
+                </div>
+              )}
+            </section>
+            <p className="profile-editor-safety">MIZAKI accepts safe color values and built-in effects only. Custom scripts, HTML, and SVG uploads are not allowed.</p>
+          </section>
+          </div>
+
           {notice && (
             <div className={`banner ${failed ? "banner-error" : "banner-success"}`} role="status">{notice}</div>
           )}
@@ -320,6 +567,23 @@ export function Profile({ session }: { session: AppSession }) {
           </button>
         </form>
       </div>
+
+
+      {usernamePasswordOpen && (
+        <Sheet title="Confirm username change" onClose={() => setUsernamePasswordOpen(false)}>
+          <div className="stack-sm">
+            <div className="banner"><KeyRound size={18} /><p>For your security, enter your current MIZAKI password to change your username to <b>@{profile.username}</b>.</p></div>
+            <label className="field-label" htmlFor="profile-username-password">Current password</label>
+            <input id="profile-username-password" className="text-input" type="password" autoComplete="current-password" value={usernamePassword}
+              onChange={(event) => setUsernamePassword(event.target.value)} placeholder="Enter your current password" />
+            {usernamePasswordError && <div className="banner banner-error" role="alert">{usernamePasswordError}</div>}
+            <button type="button" className="btn btn-primary btn-block" disabled={busy || !usernamePassword} onClick={() => void confirmUsernameChange()}>
+              {busy ? "Verifying…" : "Verify and save"}
+            </button>
+            <button type="button" className="btn btn-plain btn-block" onClick={() => setUsernamePasswordOpen(false)}>Cancel</button>
+          </div>
+        </Sheet>
+      )}
 
       {zoomedImage && (
         <div className={`lightbox ${lightboxClosing ? "is-closing" : ""}`} role="dialog" aria-modal="true" aria-label="Avatar" onClick={closeAvatarLightbox}>

@@ -15,6 +15,7 @@ import "./styles/decorations.css";
 import "./styles/browser-independence.css";
 import "./styles/shop.css";
 import "./styles/showcase.css";
+import "./styles/settings.css";
 
 applySavedTheme();
 

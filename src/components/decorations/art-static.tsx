@@ -457,6 +457,107 @@ const emberHorns: Art = {
   ),
 };
 
+
+/* ---------- Crystal Crown: faceted, hand-drawn prism points ---------- */
+const crystalCrown: Art = {
+  Front: ({ u }) => (
+    <g>
+      <defs>
+        <linearGradient id={`${u}cc`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f5fcff" />
+          <stop offset="0.5" stopColor="#91d8ff" />
+          <stop offset="1" stopColor="#7771ff" />
+        </linearGradient>
+      </defs>
+      <path d="M9 36L20 42L28 25L39 39L50 8L61 39L73 25L80 42L91 36L84 54L16 54Z" fill="#425c99" stroke="#b8eaff" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M9 36L20 42L28 25L39 39L50 8L61 39L73 25L80 42L91 36L84 54L16 54Z" fill={`url(#${u}cc)`} opacity="0.94" />
+      <path d="M50 8L50 52M28 25L39 39L43 52M73 25L61 39L57 52M9 36L30 47L16 54M91 36L70 47L84 54" fill="none" stroke="#fff" strokeOpacity="0.72" strokeWidth="1.1" />
+      <circle cx="50" cy="8" r="2.3" fill="#fff" />
+      <Glint x={78} y={28} s={4.2} />
+    </g>
+  ),
+};
+
+/* ---------- Cloud Puffs: a soft cloud ring with tiny droplets ---------- */
+const cloudPuffs: Art = {
+  Back: ({ u }) => (
+    <g>
+      <defs>
+        <linearGradient id={`${u}cl`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" />
+          <stop offset="1" stopColor="#8ac9ff" />
+        </linearGradient>
+      </defs>
+      {range(8).map((i) => {
+        const [x, y] = polar(43.5, i * 45 + 22.5);
+        return (
+          <g key={i} transform={`translate(${x} ${y})`}>
+            <ellipse rx="7.2" ry="5.8" fill={`url(#${u}cl)`} stroke="#81bde8" strokeWidth="0.8" />
+            <circle cx="-3.2" cy="-2.3" r="3.4" fill="#fff" />
+            <circle cx="2.4" cy="-2.6" r="4.1" fill="#f6fcff" />
+          </g>
+        );
+      })}
+    </g>
+  ),
+  Front: () => (
+    <g fill="none" stroke="#c5ecff" strokeWidth="1.1">
+      {range(8).map((i) => {
+        const [x, y] = polar(47, i * 45);
+        return <path key={i} d={`M${x} ${y - 1.8}q2 -2 3.2 0q-1.4 2.2 -3.2 3.6q-1.6 -1.4 -3 -3.6q1.2 -2 3 0Z`} fill="#bce7ff" stroke="#fff" />;
+      })}
+    </g>
+  ),
+};
+
+/* ---------- Pixel Crown: a crisp 8-bit inspired crown ---------- */
+const pixelCrown: Art = {
+  Front: () => (
+    <g>
+      <path d="M13 30H23V20H32V30H41V14H50V5H59V14H68V30H77V20H86V30H92V48H8V30Z" fill="#313c68" stroke="#9eabff" strokeWidth="1.2" strokeLinejoin="miter" />
+      <path d="M16 33H84V44H16Z" fill="#8b91ff" />
+      <path d="M24 24H30V30H24ZM43 17H48V27H43ZM52 17H57V27H52ZM70 24H76V30H70Z" fill="#fff4a8" />
+      <path d="M12 48H88V54H12Z" fill="#f2c35e" />
+      {[[22,39],[38,39],[54,39],[70,39]].map(([x,y]) => <rect key={x} x={x} y={y} width="5" height="5" fill="#e9fbff" />)}
+      <Glint x={84} y={22} s={3.6} />
+    </g>
+  ),
+};
+
+/* ---------- Constellation Ring: connected stars around the avatar ---------- */
+const constellationRing: Art = {
+  Front: () => (
+    <g fill="none" stroke="#9dc8ff" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="50" cy="50" r="44.2" strokeDasharray="1.5 3.6" opacity="0.75" />
+      <path d="M19 25L34 15L48 23L68 13L82 29L76 49L88 68L66 81L49 73L28 87L13 66L23 49Z" stroke="#b8a2ff" strokeOpacity="0.8" />
+      {[[19,25],[34,15],[48,23],[68,13],[82,29],[76,49],[88,68],[66,81],[49,73],[28,87],[13,66],[23,49]].map(([x,y],i) => (
+        <g key={i} transform={`translate(${x} ${y})`}>
+          <path d="M0 -4L1.2 -1.2L4 0L1.2 1.2L0 4L-1.2 1.2L-4 0L-1.2 -1.2Z" fill="#f6fbff" stroke="#92caff" />
+        </g>
+      ))}
+    </g>
+  ),
+};
+
+/* ---------- Ribbon Frame: layered enamel ribbon flowing around the rim ---------- */
+const ribbonFrame: Art = {
+  Back: () => (
+    <g fill="none" strokeLinecap="round">
+      <path d="M12 69C5 54 15 36 29 33C39 31 44 40 50 39C57 38 63 28 74 32C90 38 94 57 84 72" stroke="#7b326c" strokeWidth="7" />
+      <path d="M12 69C5 54 15 36 29 33C39 31 44 40 50 39C57 38 63 28 74 32C90 38 94 57 84 72" stroke="#f19ac7" strokeWidth="4.2" />
+      <path d="M18 81L28 87L26 73L20 68ZM82 81L72 87L74 73L80 68Z" fill="#f2a4ce" stroke="#8d477c" strokeWidth="1.2" />
+    </g>
+  ),
+  Front: () => (
+    <g fill="none" strokeLinecap="round">
+      <path d="M10 27C29 11 39 23 50 27C62 31 73 12 90 27" stroke="#7b326c" strokeWidth="5.5" />
+      <path d="M10 27C29 11 39 23 50 27C62 31 73 12 90 27" stroke="#ffd0e8" strokeWidth="2.2" />
+      <path d="M50 23L56 29L50 35L44 29Z" fill="#fff0f8" stroke="#be5a91" strokeWidth="1" />
+      <Glint x={50} y={28} s={3.8} />
+    </g>
+  ),
+};
+
 export const STATIC_ART: Record<string, Art> = {
   "halo-ring": haloRing,
   "stud-ring": studRing,
@@ -468,4 +569,9 @@ export const STATIC_ART: Record<string, Art> = {
   "feather-wings": featherWings,
   "regal-crown": regalCrown,
   "ember-horns": emberHorns,
+  "crystal-crown": crystalCrown,
+  "cloud-puffs": cloudPuffs,
+  "pixel-crown": pixelCrown,
+  "constellation-ring": constellationRing,
+  "ribbon-frame": ribbonFrame,
 };

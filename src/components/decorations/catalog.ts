@@ -31,6 +31,11 @@ export const DECORATIONS: DecorationInfo[] = [
   { id: "feather-wings", tone: "#8fb2ff", name: "Angel Wings", kind: "static", price: 450, blurb: "Three tiers of white feathers, spread wide." },
   { id: "regal-crown", tone: "#f5c231", name: "Regal Crown", kind: "static", price: 500, blurb: "A gold crown with a velvet crest, pearls and jewels." },
   { id: "ember-horns", tone: "#ff5a36", name: "Ember Horns", kind: "static", price: 500, blurb: "Curved horns that glow from base to tip." },
+  { id: "crystal-crown", tone: "#91d8ff", name: "Crystal Crown", kind: "static", price: 550, blurb: "Faceted icy-blue points with a bright prism at the centre." },
+  { id: "cloud-puffs", tone: "#8ac9ff", name: "Cloud Puffs", kind: "static", price: 650, blurb: "Soft floating clouds with tiny rain-glass droplets." },
+  { id: "pixel-crown", tone: "#8b91ff", name: "Pixel Crown", kind: "static", price: 800, blurb: "A crisp arcade-style crown built from luminous pixels." },
+  { id: "constellation-ring", tone: "#9dc8ff", name: "Constellation Ring", kind: "static", price: 950, blurb: "Connected stars map a little universe around your avatar." },
+  { id: "ribbon-frame", tone: "#f19ac7", name: "Ribbon Frame", kind: "static", price: 1100, blurb: "A flowing enamel ribbon wraps around your portrait." },
 
   { id: "orbit-dot", tone: "#78b7ff", name: "Moon Orbit", kind: "animated", price: 600, blurb: "A cratered moon and a small ember circle your photo." },
   { id: "dash-spin", tone: "#35e0a6", name: "Rune Circle", kind: "animated", price: 650, blurb: "A glowing ring of runes turns slowly around you." },
@@ -52,6 +57,11 @@ export const DECORATIONS: DecorationInfo[] = [
   { id: "flame-ring", tone: "#ff7a1f", name: "Flame Ring", kind: "animated", price: 1900, blurb: "A ring of fire that never sits still." },
   { id: "vortex", tone: "#6a8bff", name: "Vortex", kind: "animated", price: 2200, blurb: "Spiral arms pull around your photo." },
   { id: "eclipse", tone: "#ffcf5a", name: "Eclipse", kind: "animated", price: 2500, blurb: "A golden corona with a diamond that circles." },
+  { id: "koi-orbit", tone: "#7ed5e7", name: "Koi Orbit", kind: "animated", price: 2600, blurb: "Two little koi glide around a calm, shimmering orbit." },
+  { id: "blossom-rain", tone: "#f28bbd", name: "Blossom Rain", kind: "animated", price: 2800, blurb: "Cherry-blossom petals drift and turn around your avatar." },
+  { id: "holo-shield", tone: "#5af3ff", name: "Holo Shield", kind: "animated", price: 3000, blurb: "A translucent holographic crest scans with a soft pulse." },
+  { id: "starforge", tone: "#f3bd69", name: "Starforge", kind: "animated", price: 3300, blurb: "Golden star shards orbit a bright forged spark." },
+  { id: "spectral-wings", tone: "#79dfff", name: "Spectral Wings", kind: "animated", price: 3600, blurb: "Layered luminous wings shimmer softly behind your avatar." },
 ];
 
 export function decorationInfo(id: string | null | undefined): DecorationInfo | undefined {

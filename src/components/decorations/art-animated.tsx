@@ -732,6 +732,108 @@ const eclipse: Art = {
   ),
 };
 
+
+/* ---------- Koi Orbit: two original koi glide around a calm ring ---------- */
+const koiOrbit: Art = {
+  Back: () => (
+    <g className="d-spin" style={anim(18)}>
+      <circle cx="50" cy="50" r="45" fill="none" stroke="#7ed5e7" strokeWidth="1.4" strokeDasharray="3 5" opacity="0.55" />
+      <g transform="translate(50 5)">
+        <path d="M-9 0Q-2 -7 7 -2L12 -7L11 0L12 7L7 2Q-2 7 -9 0Z" fill="#ffb06d" stroke="#fff0d9" strokeWidth="0.8" />
+        <circle cx="4" cy="-1" r="0.9" fill="#22334d" />
+      </g>
+      <g transform="rotate(180 50 50) translate(50 5)">
+        <path d="M-9 0Q-2 -7 7 -2L12 -7L11 0L12 7L7 2Q-2 7 -9 0Z" fill="#f1f7ff" stroke="#8dc9dc" strokeWidth="0.8" />
+        <circle cx="4" cy="-1" r="0.9" fill="#22334d" />
+      </g>
+    </g>
+  ),
+};
+
+/* ---------- Blossom Rain: petals drift and turn at different speeds ---------- */
+const blossomRain: Art = {
+  Front: () => (
+    <g>
+      {range(12).map((i) => {
+        const [x, y] = polar(45 + (i % 2) * 2, i * 30 + 8);
+        return (
+          <g key={i} transform={`translate(${x} ${y}) rotate(${i * 29})`}>
+            <g className="d-tumble" style={anim(4.5 + (i % 4) * 0.7, -i * 0.41)}>
+              <path d="M0 -4C-4 -2 -3 3 0 4C3 3 4 -2 0 -4Z" fill={i % 2 ? "#ffc4df" : "#f28bbd"} stroke="#fff0f7" strokeWidth="0.7" />
+              <path d="M0 -2V3" stroke="#fff" strokeOpacity="0.8" strokeWidth="0.5" />
+            </g>
+          </g>
+        );
+      })}
+    </g>
+  ),
+};
+
+/* ---------- Holo Shield: a translucent shield with scanning edges ---------- */
+const holoShield: Art = {
+  Back: ({ u }) => (
+    <g>
+      <defs>
+        <linearGradient id={`${u}hs`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#5af3ff" stopOpacity="0.18" />
+          <stop offset="1" stopColor="#9b79ff" stopOpacity="0.36" />
+        </linearGradient>
+      </defs>
+      <path d="M50 4L88 18V46C88 67 72 86 50 96C28 86 12 67 12 46V18Z" fill={`url(#${u}hs)`} stroke="#7defff" strokeWidth="1.7" />
+      <path className="d-glitch-a" style={anim(3.2)} d="M50 10L82 22V46C82 63 69 80 50 89C31 80 18 63 18 46V22Z" fill="none" stroke="#d5fcff" strokeWidth="1" strokeDasharray="5 3" />
+    </g>
+  ),
+  Front: () => (
+    <g className="d-breathe" style={anim(3.5)} fill="none" stroke="#9cf6ff" strokeWidth="1.2">
+      <path d="M50 26L64 43L50 60L36 43Z" />
+      <path d="M50 32V55M39 43H61" />
+    </g>
+  ),
+};
+
+/* ---------- Starforge: orbiting shards and a bright central spark ---------- */
+const starforge: Art = {
+  Back: () => (
+    <g>
+      <circle cx="50" cy="50" r="46" fill="none" stroke="#f3bd69" strokeWidth="1.2" strokeDasharray="2 4" />
+      <g className="d-spin" style={anim(8)}>
+        {range(8).map((i) => {
+          const [x, y] = polar(45, i * 45);
+          return <path key={i} d="M0 -4L1.5 -1.5L4 0L1.5 1.5L0 4L-1.5 1.5L-4 0L-1.5 -1.5Z" transform={`translate(${x} ${y})`} fill="#ffe4a3" stroke="#d69a4a" strokeWidth="0.7" />;
+        })}
+      </g>
+    </g>
+  ),
+  Front: () => (
+    <g className="d-twinkle" style={anim(2.7)}>
+      <path d="M50 2L53 44L98 50L53 56L50 98L47 56L2 50L47 44Z" fill="none" stroke="#fff0c0" strokeWidth="1.2" opacity="0.72" />
+      <circle cx="50" cy="50" r="38" fill="none" stroke="#ffcb71" strokeWidth="1.1" />
+    </g>
+  ),
+};
+
+/* ---------- Spectral Wings: layered translucent feather arcs ---------- */
+const spectralWings: Art = {
+  Back: ({ u }) => (
+    <g>
+      <defs>
+        <linearGradient id={`${u}sw`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f6ecff" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#79dfff" stopOpacity="0.28" />
+        </linearGradient>
+      </defs>
+      {[0, 1].map((side) => (
+        <g key={side} transform={side ? "translate(100 0) scale(-1 1)" : undefined}>
+          <path d="M47 65C35 49 20 24 4 21C7 38 18 61 42 75Z" fill={`url(#${u}sw)`} stroke="#b6e8ff" strokeWidth="1" />
+          {range(5).map((i) => <path key={i} d={`M43 ${68 - i * 2}Q${28 - i * 4} ${53 - i * 8} ${8 + i * 4} ${25 + i * 7}`} fill="none" stroke="#f8f1ff" strokeWidth="1.1" strokeLinecap="round" />)}
+        </g>
+      ))}
+      <circle className="d-breathe" style={anim(4)} cx="50" cy="50" r="39" fill="none" stroke="#b7dfff" strokeWidth="1" opacity="0.6" />
+    </g>
+  ),
+  Front: () => <circle cx="50" cy="50" r="43.5" fill="none" stroke="#e3f5ff" strokeWidth="0.8" opacity="0.8" />,
+};
+
 const RAW_ANIMATED: Record<string, Art> = {
   "orbit-dot": orbitDot,
   "dash-spin": dashSpin,
@@ -753,6 +855,11 @@ const RAW_ANIMATED: Record<string, Art> = {
   "flame-ring": flameRing,
   vortex,
   eclipse,
+  "koi-orbit": koiOrbit,
+  "blossom-rain": blossomRain,
+  "holo-shield": holoShield,
+  starforge,
+  "spectral-wings": spectralWings,
 };
 
 /** Every animated decoration carries one twinkling Mizaki glint, tucked on the rim in a different spot. */

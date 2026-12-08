@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Award, BadgeCheck, ChevronRight, ExternalLink, Gamepad2, MessageCircle, ShieldCheck, Trophy, UserRoundX } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { supabase } from "../lib/supabase";
-import type { MizakiProfile } from "../lib/profile";
+import { profileAppearanceStyle, type MizakiProfile } from "../lib/profile";
 import { RobloxActivityCard, type RobloxActivity } from "../components/RobloxActivityCard";
 import { RobloxAltAccountSheet, type PublicRobloxAltAccount } from "../components/RobloxAltAccountSheet";
 import { AchievementIcon } from "../components/Glyph";
@@ -105,7 +105,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
       try {
         const { data, error: profileError } = await supabase
           .from("profiles")
-          .select("id, username, display_name, bio, avatar_url, banner_url, roblox_user_id, roblox_username, roblox_verified_at")
+          .select("id, username, display_name, bio, avatar_url, banner_url, profile_appearance, roblox_user_id, roblox_username, roblox_verified_at")
           .ilike("username", username)
           .maybeSingle();
 
@@ -385,7 +385,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   return (
     <PublicFrame>
       <div className="profile-layout">
-        <section className={`profile-preview-card ${decoration ? "has-deco" : ""}`} style={profileTone(decoration)} aria-label={`${profile.display_name}'s profile`}>
+        <section className={`profile-preview-card profile-studio-preview ${decoration ? "has-deco" : ""}`} style={{ ...profileAppearanceStyle(profile.profile_appearance), ...profileTone(decoration) }} data-profile-effect={profile.profile_appearance.effect} data-profile-layout={profile.profile_appearance.layout} aria-label={`${profile.display_name}'s profile`}>
           <div
             className="profile-cover"
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}

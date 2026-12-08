@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Award, ChevronRight, Gamepad2, House, LogOut, Mail, MessageCircle, Settings as SettingsIcon, ShoppingBag, Trophy, UserRound, Users } from "lucide-react";
+import { Award, ChevronRight, Gamepad2, House, LogOut, Mail, MessageCircle, Settings as SettingsIcon, ShoppingBag, Trophy, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { signOut } from "../lib/auth";
@@ -9,6 +9,7 @@ import { EconomyProvider, formatRozaki, useEconomy } from "../lib/rozaki";
 import { Sheet } from "./Sheet";
 import { WalletPill } from "./WalletPill";
 import { RozakiCoin } from "./decorations";
+import { loadProfile } from "../lib/profile";
 
 type NavItem = {
   to: string;
@@ -29,7 +30,7 @@ const navItems: NavItem[] = [
   { to: "/roblox", label: "Roblox", icon: Gamepad2, tile: "red" },
   { to: "/achievements", label: "Achievements", short: "Awards", icon: Trophy, tile: "orange" },
   { to: "/shop", label: "Shop", icon: ShoppingBag, tile: "yellow", sidebarOnly: true },
-  { to: "/profile", label: "Profile", icon: UserRound, tile: "teal" },
+  { to: "/settings", label: "Settings", icon: SettingsIcon, tile: "gray" },
 ];
 
 const tabItems = navItems.filter((item) => !item.sidebarOnly);
@@ -48,14 +49,23 @@ export function Shell({ session }: { session: AppSession }) {
 function ShellFrame({ session }: { session: AppSession }) {
   const { status, wallet } = useEconomy();
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountUsername, setAccountUsername] = useState("Player");
   const [nav, setNav] = useState<NavState>({ scrolled: false, collapsed: false, title: "" });
   const navigate = useNavigate();
   const { pathname } = useLocation();
   // Inside a server the page uses the whole screen, like a chat app.
   const inChat = /^\/servers\/[^/]+/.test(pathname);
-  const name = session.user.email?.split("@")[0] || "Player";
+  const name = accountUsername;
   const initial = name.slice(0, 1).toUpperCase();
   const role = session.demo ? "Preview account" : "MIZAKI member";
+
+  useEffect(() => {
+    let alive = true;
+    void loadProfile(session.user.id, session.user.email)
+      .then((profile) => { if (alive) setAccountUsername(profile.username); })
+      .catch(() => { if (alive) setAccountUsername("Player"); });
+    return () => { alive = false; };
+  }, [session.user.id, session.user.email]);
 
   async function handleSignOut() {
     setAccountOpen(false);
@@ -182,9 +192,9 @@ function ShellFrame({ session }: { session: AppSession }) {
                 <span className="row-body"><span className="row-title">Messages</span></span>
                 <ChevronRight size={16} className="row-chevron" />
               </Link>
-              <Link to="/profile" className="row has-tile" onClick={() => setAccountOpen(false)}>
-                <span className="tile tile-teal"><UserRound size={17} /></span>
-                <span className="row-body"><span className="row-title">Edit profile</span></span>
+              <Link to="/settings?section=profile" className="row has-tile" onClick={() => setAccountOpen(false)}>
+                <span className="tile tile-teal"><SettingsIcon size={17} /></span>
+                <span className="row-body"><span className="row-title">Profile</span></span>
                 <ChevronRight size={16} className="row-chevron" />
               </Link>
               <Link to="/achievements" className="row has-tile" onClick={() => setAccountOpen(false)}>

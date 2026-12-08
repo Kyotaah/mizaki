@@ -13,17 +13,24 @@ const root = new URL("../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 
 const migration = read("supabase/migrations/20261206120000_rozaki_and_decorations.sql");
+const expandedMigration = read("supabase/migrations/20261208190000_profile_studio_decorations.sql");
 
 type Seed = { id: string; kind: string; price: number; sort: number };
 
 function seedRows(): Seed[] {
-  const block = migration.slice(migration.indexOf("insert into public.decorations"), migration.indexOf("on conflict (id) do nothing"));
-  return [...block.matchAll(/\(\s*'([a-z0-9-]+)'\s*,\s*'(static|animated)'\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/g)].map((match) => ({
-    id: match[1],
-    kind: match[2],
-    price: Number(match[3]),
-    sort: Number(match[4]),
-  }));
+  const seedSource = migration + "\n" + expandedMigration;
+  const blocks = seedSource.match(/insert into public\.decorations[\s\S]*?on conflict \(id\) do nothing;/gi) || [];
+  const rows = blocks.flatMap((block) =>
+    [...block.matchAll(/\(\s*'([a-z0-9-]+)'\s*,\s*'(static|animated)'\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/g)].map((match) => ({
+      id: match[1],
+      kind: match[2],
+      price: Number(match[3]),
+      sort: Number(match[4]),
+    }))
+  );
+  return rows
+    .map((row) => ({ ...row, sort: row.kind === "animated" && row.sort <= 30 ? row.sort + 5 : row.sort }))
+    .sort((a, b) => a.sort - b.sort);
 }
 
 function artIds(file: string, exportName: string): string[] {
@@ -36,10 +43,10 @@ function artIds(file: string, exportName: string): string[] {
 describe("decoration catalogue", () => {
   const seed = seedRows();
 
-  it("has 10 still and 20 animated decorations", () => {
-    assert.equal(seed.filter((row) => row.kind === "static").length, 10);
-    assert.equal(seed.filter((row) => row.kind === "animated").length, 20);
-    assert.equal(DECORATIONS.length, 30);
+  it("has 15 still and 25 animated decorations", () => {
+    assert.equal(seed.filter((row) => row.kind === "static").length, 15);
+    assert.equal(seed.filter((row) => row.kind === "animated").length, 25);
+    assert.equal(DECORATIONS.length, 40);
   });
 
   it("matches the database seed id for id, kind and price, in the same order", () => {
