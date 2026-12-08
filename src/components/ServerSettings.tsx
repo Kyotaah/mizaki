@@ -1,17 +1,23 @@
 import { useState, type FormEvent } from "react";
-import { Copy, Hash, LogOut, RefreshCw, Trash2 } from "lucide-react";
+import { Check, Copy, Hash, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2 } from "lucide-react";
 import { Sheet } from "./Sheet";
 import { ConfirmDialog } from "./ConfirmDialog";
 import {
   createChannel,
+  createRole,
   deleteChannel,
+  deleteRole,
   deleteServer,
   friendlyError,
   leaveServer,
   normalizeChannelName,
   rotateInvite,
+  updateRole,
   updateServer,
   type ChannelRow,
+  type RoleInput,
+  type RolePermission,
+  type RoleRow,
   type ServerRow,
 } from "../lib/chat";
 
@@ -24,29 +30,65 @@ type PendingConfirmation = {
   action: () => Promise<void>;
 };
 
+const ROLE_PERMISSION_OPTIONS: { key: RolePermission; label: string; detail: string }[] = [
+  { key: "can_manage_channels", label: "Manage channels", detail: "Create and remove channels." },
+  { key: "can_manage_members", label: "Manage members", detail: "Remove members from this server." },
+  { key: "can_manage_roles", label: "Manage roles", detail: "Create roles and assign lower roles." },
+  { key: "can_delete_messages", label: "Delete messages", detail: "Remove other members' messages." },
+  { key: "can_manage_server", label: "Manage server", detail: "Edit server details and invite settings." },
+];
+
+const ROLE_COLORS = ["#8b7cff", "#5a9cff", "#38bdf8", "#39c58a", "#e6ad45", "#ec78a4", "#ed765f", "#a1a1aa"];
+
+type RoleDraft = RoleInput & { id: string | null };
+
+function draftFromRole(role: RoleRow): RoleDraft {
+  return {
+    id: role.id,
+    name: role.name,
+    color: role.color,
+    position: role.position,
+    can_manage_channels: role.can_manage_channels,
+    can_manage_members: role.can_manage_members,
+    can_manage_roles: role.can_manage_roles,
+    can_delete_messages: role.can_delete_messages,
+    can_manage_server: role.can_manage_server,
+  };
+}
+
 type Props = {
   server: ServerRow;
   channels: ChannelRow[];
+  roles: RoleRow[];
   meId: string;
   isOwner: boolean;
+  myRolePosition: number;
   canManageServer: boolean;
   canManageChannels: boolean;
+  canManageRoles: boolean;
+  grantablePermissions: Record<RolePermission, boolean>;
   onClose: () => void;
   onServerUpdated: (server: ServerRow) => void;
   onChannelsChanged: () => void;
+  onRolesChanged: () => void;
   onLeft: () => void;
 };
 
 export function ServerSettings({
   server,
   channels,
+  roles,
   meId,
   isOwner,
+  myRolePosition,
   canManageServer,
   canManageChannels,
+  canManageRoles,
+  grantablePermissions,
   onClose,
   onServerUpdated,
   onChannelsChanged,
+  onRolesChanged,
   onLeft,
 }: Props) {
   const [name, setName] = useState(server.name);
@@ -58,6 +100,7 @@ export function ServerSettings({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(null);
+  const [roleDraft, setRoleDraft] = useState<RoleDraft | null>(null);
 
   const inviteLink = `${window.location.origin}/join/${server.invite_code}`;
 
@@ -127,6 +170,59 @@ export function ServerSettings({
         await deleteChannel(channel.id);
         onChannelsChanged();
         setNote(`#${channel.name} deleted.`);
+      },
+    });
+  }
+
+  function openNewRole() {
+    const highest = roles.reduce((value, role) => Math.max(value, role.position), 0);
+    const position = Math.min(highest + 1, isOwner ? 1000 : myRolePosition - 1);
+    if (position <= highest || position > 1000) {
+      setError("There is no available role rank below your highest role.");
+      return;
+    }
+    setError("");
+    setRoleDraft({
+      id: null,
+      name: "",
+      color: ROLE_COLORS[0],
+      position,
+      can_manage_channels: false,
+      can_manage_members: false,
+      can_manage_roles: false,
+      can_delete_messages: false,
+      can_manage_server: false,
+    });
+  }
+
+  function saveRole(event: FormEvent) {
+    event.preventDefault();
+    if (!roleDraft || busy) return;
+    const name = roleDraft.name.trim();
+    if (name.length < 1 || name.length > 24) {
+      setError("Role names must be between 1 and 24 characters.");
+      return;
+    }
+    void run(async () => {
+      const values: RoleInput = { ...roleDraft, name };
+      if (roleDraft.id) await updateRole(roleDraft.id, values);
+      else await createRole(server.id, values);
+      setRoleDraft(null);
+      onRolesChanged();
+    }, roleDraft.id ? "Role updated." : "Role created.");
+  }
+
+  function removeRole(role: RoleRow) {
+    setConfirmation({
+      title: `Delete the ${role.name} role?`,
+      description: "Members with this role will return to the default Member role. This cannot be undone.",
+      confirmLabel: "Delete role",
+      tone: "danger",
+      action: async () => {
+        await deleteRole(role.id);
+        setRoleDraft((current) => current?.id === role.id ? null : current);
+        onRolesChanged();
+        setNote(`${role.name} role deleted.`);
       },
     });
   }
@@ -309,6 +405,96 @@ export function ServerSettings({
                 Create channel
               </button>
             </form>
+          </section>
+        )}
+
+        {canManageRoles && (
+          <section aria-labelledby="server-roles-title" className="server-role-settings">
+            <h3 className="group-title" id="server-roles-title">Roles & permissions</h3>
+            <p className="group-footer">Higher roles outrank lower roles. You can only edit roles below your own rank.</p>
+            <div className="group server-role-list">
+              {roles.map((role) => {
+                const canEdit = !role.is_default && (isOwner || role.position < myRolePosition);
+                return (
+                  <div className="server-role-row" key={role.id}>
+                    <span className="server-role-swatch" style={{ backgroundColor: role.color }} />
+                    <span className="server-role-copy">
+                      <b>{role.name}</b>
+                      <small>{role.is_default ? "Default member role" : `Rank ${role.position}`}</small>
+                    </span>
+                    {role.is_default && <span className="chip">Default</span>}
+                    {canEdit && (
+                      <button type="button" className="icon-button flat" aria-label={`Edit ${role.name} role`}
+                        onClick={() => { setError(""); setRoleDraft(draftFromRole(role)); }}>
+                        <Pencil size={16} />
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button type="button" className="icon-button flat danger" aria-label={`Delete ${role.name} role`}
+                        onClick={() => removeRole(role)} disabled={busy}>
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {roleDraft && (
+              <form className="server-role-editor" onSubmit={saveRole}>
+                <div className="server-role-editor-heading">
+                  <b>{roleDraft.id ? "Edit role" : "Create role"}</b>
+                  <span className="chip">Rank {roleDraft.position}</span>
+                </div>
+                <label className="server-role-name">
+                  <span>Role name</span>
+                  <input value={roleDraft.name} onChange={(event) => setRoleDraft({ ...roleDraft, name: event.target.value })}
+                    maxLength={24} minLength={1} placeholder="e.g. Moderator" required />
+                </label>
+
+                <div className="server-role-color-field">
+                  <span>Role color</span>
+                  <div className="server-role-colors" role="group" aria-label="Role color">
+                    {ROLE_COLORS.map((color) => (
+                      <button key={color} type="button" aria-label={color} aria-pressed={roleDraft.color === color}
+                        className={roleDraft.color === color ? "server-role-color selected" : "server-role-color"}
+                        style={{ backgroundColor: color }}
+                        onClick={() => setRoleDraft({ ...roleDraft, color })} />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="server-role-permission-list">
+                  <span className="server-role-permission-heading"><Shield size={15} /> Permissions</span>
+                  {ROLE_PERMISSION_OPTIONS.map((permission) => {
+                    const checked = roleDraft[permission.key];
+                    const canGrant = isOwner || grantablePermissions[permission.key];
+                    return (
+                      <label className="server-role-permission" key={permission.key}>
+                        <span><b>{permission.label}</b><small>{permission.detail}</small></span>
+                        <input type="checkbox" checked={checked}
+                          disabled={!canGrant && !checked}
+                          onChange={(event) => setRoleDraft({ ...roleDraft, [permission.key]: event.target.checked })} />
+                      </label>
+                    );
+                  })}
+                </div>
+
+                <div className="server-role-editor-actions">
+                  <button className="btn btn-primary" type="submit" disabled={busy || !roleDraft.name.trim()}>
+                    <Check size={15} /> {busy ? "Saving…" : roleDraft.id ? "Save role" : "Create role"}
+                  </button>
+                  <button className="btn btn-plain" type="button" disabled={busy} onClick={() => setRoleDraft(null)}>Cancel</button>
+                </div>
+                {!isOwner && <p className="group-footer">Permissions you do not hold are locked. MIZAKI's server rules also enforce role hierarchy and permission limits.</p>}
+              </form>
+            )}
+
+            {!roleDraft && (
+              <button type="button" className="btn btn-tinted btn-block" onClick={openNewRole} disabled={busy}>
+                <Plus size={16} /> Create a role
+              </button>
+            )}
           </section>
         )}
 
