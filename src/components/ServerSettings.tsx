@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { Check, Copy, Hash, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2 } from "lucide-react";
-import { Sheet } from "./Sheet";
+import { useSearchParams } from "react-router-dom";
+import { ArrowLeft, Check, ChevronRight, ClipboardList, Copy, Hash, Link2, Lock, LogOut, Pencil, Plus, RefreshCw, Settings2, Shield, ShieldCheck, Trash2, Users } from "lucide-react";
 import { ConfirmDialog } from "./ConfirmDialog";
 import {
   createChannel,
@@ -286,251 +286,134 @@ export function ServerSettings({
     }
   }
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [mobileNavOpen, setMobileNavOpen] = useState(() => !searchParams.has("section"));
+  const sectionOptions = [
+    { id: "overview", label: "Overview", description: "Server identity and general settings", icon: <Settings2 size={17} /> },
+    { id: "channels", label: "Channels", description: "Organize text channels", icon: <Hash size={17} />, disabled: !canManageChannels },
+    { id: "roles", label: "Roles & Permissions", description: "Manage member roles and access", icon: <Shield size={17} />, disabled: !canManageRoles },
+    { id: "invites", label: "Invites", description: "Invite links and access", icon: <Link2 size={17} /> },
+    { id: "members", label: "Members", description: "Member management tools", icon: <Users size={17} />, upcoming: true },
+    { id: "safety", label: "Safety & Moderation", description: "Auto moderation and safety controls", icon: <ShieldCheck size={17} />, upcoming: true },
+    { id: "audit", label: "Audit Log", description: "Review server activity", icon: <ClipboardList size={17} />, upcoming: true },
+  ];
+  const requestedSection = searchParams.get("section") || "overview";
+  const activeSection = sectionOptions.some((item) => item.id === requestedSection && !item.disabled && !item.upcoming)
+    ? requestedSection
+    : "overview";
+  const activeOption = sectionOptions.find((item) => item.id === activeSection)!;
+
+  function chooseSection(id: string) {
+    setSearchParams({ section: id });
+    setMobileNavOpen(false);
+    setError("");
+  }
+
   return (
     <>
-    <Sheet title={`${server.name} settings`} onClose={onClose} className="settings-sheet">
-      {error && (
-        <div className="banner banner-error" role="alert">
-          <div>{error}</div>
-        </div>
-      )}
-      {note && (
-        <div className="banner banner-success" role="status">
-          <div>{note}</div>
-        </div>
-      )}
-
-      <div className="stack">
-        <section aria-labelledby="invite-title">
-          <h3 className="group-title" id="invite-title">Invite people</h3>
-          <div className="group form-group">
-            <label className="form-row" htmlFor="invite-link">
-              <span>Link</span>
-              <input id="invite-link" readOnly value={inviteLink} onFocus={(e) => e.target.select()} />
-              <button type="button" className="btn btn-tinted btn-sm" onClick={() => void copy(inviteLink, "Invite link")}>
-                <Copy size={14} /> Copy
-              </button>
-            </label>
-            <label className="form-row" htmlFor="invite-code-field">
-              <span>Code</span>
-              <input id="invite-code-field" readOnly value={server.invite_code} onFocus={(e) => e.target.select()} />
-              <button type="button" className="btn btn-tinted btn-sm" onClick={() => void copy(server.invite_code, "Invite code")}>
-                <Copy size={14} /> Copy
-              </button>
-            </label>
-            {canManageServer && (
-              <button type="button" className="row" onClick={rotate} disabled={busy}>
-                <span className="row-body"><span className="row-title">Make a new invite code</span><span className="row-sub">The old link stops working.</span></span>
-                <RefreshCw size={16} className="row-chevron" />
-              </button>
-            )}
+      <div className="server-settings-page">
+        <header className="server-settings-topbar">
+          <button type="button" className="server-settings-back" onClick={onClose}>
+            <ArrowLeft size={18} />
+            <span>Back to server</span>
+          </button>
+          <div className="server-settings-brand">
+            <span>SERVER SETTINGS</span>
+            <h1>{server.name}</h1>
           </div>
-        </section>
+        </header>
 
-        {canManageServer && (
-          <form onSubmit={saveGeneral}>
-            <h3 className="group-title">General</h3>
-            <div className="group form-group">
-              <label className="form-row" htmlFor="set-name">
-                <span>Name</span>
-                <input id="set-name" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} required />
-              </label>
-              <label className="form-row" htmlFor="set-desc">
-                <span>About</span>
-                <input id="set-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder="Optional" />
-              </label>
-              <div className="row">
-                <span className="row-body">
-                  <span className="row-title" id="listed-label">Listed in Discover</span>
-                  <span className="row-sub">Anyone signed in can find and join.</span>
-                </span>
-                <button type="button" role="switch" aria-checked={isPublic} aria-labelledby="listed-label" className={`switch ${isPublic ? "on" : ""}`} onClick={() => setIsPublic(!isPublic)}>
-                  <i />
+        <div className="server-settings-workspace">
+          <aside className={`server-settings-sidebar ${mobileNavOpen ? "mobile-visible" : "mobile-hidden"}`}>
+            <div className="server-settings-sidebar-heading">
+              <span>SETTINGS</span>
+              <b>{server.name}</b>
+            </div>
+            <nav aria-label="Server settings categories">
+              {sectionOptions.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  className={`server-settings-category ${activeSection === item.id ? "active" : ""} ${item.disabled || item.upcoming ? "disabled" : ""}`}
+                  disabled={item.disabled || item.upcoming}
+                  onClick={() => chooseSection(item.id)}
+                  aria-current={activeSection === item.id ? "page" : undefined}
+                  title={item.disabled ? "You need the matching server permission to open this section." : item.upcoming ? "Coming soon" : undefined}
+                >
+                  <span className="server-settings-category-icon">{item.icon}</span>
+                  <span className="server-settings-category-copy">
+                    <b>{item.label}</b>
+                    {item.upcoming && <small>Coming soon</small>}
+                    {item.disabled && <small>Permission required</small>}
+                  </span>
+                  {activeSection === item.id ? <span className="server-settings-active-mark" /> : <ChevronRight size={15} />}
                 </button>
-              </div>
-            </div>
-            <button className="btn btn-primary btn-block settings-save" type="submit" disabled={busy || name.trim().length < 2}>
-              Save changes
-            </button>
-          </form>
-        )}
-
-        {canManageChannels && (
-          <section aria-labelledby="channels-title">
-            <h3 className="group-title" id="channels-title">Channels</h3>
-            <div className="group">
-              {channels.map((channel) => (
-                <div key={channel.id} className="row">
-                  <Hash size={17} aria-hidden="true" className="row-lead" />
-                  <span className="row-body"><span className="row-title">{channel.name}</span></span>
-                  <button
-                    type="button"
-                    className="icon-button flat"
-                    onClick={() => removeChannel(channel)}
-                    disabled={busy || channels.length <= 1}
-                    aria-label={`Delete channel ${channel.name}`}
-                    title={channels.length <= 1 ? "A server needs at least one channel" : "Delete channel"}
-                  >
-                    <Trash2 size={17} />
-                  </button>
-                </div>
               ))}
+            </nav>
+            <div className="server-settings-sidebar-footer">
+              <span className="server-settings-footer-mark">M</span>
+              <span><b>MIZAKI</b><small>Server workspace</small></span>
             </div>
+          </aside>
 
-            <form onSubmit={addChannel} className="settings-new-channel">
-              <div className="group form-group">
-                <label className="form-row" htmlFor="new-channel">
-                  <span>New</span>
-                  <input
-                    id="new-channel"
-                    value={channelName}
-                    onChange={(e) => setChannelName(e.target.value)}
-                    placeholder="script-help"
-                    maxLength={30}
-                    autoCapitalize="none"
-                    spellCheck={false}
-                  />
-                </label>
-                <label className="form-row" htmlFor="new-channel-topic">
-                  <span>Topic</span>
-                  <input
-                    id="new-channel-topic"
-                    value={channelTopic}
-                    onChange={(e) => setChannelTopic(e.target.value)}
-                    placeholder="Optional"
-                    maxLength={120}
-                  />
-                </label>
+          <main className={`server-settings-main ${mobileNavOpen ? "mobile-hidden" : "mobile-visible"}`}>
+            <header className="server-settings-section-header">
+              <button type="button" className="server-settings-mobile-back" onClick={() => setMobileNavOpen(true)}>
+                <ArrowLeft size={16} /> All settings
+              </button>
+              <div className="server-settings-section-icon">{activeOption.icon}</div>
+              <div>
+                <span>SERVER SETTINGS</span>
+                <h2>{activeOption.label}</h2>
+                <p>{activeOption.description}</p>
               </div>
-              <button className="btn btn-primary btn-block settings-save" type="submit" disabled={busy || !channelName.trim()}>
-                Create channel
-              </button>
-            </form>
-          </section>
-        )}
+            </header>
 
-        {canManageRoles && (
-          <section aria-labelledby="server-roles-title" className="server-role-settings">
-            <h3 className="group-title" id="server-roles-title">Roles & permissions</h3>
-            <p className="group-footer">Higher roles outrank lower roles. You can only edit roles below your own rank.</p>
-            <div className="group server-role-list">
-              {roles.map((role) => {
-                const canEdit = !role.is_default && (isOwner || role.position < myRolePosition);
-                return (
-                  <div className="server-role-row" key={role.id}>
-                    <span className="server-role-swatch" style={{ backgroundColor: role.color }} />
-                    <span className="server-role-copy">
-                      <b>{role.name}</b>
-                      <small>{role.is_default ? "Default member role" : `Rank ${role.position}`}</small>
-                    </span>
-                    {role.is_default && <span className="chip">Default</span>}
-                    {canEdit && (
-                      <button type="button" className="icon-button flat" aria-label={`Edit ${role.name} role`}
-                        onClick={() => { setError(""); setRoleDraft(draftFromRole(role)); }}>
-                        <Pencil size={16} />
-                      </button>
-                    )}
-                    {canEdit && (
-                      <button type="button" className="icon-button flat danger" aria-label={`Delete ${role.name} role`}
-                        onClick={() => removeRole(role)} disabled={busy}>
-                        <Trash2 size={16} />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+            {error && <div className="banner banner-error" role="alert"><div>{error}</div></div>}
+            {note && <div className="banner banner-success" role="status"><div>{note}</div></div>}
+
+            <div className="server-settings-content">
+              {activeSection === "overview" && (
+                <div className="stack">
+                  {general}
+                  {danger}
+                </div>
+              )}
+
+              {activeSection === "channels" && (
+                <div className="stack">
+                  {channels}
+                </div>
+              )}
+
+              {activeSection === "roles" && (
+                <div className="stack">
+                  {roles}
+                </div>
+              )}
+
+              {activeSection === "invites" && (
+                <div className="stack">
+                  {invite}
+                </div>
+              )}
             </div>
-
-            {roleDraft && (
-              <form className="server-role-editor" onSubmit={saveRole}>
-                <div className="server-role-editor-heading">
-                  <b>{roleDraft.id ? "Edit role" : "Create role"}</b>
-                  <span className="chip">Rank {roleDraft.position}</span>
-                </div>
-                <label className="server-role-name">
-                  <span>Role name</span>
-                  <input value={roleDraft.name} onChange={(event) => setRoleDraft({ ...roleDraft, name: event.target.value })}
-                    maxLength={24} minLength={1} placeholder="e.g. Moderator" required />
-                </label>
-
-                <div className="server-role-color-field">
-                  <span>Role color</span>
-                  <div className="server-role-colors" role="group" aria-label="Role color">
-                    {ROLE_COLORS.map((color) => (
-                      <button key={color} type="button" aria-label={color} aria-pressed={roleDraft.color === color}
-                        className={roleDraft.color === color ? "server-role-color selected" : "server-role-color"}
-                        style={{ backgroundColor: color }}
-                        onClick={() => setRoleDraft({ ...roleDraft, color })} />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="server-role-permission-list">
-                  <span className="server-role-permission-heading"><Shield size={15} /> Permissions</span>
-                  {ROLE_PERMISSION_OPTIONS.map((permission) => {
-                    const checked = roleDraft[permission.key];
-                    const canGrant = isOwner || grantablePermissions[permission.key];
-                    return (
-                      <div className="server-role-permission" key={permission.key}>
-                        <span><b>{permission.label}</b><small>{permission.detail}</small></span>
-                        <button type="button" role="switch" aria-label={permission.label} aria-checked={checked}
-                          className={`server-role-permission-switch ${checked ? "on" : ""}`}
-                          disabled={!canGrant && !checked}
-                          onClick={() => setRoleDraft({ ...roleDraft, [permission.key]: !checked })}>
-                          <i />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="server-role-editor-actions">
-                  <button className="btn btn-primary" type="submit" disabled={busy || !roleDraft.name.trim()}>
-                    <Check size={15} /> {busy ? "Saving…" : roleDraft.id ? "Save role" : "Create role"}
-                  </button>
-                  <button className="btn btn-plain" type="button" disabled={busy} onClick={() => setRoleDraft(null)}>Cancel</button>
-                </div>
-                {!isOwner && <p className="group-footer">Permissions you do not hold are locked. MIZAKI's server rules also enforce role hierarchy and permission limits.</p>}
-              </form>
-            )}
-
-            {!roleDraft && (
-              <button type="button" className="btn btn-tinted btn-block" onClick={openNewRole} disabled={busy}>
-                <Plus size={16} /> Create a role
-              </button>
-            )}
-          </section>
-        )}
-
-        <section aria-label={isOwner ? "Danger zone" : "Leave server"}>
-          <div className="group">
-            {isOwner ? (
-              <button type="button" className="row row-danger has-tile" onClick={removeServer} disabled={busy}>
-                <span className="tile tile-red"><Trash2 size={17} /></span>
-                <span className="row-body"><span className="row-title">Delete server forever</span></span>
-              </button>
-            ) : (
-              <button type="button" className="row row-danger has-tile" onClick={leave} disabled={busy}>
-                <span className="tile tile-red"><LogOut size={17} /></span>
-                <span className="row-body"><span className="row-title">Leave server</span></span>
-              </button>
-            )}
-          </div>
-        </section>
+          </main>
+        </div>
       </div>
-    </Sheet>
-    {confirmation && (
-      <ConfirmDialog
-        title={confirmation.title}
-        description={confirmation.description}
-        confirmLabel={confirmation.confirmLabel}
-        tone={confirmation.tone}
-        requiredText={confirmation.requiredText}
-        busy={busy}
-        onCancel={() => { if (!busy) setConfirmation(null); }}
-        onConfirm={() => void performConfirmation()}
-      />
-    )}
+
+      {confirmation && (
+        <ConfirmDialog
+          title={confirmation.title}
+          description={confirmation.description}
+          confirmLabel={confirmation.confirmLabel}
+          tone={confirmation.tone}
+          requiredText={confirmation.requiredText}
+          busy={busy}
+          onCancel={() => { if (!busy) setConfirmation(null); }}
+          onConfirm={() => void performConfirmation()}
+        />
+      )}
     </>
   );
 }
