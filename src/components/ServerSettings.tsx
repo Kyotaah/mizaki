@@ -375,26 +375,234 @@ export function ServerSettings({
             <div className="server-settings-content">
               {activeSection === "overview" && (
                 <div className="stack">
-                  {general}
-                  {danger}
+                          {canManageServer && (
+              <button type="button" className="row" onClick={rotate} disabled={busy}>
+                <span className="row-body"><span className="row-title">Make a new invite code</span><span className="row-sub">The old link stops working.</span></span>
+                <RefreshCw size={16} className="row-chevron" />
+              </button>
+            )}
+          </div>
+        </section>
+
+        {canManageServer && (
+          <form onSubmit={saveGeneral}>
+            <h3 className="group-title">General</h3>
+            <div className="group form-group">
+              <label className="form-row" htmlFor="set-name">
+                <span>Name</span>
+                <input id="set-name" value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={40} required />
+              </label>
+              <label className="form-row" htmlFor="set-desc">
+                <span>About</span>
+                <input id="set-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} placeholder="Optional" />
+              </label>
+              <div className="row">
+                <span className="row-body">
+                  <span className="row-title" id="listed-label">Listed in Discover</span>
+                  <span className="row-sub">Anyone signed in can find and join.</span>
+                </span>
+                <button type="button" role="switch" aria-checked={isPublic} aria-labelledby="listed-label" className={`switch ${isPublic ? "on" : ""}`} onClick={() => setIsPublic(!isPublic)}>
+                  <i />
+                </button>
+              </div>
+            </div>
+            <button className="btn btn-primary btn-block settings-save" type="submit" disabled={busy || name.trim().length < 2}>
+              Save changes
+            </button>
+          </form>
+        )}
+                          <section aria-label={isOwner ? "Danger zone" : "Leave server"}>
+          <div className="group">
+            {isOwner ? (
+              <button type="button" className="row row-danger has-tile" onClick={removeServer} disabled={busy}>
+                <span className="tile tile-red"><Trash2 size={17} /></span>
+                <span className="row-body"><span className="row-title">Delete server forever</span></span>
+              </button>
+            ) : (
+              <button type="button" className="row row-danger has-tile" onClick={leave} disabled={busy}>
+                <span className="tile tile-red"><LogOut size={17} /></span>
+                <span className="row-body"><span className="row-title">Leave server</span></span>
+              </button>
+            )}
+          </div>
+        </section>
                 </div>
               )}
 
               {activeSection === "channels" && (
                 <div className="stack">
-                  {channels}
+                          {canManageChannels && (
+          <section aria-labelledby="channels-title">
+            <h3 className="group-title" id="channels-title">Channels</h3>
+            <div className="group">
+              {channels.map((channel) => (
+                <div key={channel.id} className="row">
+                  <Hash size={17} aria-hidden="true" className="row-lead" />
+                  <span className="row-body"><span className="row-title">{channel.name}</span></span>
+                  <button
+                    type="button"
+                    className="icon-button flat"
+                    onClick={() => removeChannel(channel)}
+                    disabled={busy || channels.length <= 1}
+                    aria-label={`Delete channel ${channel.name}`}
+                    title={channels.length <= 1 ? "A server needs at least one channel" : "Delete channel"}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <form onSubmit={addChannel} className="settings-new-channel">
+              <div className="group form-group">
+                <label className="form-row" htmlFor="new-channel">
+                  <span>New</span>
+                  <input
+                    id="new-channel"
+                    value={channelName}
+                    onChange={(e) => setChannelName(e.target.value)}
+                    placeholder="script-help"
+                    maxLength={30}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                  />
+                </label>
+                <label className="form-row" htmlFor="new-channel-topic">
+                  <span>Topic</span>
+                  <input
+                    id="new-channel-topic"
+                    value={channelTopic}
+                    onChange={(e) => setChannelTopic(e.target.value)}
+                    placeholder="Optional"
+                    maxLength={120}
+                  />
+                </label>
+              </div>
+              <button className="btn btn-primary btn-block settings-save" type="submit" disabled={busy || !channelName.trim()}>
+                Create channel
+              </button>
+            </form>
+          </section>
+        )}
                 </div>
               )}
 
               {activeSection === "roles" && (
                 <div className="stack">
-                  {roles}
+                          {canManageRoles && (
+          <section aria-labelledby="server-roles-title" className="server-role-settings">
+            <h3 className="group-title" id="server-roles-title">Roles & permissions</h3>
+            <p className="group-footer">Higher roles outrank lower roles. You can only edit roles below your own rank.</p>
+            <div className="group server-role-list">
+              {roles.map((role) => {
+                const canEdit = !role.is_default && (isOwner || role.position < myRolePosition);
+                return (
+                  <div className="server-role-row" key={role.id}>
+                    <span className="server-role-swatch" style={{ backgroundColor: role.color }} />
+                    <span className="server-role-copy">
+                      <b>{role.name}</b>
+                      <small>{role.is_default ? "Default member role" : `Rank ${role.position}`}</small>
+                    </span>
+                    {role.is_default && <span className="chip">Default</span>}
+                    {canEdit && (
+                      <button type="button" className="icon-button flat" aria-label={`Edit ${role.name} role`}
+                        onClick={() => { setError(""); setRoleDraft(draftFromRole(role)); }}>
+                        <Pencil size={16} />
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button type="button" className="icon-button flat danger" aria-label={`Delete ${role.name} role`}
+                        onClick={() => removeRole(role)} disabled={busy}>
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {roleDraft && (
+              <form className="server-role-editor" onSubmit={saveRole}>
+                <div className="server-role-editor-heading">
+                  <b>{roleDraft.id ? "Edit role" : "Create role"}</b>
+                  <span className="chip">Rank {roleDraft.position}</span>
+                </div>
+                <label className="server-role-name">
+                  <span>Role name</span>
+                  <input value={roleDraft.name} onChange={(event) => setRoleDraft({ ...roleDraft, name: event.target.value })}
+                    maxLength={24} minLength={1} placeholder="e.g. Moderator" required />
+                </label>
+
+                <div className="server-role-color-field">
+                  <span>Role color</span>
+                  <div className="server-role-colors" role="group" aria-label="Role color">
+                    {ROLE_COLORS.map((color) => (
+                      <button key={color} type="button" aria-label={color} aria-pressed={roleDraft.color === color}
+                        className={roleDraft.color === color ? "server-role-color selected" : "server-role-color"}
+                        style={{ backgroundColor: color }}
+                        onClick={() => setRoleDraft({ ...roleDraft, color })} />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="server-role-permission-list">
+                  <span className="server-role-permission-heading"><Shield size={15} /> Permissions</span>
+                  {ROLE_PERMISSION_OPTIONS.map((permission) => {
+                    const checked = roleDraft[permission.key];
+                    const canGrant = isOwner || grantablePermissions[permission.key];
+                    return (
+                      <div className="server-role-permission" key={permission.key}>
+                        <span><b>{permission.label}</b><small>{permission.detail}</small></span>
+                        <button type="button" role="switch" aria-label={permission.label} aria-checked={checked}
+                          className={`server-role-permission-switch ${checked ? "on" : ""}`}
+                          disabled={!canGrant && !checked}
+                          onClick={() => setRoleDraft({ ...roleDraft, [permission.key]: !checked })}>
+                          <i />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="server-role-editor-actions">
+                  <button className="btn btn-primary" type="submit" disabled={busy || !roleDraft.name.trim()}>
+                    <Check size={15} /> {busy ? "Saving…" : roleDraft.id ? "Save role" : "Create role"}
+                  </button>
+                  <button className="btn btn-plain" type="button" disabled={busy} onClick={() => setRoleDraft(null)}>Cancel</button>
+                </div>
+                {!isOwner && <p className="group-footer">Permissions you do not hold are locked. MIZAKI's server rules also enforce role hierarchy and permission limits.</p>}
+              </form>
+            )}
+
+            {!roleDraft && (
+              <button type="button" className="btn btn-tinted btn-block" onClick={openNewRole} disabled={busy}>
+                <Plus size={16} /> Create a role
+              </button>
+            )}
+          </section>
+        )}
                 </div>
               )}
 
               {activeSection === "invites" && (
                 <div className="stack">
-                  {invite}
+                          <section aria-labelledby="invite-title">
+          <h3 className="group-title" id="invite-title">Invite people</h3>
+          <div className="group form-group">
+            <label className="form-row" htmlFor="invite-link">
+              <span>Link</span>
+              <input id="invite-link" readOnly value={inviteLink} onFocus={(e) => e.target.select()} />
+              <button type="button" className="btn btn-tinted btn-sm" onClick={() => void copy(inviteLink, "Invite link")}>
+                <Copy size={14} /> Copy
+              </button>
+            </label>
+            <label className="form-row" htmlFor="invite-code-field">
+              <span>Code</span>
+              <input id="invite-code-field" readOnly value={server.invite_code} onFocus={(e) => e.target.select()} />
+              <button type="button" className="btn btn-tinted btn-sm" onClick={() => void copy(server.invite_code, "Invite code")}>
+                <Copy size={14} /> Copy
+              </button>
+            </label>
                 </div>
               )}
             </div>
