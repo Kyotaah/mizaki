@@ -48,6 +48,8 @@ class MochyConnectionService : Service() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            MochyBridgeApi.clearPresence(this@MochyConnectionService)
+            lastPresenceFingerprint = ""
             updateState(
                 connection = "Mochy connected",
                 playback = "Playback unavailable",
