@@ -54,6 +54,9 @@ type Rule = { prefix: string; bucket: string; limit: number; windowSeconds: numb
 
 /** First matching rule wins. Order from most to least specific. */
 const RULES: Rule[] = [
+  { prefix: "/api/mochy/exchange", bucket: "mochy-exchange", limit: 8, windowSeconds: 60 },
+  { prefix: "/api/mochy/pairing", bucket: "mochy-pairing", limit: 6, windowSeconds: 60 },
+  { prefix: "/api/mochy/", bucket: "mochy", limit: 90, windowSeconds: 60 },
   { prefix: "/api/link-preview", bucket: "preview", limit: 35, windowSeconds: 60 },
   { prefix: "/api/roblox/verification/", bucket: "verify", limit: 10, windowSeconds: 60 },
   { prefix: "/api/achievements/check", bucket: "check", limit: 8, windowSeconds: 60 },
