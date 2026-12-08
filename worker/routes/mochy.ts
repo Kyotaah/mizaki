@@ -131,7 +131,7 @@ async function createPairingCode(request: Request, env: Env): Promise<Response> 
 
   await supabaseRequest(
     env,
-    `mochy_bridge_pairings?user_id=eq.${encodeURIComponent(memberId)}&consumed_at=is.null`,
+    `mochy_bridge_pairings?user_id=eq.${encodeURIComponent(memberId)}`,
     "DELETE"
   );
 
