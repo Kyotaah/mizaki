@@ -3,9 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
+import { Sheet } from "../components/Sheet";
 import { DecoratedAvatar, ProfileAura, decorationInfo, profileTone } from "../components/decorations";
 import {
   Camera,
+  KeyRound,
+  Sparkles,
   ChevronRight,
   Gamepad2,
   ImagePlus,
@@ -20,10 +23,12 @@ import {
   loadProfile,
   saveProfile,
   uploadProfileMedia,
+  changeUsernameWithPassword,
+  profileAppearanceStyle,
   type MizakiProfile,
 } from "../lib/profile";
 
-export function Profile({ session }: { session: AppSession }) {
+export function Profile({ session, embedded = false }: { session: AppSession; embedded?: boolean }) {
   const [profile, setProfile] = useState<MizakiProfile | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -32,6 +37,10 @@ export function Profile({ session }: { session: AppSession }) {
   const lightboxClosingRef = useRef(false);
   const lightboxCloseTimer = useRef<number | null>(null);
   const [decoration, setDecoration] = useState<string | null>(null);
+  const [savedUsername, setSavedUsername] = useState<string | null>(null);
+  const [usernamePasswordOpen, setUsernamePasswordOpen] = useState(false);
+  const [usernamePassword, setUsernamePassword] = useState("");
+  const [usernamePasswordError, setUsernamePasswordError] = useState("");
   const { api } = useEconomy();
 
   function openAvatarLightbox(src: string) {
@@ -78,14 +87,17 @@ export function Profile({ session }: { session: AppSession }) {
 
   useEffect(() => {
     loadProfile(session.user.id, session.user.email)
-      .then(setProfile)
+      .then((loaded) => {
+        setProfile(loaded);
+        setSavedUsername(loaded.username);
+      })
       .catch((e) => setNotice(e.message));
   }, [session.user.id, session.user.email]);
 
   if (!profile) {
     return (
       <div className="profile-page">
-        <PageHeader title="Profile" />
+        {!embedded && <PageHeader title="Profile" />}
         {notice ? (
           <div className="banner banner-error">Couldn't load your profile. {notice}</div>
         ) : (
@@ -100,19 +112,48 @@ export function Profile({ session }: { session: AppSession }) {
 
   const currentProfile = profile;
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function saveCurrentProfile() {
     setBusy(true);
     setNotice("");
-
     try {
-      const updatedProfile = await saveProfile(currentProfile);
+      const updatedProfile = await saveProfile(profile);
       setProfile(updatedProfile);
+      setSavedUsername(updatedProfile.username);
       setNotice("Profile saved successfully.");
     } catch (error) {
-      setNotice(
-        error instanceof Error ? error.message : "Could not save profile."
-      );
+      setNotice(error instanceof Error ? error.message : "Could not save profile.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setNotice("");
+    if (!session.demo && savedUsername !== null && currentProfile.username !== savedUsername) {
+      setUsernamePassword("");
+      setUsernamePasswordError("");
+      setUsernamePasswordOpen(true);
+      return;
+    }
+    await saveCurrentProfile();
+  }
+
+  async function confirmUsernameChange() {
+    if (!profile || !usernamePassword || busy) return;
+    setBusy(true);
+    setUsernamePasswordError("");
+    setNotice("");
+    try {
+      const verifiedUsername = await changeUsernameWithPassword(profile.username, usernamePassword);
+      const updatedProfile = await saveProfile({ ...profile, username: verifiedUsername });
+      setProfile(updatedProfile);
+      setSavedUsername(updatedProfile.username);
+      setUsernamePasswordOpen(false);
+      setUsernamePassword("");
+      setNotice("Username verified and profile saved.");
+    } catch (error) {
+      setUsernamePasswordError(error instanceof Error ? error.message : "Could not verify your password.");
     } finally {
       setBusy(false);
     }
@@ -179,11 +220,11 @@ export function Profile({ session }: { session: AppSession }) {
   const failed = /fail|could not|couldn't|unable|error|invalid|denied|too large|not allowed/i.test(notice);
 
   return (
-    <div className="profile-page">
-      <PageHeader title="Profile" subtitle="This is how other players see you across MIZAKI." />
+    <div className={`profile-page ${embedded ? "profile-page-embedded" : ""}`}>
+      {!embedded && <PageHeader title="Profile" subtitle="This is how other players see you across MIZAKI." />}
 
       <div className="profile-layout">
-        <section className={`profile-preview-card ${decoration ? "has-deco" : ""}`} style={profileTone(decoration)} aria-label="Profile preview">
+        <section className="profile-preview-card profile-studio-preview" style={{ ...profileAppearanceStyle(profile.profile_appearance), ...profileTone(decoration) }} data-profile-effect={profile.profile_appearance.effect} data-profile-layout={profile.profile_appearance.layout} aria-label="Live profile preview">
           <div
             className="profile-cover"
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
@@ -284,7 +325,7 @@ export function Profile({ session }: { session: AppSession }) {
               <span className="at-prefix">@</span>
               <input
                 id="pf-username"
-                maxLength={24}
+                maxLength={20}
                 minLength={3}
                 pattern="[a-zA-Z0-9_]+"
                 autoCapitalize="none"
@@ -311,6 +352,63 @@ export function Profile({ session }: { session: AppSession }) {
           </div>
           <p className="group-footer char-count" aria-live="polite">{profile.bio.length} of 160</p>
 
+          <h2 className="group-title profile-form-gap">Profile appearance</h2>
+          <section className="profile-appearance-editor" aria-label="Free-form profile appearance editor">
+            <div className="profile-editor-intro">
+              <span className="tile tile-purple"><Sparkles size={17} /></span>
+              <div><b>Make it yours</b><small>Free-form colors, layout, decoration effects and shape. Preview updates instantly.</small></div>
+            </div>
+            <div className="profile-editor-color-grid">
+              {([
+                ["background", "Base color"],
+                ["gradient", "Gradient color"],
+                ["accent", "Highlight color"],
+              ] as const).map(([key, label]) => (
+                <label className="profile-editor-color" key={key}>
+                  <span>{label}</span>
+                  <div className="profile-color-control">
+                    <i style={{ background: profile.profile_appearance[key] }} />
+                    <input className="text-input" value={profile.profile_appearance[key]} maxLength={7} spellCheck={false} autoCapitalize="none" aria-label={label + " hex color"}
+                      onChange={(event) => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: event.target.value } })}
+                      onBlur={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: /^#[0-9a-f]{6}$/i.test(profile.profile_appearance[key]) ? profile.profile_appearance[key] : "#172033" } })}
+                    />
+                  </div>
+                </label>
+              ))}
+            </div>
+            <div className="profile-editor-block">
+              <span className="profile-editor-label">Atmosphere</span>
+              <div className="profile-editor-options" role="group" aria-label="Profile atmosphere">
+                {([
+                  ["none", "Clean"], ["aurora", "Aurora"], ["sparkle", "Starlight"], ["grid", "Tech grid"],
+                ] as const).map(([value, label]) => (
+                  <button key={value} type="button" className={profile.profile_appearance.effect === value ? "profile-editor-option selected" : "profile-editor-option"} aria-pressed={profile.profile_appearance.effect === value}
+                    onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, effect: value } })}
+                  >{label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="profile-editor-block">
+              <span className="profile-editor-label">Profile layout</span>
+              <div className="profile-editor-options" role="group" aria-label="Profile layout">
+                {([
+                  ["classic", "Classic"], ["wide", "Wide"], ["compact", "Compact"],
+                ] as const).map(([value, label]) => (
+                  <button key={value} type="button" className={profile.profile_appearance.layout === value ? "profile-editor-option selected" : "profile-editor-option"} aria-pressed={profile.profile_appearance.layout === value}
+                    onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, layout: value } })}
+                  >{label}</button>
+                ))}
+              </div>
+            </div>
+            <label className="profile-editor-block profile-radius-control">
+              <span className="profile-editor-label">Corner shape <b>{profile.profile_appearance.radius}px</b></span>
+              <input type="range" min={12} max={36} step={1} value={profile.profile_appearance.radius} aria-label="Profile corner radius"
+                onChange={(event) => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, radius: Number(event.target.value) } })}
+              />
+            </label>
+            <p className="profile-editor-safety">MIZAKI accepts safe color values and built-in effects only. Custom scripts, HTML, and SVG uploads are not allowed.</p>
+          </section>
+
           {notice && (
             <div className={`banner ${failed ? "banner-error" : "banner-success"}`} role="status">{notice}</div>
           )}
@@ -320,6 +418,23 @@ export function Profile({ session }: { session: AppSession }) {
           </button>
         </form>
       </div>
+
+
+      {usernamePasswordOpen && (
+        <Sheet title="Confirm username change" onClose={() => setUsernamePasswordOpen(false)}>
+          <div className="stack-sm">
+            <div className="banner"><KeyRound size={18} /><p>For your security, enter your current MIZAKI password to change your username to <b>@{profile.username}</b>.</p></div>
+            <label className="field-label" htmlFor="profile-username-password">Current password</label>
+            <input id="profile-username-password" className="text-input" type="password" autoComplete="current-password" value={usernamePassword}
+              onChange={(event) => setUsernamePassword(event.target.value)} placeholder="Enter your current password" />
+            {usernamePasswordError && <div className="banner banner-error" role="alert">{usernamePasswordError}</div>}
+            <button type="button" className="btn btn-primary btn-block" disabled={busy || !usernamePassword} onClick={() => void confirmUsernameChange()}>
+              {busy ? "Verifying…" : "Verify and save"}
+            </button>
+            <button type="button" className="btn btn-plain btn-block" onClick={() => setUsernamePasswordOpen(false)}>Cancel</button>
+          </div>
+        </Sheet>
+      )}
 
       {zoomedImage && (
         <div className={`lightbox ${lightboxClosing ? "is-closing" : ""}`} role="dialog" aria-modal="true" aria-label="Avatar" onClick={closeAvatarLightbox}>
