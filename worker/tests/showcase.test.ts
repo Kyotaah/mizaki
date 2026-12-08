@@ -378,6 +378,15 @@ describe("POST /api/roblox/showcase/refresh", () => {
     assert.equal(stale.refreshed, true);
   });
 
+  it("immediately rebuilds an older showcase data version", async () => {
+    start();
+    world.saved[ME] = { roblox_user_id: 555, fetched_at: new Date().toISOString(), data: { version: 1 } };
+    const body = (await (await refresh("me")).json()) as { refreshed: boolean; showcase: Showcase };
+    assert.equal(body.refreshed, true);
+    assert.equal(body.showcase.version, 2);
+    assert.equal(world.writes.length, 1);
+  });
+
   it("treats a showcase saved for a previous Roblox account as missing", async () => {
     start();
     world.saved[ME] = { roblox_user_id: 111, fetched_at: new Date().toISOString(), data: { version: 1 } };
