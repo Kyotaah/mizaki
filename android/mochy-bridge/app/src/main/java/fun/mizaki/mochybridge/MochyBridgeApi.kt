@@ -44,7 +44,11 @@ object MochyBridgeApi {
         artworkUrl: String
     ) {
         val appContext = context.applicationContext
-        val token = SecureTokenStore.read(appContext) ?: return
+        val token = SecureTokenStore.read(appContext)
+        if (token == null) {
+            setPublishStatus(appContext, "MIZAKI account not linked. Pair this bridge in MIZAKI Settings.")
+            return
+        }
         Thread {
             try {
                 val payload = JSONObject()
@@ -55,14 +59,41 @@ object MochyBridgeApi {
                     .put("durationMs", durationMs.coerceIn(0L, 86_400_000L))
                     .put("positionMs", positionMs.coerceAtLeast(0L))
                     .put("artworkUrl", artworkUrl.takeIf { it.startsWith("https://") } ?: "")
-                request("/api/mochy/presence", "PUT", token, payload)
+                val response = request("/api/mochy/presence", "PUT", token, payload)
+                val status = when {
+                    response.optBoolean("accepted") && response.optBoolean("cleared") ->
+                        "MIZAKI received the stop update and cleared your listening status."
+                    response.optBoolean("accepted") ->
+                        "MIZAKI received your current track."
+                    response.optString("reason") == "sharing_disabled" ->
+                        "Mochy is connected, but Share listening activity is OFF in MIZAKI Settings."
+                    else -> "MIZAKI did not accept the latest track update."
+                }
+                setPublishStatus(appContext, status)
             } catch (error: Exception) {
                 // A 401 means the user revoked or replaced this device in MIZAKI Settings.
                 if (error.message?.startsWith("HTTP 401") == true) {
                     SecureTokenStore.clear(appContext)
+                    setPublishStatus(appContext, "MIZAKI bridge token expired. Pair this phone again in Settings.")
+                } else {
+                    val message = error.message?.take(110) ?: "Network request failed."
+                    setPublishStatus(appContext, "MIZAKI upload failed: $message")
                 }
             }
         }.start()
+    }
+
+    private fun setPublishStatus(context: Context, message: String) {
+        context.getSharedPreferences(MochyConnectionService.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(MochyConnectionService.KEY_PUBLISH_STATUS, message)
+            .apply()
+        mainHandler.post {
+            context.sendBroadcast(
+                android.content.Intent(MochyConnectionService.ACTION_STATE_CHANGED)
+                    .setPackage(context.packageName)
+            )
+        }
     }
 
     fun clearPresence(context: Context) {

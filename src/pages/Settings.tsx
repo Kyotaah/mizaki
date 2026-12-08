@@ -52,7 +52,8 @@ const accents = [
 
 type MochyVisibility = "everyone" | "friends" | "nobody";
 type MochySettings = { enabled: boolean; visibility: MochyVisibility; connected: boolean; deviceName: string | null; lastSeenAt: string | null };
-type MochyApiResult = { error?: string; enabled?: boolean; visibility?: MochyVisibility; connected?: boolean; deviceName?: string | null; lastSeenAt?: string | null; code?: string; expiresAt?: string };
+type MochyPresenceDiagnostic = { trackTitle: string; artist: string; album: string; playbackState: string; updatedAt: string | null; expiresAt: string | null };
+type MochyApiResult = { error?: string; enabled?: boolean; visibility?: MochyVisibility; connected?: boolean; deviceName?: string | null; lastSeenAt?: string | null; presence?: MochyPresenceDiagnostic | null; code?: string; expiresAt?: string };
 
 type PendingMediaReview = {
   id: string;
@@ -183,6 +184,7 @@ export function Settings({ session }: { session: AppSession }) {
   const [mochyError, setMochyError] = useState("");
   const [mochyNotice, setMochyNotice] = useState("");
   const [mochyBusy, setMochyBusy] = useState(false);
+  const [mochyPresenceDiagnostic, setMochyPresenceDiagnostic] = useState<MochyPresenceDiagnostic | null>(null);
 
   useEffect(() => {
     if (session.demo || !supabase) {
@@ -208,26 +210,41 @@ export function Settings({ session }: { session: AppSession }) {
     const client = supabase;
     if (selected !== "connections" || session.demo || !client) return;
     let alive = true;
-    void (async () => {
+    let busy = false;
+    const loadMochyStatus = async () => {
+      if (!alive || busy) return;
+      busy = true;
       try {
         const { data } = await client.auth.getSession();
         const token = data.session?.access_token;
         if (!token) throw new Error("Your session expired. Sign in again.");
-        const response = await fetch("/api/mochy/settings", { headers: { Authorization: `Bearer ${token}` } });
+        const response = await fetch("/api/mochy/settings", {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
+        });
         const result = await response.json() as MochyApiResult;
         if (!response.ok) throw new Error(result.error || "Could not load Mochy settings.");
-        if (alive) setMochySettings({
+        if (!alive) return;
+        setMochySettings({
           enabled: Boolean(result.enabled),
           visibility: result.visibility || "friends",
           connected: Boolean(result.connected),
           deviceName: result.deviceName ?? null,
           lastSeenAt: result.lastSeenAt ?? null,
         });
+        setMochyPresenceDiagnostic(result.presence ?? null);
       } catch (error) {
         if (alive) setMochyError(error instanceof Error ? error.message : "Could not load Mochy settings.");
+      } finally {
+        busy = false;
       }
-    })();
-    return () => { alive = false; };
+    };
+    void loadMochyStatus();
+    const timer = window.setInterval(() => void loadMochyStatus(), 20_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
   }, [selected, session.demo, session.user.id]);
 
   useEffect(() => {
@@ -696,6 +713,23 @@ export function Settings({ session }: { session: AppSession }) {
                         {visibility === "everyone" ? "Everyone" : visibility === "friends" ? "Friends" : "Nobody"}
                       </button>
                     ))}
+                  </div>
+                </SettingGroup>
+                <SettingGroup>
+                  <div className="settings-row mochy-sync-diagnostic">
+                    <div className="settings-row-copy">
+                      <b>MIZAKI upload status</b>
+                      <small>
+                        {mochyPresenceDiagnostic
+                          ? `${mochyPresenceDiagnostic.trackTitle}${mochyPresenceDiagnostic.artist ? ` · ${mochyPresenceDiagnostic.artist}` : ""} · last update ${mochyPresenceDiagnostic.updatedAt ? new Date(mochyPresenceDiagnostic.updatedAt).toLocaleTimeString() : "unknown"}`
+                          : mochySettings.enabled
+                            ? "No track update has reached MIZAKI yet. Keep Mochy playing and check the bridge upload status."
+                            : "Sharing is currently off, so MIZAKI is not receiving song details."}
+                      </small>
+                    </div>
+                    <span className={mochyPresenceDiagnostic && mochyPresenceDiagnostic.expiresAt && new Date(mochyPresenceDiagnostic.expiresAt).getTime() > Date.now() ? "chip chip-green" : "chip"}>
+                      {mochyPresenceDiagnostic && mochyPresenceDiagnostic.expiresAt && new Date(mochyPresenceDiagnostic.expiresAt).getTime() > Date.now() ? "Received" : "No live update"}
+                    </span>
                   </div>
                 </SettingGroup>
                 <SettingGroup>

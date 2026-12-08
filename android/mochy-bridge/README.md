@@ -36,6 +36,8 @@ The public profile displays the track only when your sharing toggle is on and th
 
 GitHub Actions builds a debug APK and uploads it as the `mizaki-mochy-bridge-debug` artifact on the **Mochy Bridge Android** workflow.
 
+The Now Playing panel also reports whether MIZAKI accepted the latest track update. “Connected to Mochy” means the media session is connected; the separate upload line confirms whether MIZAKI received the track.
+
 For local development:
 
 ```sh

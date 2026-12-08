@@ -441,6 +441,7 @@ class MochyConnectionService : Service() {
         const val KEY_POSITION = "position"
         const val KEY_DURATION = "duration"
         const val KEY_DETAIL = "detail"
+        const val KEY_PUBLISH_STATUS = "publish_status"
 
         private const val MOCHY_PACKAGE = "com.mochyy.mochymusic"
         private const val MOCHY_DEBUG_PACKAGE = "com.mochyy.mochymusic.debug"
