@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "fun.mizaki.mochybridge"
+    namespace = "com.mizaki.mochybridge"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "fun.mizaki.mochybridge"
+        applicationId = "com.mizaki.mochybridge"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
