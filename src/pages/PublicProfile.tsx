@@ -42,10 +42,44 @@ type PublicMochyPresence = {
   artist: string;
   album: string;
   playback_state: "playing" | "paused" | "buffering";
+  duration_ms: number | string;
+  position_ms: number | string;
   artwork_url: string | null;
   updated_at: string;
   expires_at: string;
 };
+
+type MochyLyricLine = { timeMs: number | null; text: string };
+
+function parseMochyLrc(value: string): MochyLyricLine[] {
+  const parsed: MochyLyricLine[] = [];
+  for (const rawLine of value.split(/\r?\n/)) {
+    const timestamps = [...rawLine.matchAll(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g)];
+    const text = rawLine.replace(/\[[^\]]+\]/g, "").trim();
+    if (!text) continue;
+    if (timestamps.length === 0) {
+      parsed.push({ timeMs: null, text });
+      continue;
+    }
+    for (const stamp of timestamps) {
+      const minutes = Number(stamp[1]);
+      const seconds = Number(stamp[2]);
+      const fraction = (stamp[3] || "0").padEnd(3, "0").slice(0, 3);
+      parsed.push({ timeMs: (minutes * 60 + seconds) * 1000 + Number(fraction), text });
+    }
+  }
+  return parsed.sort((a, b) => (a.timeMs ?? 0) - (b.timeMs ?? 0));
+}
+
+function normalizeLyricsMatch(value: string): string {
+  return value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function formatMochyTime(valueMs: number): string {
+  const totalSeconds = Math.max(0, Math.floor(valueMs / 1000));
+  return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
+}
 
 type PublicAchievement = {
   id: string;
@@ -83,6 +117,10 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const [robloxAltAccounts, setRobloxAltAccounts] = useState<PublicRobloxAlt[]>([]);
   const [robloxAltPresence, setRobloxAltPresence] = useState<Record<number, RobloxPresence>>({});
   const [mochyPresence, setMochyPresence] = useState<PublicMochyPresence | null>(null);
+  const [mochyLyrics, setMochyLyrics] = useState<MochyLyricLine[]>([]);
+  const [mochyLyricsSynced, setMochyLyricsSynced] = useState(false);
+  const [mochyLyricsLoading, setMochyLyricsLoading] = useState(false);
+  const [mochyClock, setMochyClock] = useState(Date.now());
   const [selectedAltAccount, setSelectedAltAccount] = useState<PublicRobloxAlt | null>(null);
   const [achievements, setAchievements] = useState<PublicAchievement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,7 +143,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
     const loadMochyPresence = async () => {
       const { data, error: presenceError } = await client
         .from("mochy_presence")
-        .select("track_title, artist, album, playback_state, artwork_url, updated_at, expires_at")
+        .select("track_title, artist, album, playback_state, duration_ms, position_ms, artwork_url, updated_at, expires_at")
         .eq("user_id", profileId)
         .gt("expires_at", new Date().toISOString())
         .maybeSingle();
@@ -123,6 +161,83 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
       window.clearInterval(interval);
     };
   }, [profileId, session?.user.id]);
+
+  useEffect(() => {
+    if (!mochyPresence || mochyPresence.playback_state !== "playing") return;
+    const timer = window.setInterval(() => setMochyClock(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, [mochyPresence?.track_title, mochyPresence?.updated_at, mochyPresence?.playback_state]);
+
+  useEffect(() => {
+    if (!mochyPresence) {
+      setMochyLyrics([]);
+      setMochyLyricsSynced(false);
+      setMochyLyricsLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    const trackTitle = mochyPresence.track_title.trim();
+    const artist = mochyPresence.artist.trim();
+    if (!trackTitle || !artist) {
+      setMochyLyrics([]);
+      setMochyLyricsSynced(false);
+      setMochyLyricsLoading(false);
+      return;
+    }
+
+    setMochyLyrics([]);
+    setMochyLyricsSynced(false);
+    setMochyLyricsLoading(true);
+    const loadLyrics = async () => {
+      try {
+        const params = new URLSearchParams({
+          track_name: trackTitle,
+          artist_name: artist,
+        });
+        if (mochyPresence.album.trim()) params.set("album_name", mochyPresence.album.trim());
+        const response = await fetch(`https://lrclib.net/api/search?${params.toString()}`, {
+          signal: controller.signal,
+          headers: { "X-User-Agent": "MIZAKI Web/1.0 (https://github.com/Kyotaah/mizaki)" },
+        });
+        if (!response.ok) throw new Error("Lyrics lookup unavailable");
+        const records = await response.json() as {
+          trackName?: string;
+          artistName?: string;
+          albumName?: string;
+          syncedLyrics?: string | null;
+          plainLyrics?: string | null;
+        }[];
+        const targetTitle = normalizeLyricsMatch(trackTitle);
+        const targetArtist = normalizeLyricsMatch(artist);
+        const matching = records.filter((record) =>
+          normalizeLyricsMatch(record.trackName || "") === targetTitle &&
+          (() => {
+            const foundArtist = normalizeLyricsMatch(record.artistName || "");
+            return foundArtist === targetArtist || foundArtist.includes(targetArtist) || targetArtist.includes(foundArtist);
+          })()
+        );
+        const targetAlbum = normalizeLyricsMatch(mochyPresence.album);
+        const record = matching.find((item) =>
+          targetAlbum && normalizeLyricsMatch(item.albumName || "") === targetAlbum
+        ) || matching[0];
+        const rawLyrics = record?.syncedLyrics || record?.plainLyrics || "";
+        const parsed = parseMochyLrc(rawLyrics);
+        if (!controller.signal.aborted) {
+          setMochyLyrics(parsed);
+          setMochyLyricsSynced(Boolean(record?.syncedLyrics && parsed.some((line) => line.timeMs !== null)));
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setMochyLyrics([]);
+          setMochyLyricsSynced(false);
+        }
+      } finally {
+        if (!controller.signal.aborted) setMochyLyricsLoading(false);
+      }
+    };
+    void loadLyrics();
+    return () => controller.abort();
+  }, [mochyPresence?.track_title, mochyPresence?.artist, mochyPresence?.album]);
 
   useEffect(() => {
     if (!profileId) return;
@@ -386,6 +501,29 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
     };
   }, [profile?.roblox_user_id]);
 
+  const mochyDurationMs = mochyPresence ? Number(mochyPresence.duration_ms) || 0 : 0;
+  const mochyBasePositionMs = mochyPresence ? Number(mochyPresence.position_ms) || 0 : 0;
+  const mochyElapsedMs = mochyPresence?.playback_state === "playing"
+    ? Math.max(0, mochyClock - new Date(mochyPresence.updated_at).getTime())
+    : 0;
+  const mochyPositionMs = mochyPresence
+    ? Math.min(mochyDurationMs || Number.MAX_SAFE_INTEGER, mochyBasePositionMs + mochyElapsedMs)
+    : 0;
+  const mochyProgress = mochyDurationMs > 0
+    ? Math.min(100, (mochyPositionMs / mochyDurationMs) * 100)
+    : 0;
+  let activeMochyLyricIndex = -1;
+  if (mochyLyricsSynced) {
+    for (let index = 0; index < mochyLyrics.length; index += 1) {
+      const timeMs = mochyLyrics[index].timeMs;
+      if (timeMs !== null && timeMs <= mochyPositionMs) activeMochyLyricIndex = index;
+      else if (timeMs !== null && timeMs > mochyPositionMs) break;
+    }
+  }
+  const visibleMochyLyrics = mochyLyricsSynced
+    ? mochyLyrics.slice(Math.max(0, activeMochyLyricIndex - 1), Math.max(0, activeMochyLyricIndex - 1) + 3)
+    : mochyLyrics.slice(0, 3);
+
   async function messagePlayer() {
     if (!profile || !session || session.demo || session.user.id === profile.id || dmBusy) return;
     setDmBusy(true);
@@ -456,15 +594,63 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
               {profile.roblox_user_id && <span className="chip chip-green"><BadgeCheck size={14} /> Roblox verified</span>}
             </div>
             {mochyPresence && (
-              <div className="mochy-now-playing" aria-label="Mochy Music listening status">
-                <span className="mochy-now-playing-icon">{mochyPresence.artwork_url ? <img src={mochyPresence.artwork_url} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <Music2 size={19} />}</span>
-                <div className="mochy-now-playing-copy">
-                  <small>{mochyPresence.playback_state === "paused" ? "Paused on Mochy Music" : "Listening on Mochy Music"}</small>
-                  <strong>{mochyPresence.track_title}</strong>
-                  <span>{[mochyPresence.artist, mochyPresence.album].filter(Boolean).join(" · ")}</span>
+              <section className="mochy-rich-card" aria-label="Mochy Music rich presence">
+                {mochyPresence.artwork_url && (
+                  <div className="mochy-rich-backdrop" style={{ backgroundImage: `url("${mochyPresence.artwork_url}")` }} />
+                )}
+                <div className="mochy-rich-content">
+                  <div className="mochy-rich-topline">
+                    <span className="mochy-rich-source"><Music2 size={13} /> MOCHY MUSIC</span>
+                    <span className={mochyPresence.playback_state === "playing" ? "mochy-rich-live is-playing" : "mochy-rich-live"}>
+                      <i /> {mochyPresence.playback_state === "playing" ? "LISTENING NOW" : mochyPresence.playback_state.toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="mochy-rich-track">
+                    <div className="mochy-rich-artwork">
+                      {mochyPresence.artwork_url
+                        ? <img src={mochyPresence.artwork_url} alt={`Album artwork for ${mochyPresence.track_title}`} loading="lazy" referrerPolicy="no-referrer" />
+                        : <Music2 size={30} />}
+                    </div>
+                    <div className="mochy-rich-copy">
+                      <strong>{mochyPresence.track_title}</strong>
+                      <span>{mochyPresence.artist || "Unknown artist"}</span>
+                      {mochyPresence.album && <small>{mochyPresence.album}</small>}
+                    </div>
+                  </div>
+                  <div className="mochy-rich-progress" aria-label="Track progress">
+                    <div className="mochy-rich-progress-track"><span style={{ width: `${mochyProgress}%` }} /></div>
+                    <div className="mochy-rich-times">
+                      <span>{formatMochyTime(mochyPositionMs)}</span>
+                      <span>{mochyDurationMs > 0 ? formatMochyTime(mochyDurationMs) : "--:--"}</span>
+                    </div>
+                  </div>
+                  <div className="mochy-rich-lyrics">
+                    <div className="mochy-rich-lyrics-heading">
+                      <span>LYRICS</span>
+                      <small>{mochyLyricsSynced ? "SYNCED" : mochyLyrics.length ? "FROM LRCLIB" : "MOCHY TRACK"}</small>
+                    </div>
+                    {mochyLyricsLoading ? (
+                      <p className="mochy-rich-lyrics-empty">Finding matching lyrics…</p>
+                    ) : visibleMochyLyrics.length > 0 ? (
+                      <div className="mochy-rich-lyric-lines">
+                        {visibleMochyLyrics.map((line, index) => {
+                          const absoluteIndex = mochyLyricsSynced
+                            ? Math.max(0, activeMochyLyricIndex - 1) + index
+                            : index;
+                          return (
+                            <p key={`${absoluteIndex}-${line.text}`} className={mochyLyricsSynced && absoluteIndex === activeMochyLyricIndex ? "active" : ""}>
+                              {line.text}
+                            </p>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="mochy-rich-lyrics-empty">Synced lyrics aren't available for this track yet.</p>
+                    )}
+                    <small className="mochy-rich-lyrics-credit">Lyrics matched through LRCLIB</small>
+                  </div>
                 </div>
-                <span className={mochyPresence.playback_state === "playing" ? "mochy-state-dot playing" : "mochy-state-dot"} />
-              </div>
+              </section>
             )}
             {session && !session.demo && session.user.id !== profile.id && (
               <div className="profile-contact-actions">
