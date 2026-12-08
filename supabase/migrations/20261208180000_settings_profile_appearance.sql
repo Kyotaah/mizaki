@@ -108,4 +108,72 @@ create trigger profiles_reject_explicit_text
 before insert or update of display_name, bio on public.profiles
 for each row execute function public.reject_explicit_profile_text();
 
+
+-- Avatar/banner files stay private in a review bucket until an Owner/Admin approves them.
+create table if not exists public.profile_media_reviews (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  media_type text not null check (media_type in ('avatar', 'banner')),
+  storage_path text not null unique,
+  mime_type text not null check (mime_type in ('image/jpeg', 'image/png', 'image/webp', 'image/gif')),
+  size_bytes bigint not null check (size_bytes > 0 and size_bytes <= 10485760),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  reviewed_by uuid references auth.users(id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists profile_media_reviews_pending_idx
+  on public.profile_media_reviews (status, created_at)
+  where status = 'pending';
+
+alter table public.profile_media_reviews enable row level security;
+revoke all privileges on table public.profile_media_reviews from anon, authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'profile-media-review',
+  'profile-media-review',
+  false,
+  10485760,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/gif']::text[]
+)
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+-- All new profile media must go through the Worker and the private review queue.
+drop policy if exists "MIZAKI media upload own" on storage.objects;
+drop policy if exists "MIZAKI media review uploads only" on storage.objects;
+create policy "MIZAKI media review uploads only"
+  on storage.objects for insert to authenticated
+  with check (false);
+
+create or replace function public.guard_profile_media_publication()
+returns trigger
+language plpgsql
+set search_path = public
+as $
+begin
+  if (
+    (new.avatar_url is distinct from old.avatar_url and new.avatar_url is not null)
+    or
+    (new.banner_url is distinct from old.banner_url and new.banner_url is not null)
+  )
+  and coalesce(auth.role(), '') <> 'service_role'
+  and current_user not in ('postgres', 'supabase_admin') then
+    raise exception 'Profile media must be approved by MIZAKI before publishing.'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists profiles_media_requires_review on public.profiles;
+create trigger profiles_media_requires_review
+before update of avatar_url, banner_url on public.profiles
+for each row execute function public.guard_profile_media_publication();
+
+
 commit;
