@@ -3,7 +3,7 @@ import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Accessibility, Bell, Check, ChevronLeft, ChevronRight, Database, Globe, Image, KeyRound, Lock,
-  MessageCircle, MonitorSmartphone, Palette, ShieldCheck, Volume2,
+  MessageCircle, MonitorSmartphone, Music2, Palette, ShieldCheck, Volume2,
 } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { supabase } from "../lib/supabase";
@@ -16,7 +16,7 @@ import { syncThemeColor } from "../lib/theme";
 type Theme = "dark" | "midnight" | "amoled" | "light";
 type Section =
   | "account" | "profile" | "appearance" | "notifications" | "privacy"
-  | "chat" | "voice" | "accessibility" | "devices" | "storage" | "language" | "moderation";
+  | "chat" | "voice" | "accessibility" | "connections" | "devices" | "storage" | "language" | "moderation";
 
 const sections: { id: Section; label: string; description: string; icon: typeof Palette }[] = [
   { id: "account", label: "Account info", description: "Email, password and account security", icon: ShieldCheck },
@@ -27,6 +27,7 @@ const sections: { id: Section; label: string; description: string; icon: typeof 
   { id: "chat", label: "Chat & media", description: "Messages, previews and media behavior", icon: MessageCircle },
   { id: "voice", label: "Voice & video", description: "Audio and video preferences", icon: Volume2 },
   { id: "accessibility", label: "Accessibility", description: "Motion, contrast and readable text", icon: Accessibility },
+  { id: "connections", label: "Connections", description: "Mochy Music and connected apps", icon: Music2 },
   { id: "devices", label: "Devices & sessions", description: "Manage your signed-in sessions", icon: MonitorSmartphone },
   { id: "storage", label: "Storage & data", description: "Data saver and local preferences", icon: Database },
   { id: "language", label: "Language & region", description: "Language and regional display", icon: Globe },
@@ -47,6 +48,10 @@ const accents = [
   { name: "Pink", value: "#f19ac7" },
   { name: "Orange", value: "#f0ad76" },
 ];
+
+type MochyVisibility = "everyone" | "friends" | "nobody";
+type MochySettings = { enabled: boolean; visibility: MochyVisibility; connected: boolean; deviceName: string | null; lastSeenAt: string | null };
+type MochyApiResult = { error?: string; enabled?: boolean; visibility?: MochyVisibility; connected?: boolean; deviceName?: string | null; lastSeenAt?: string | null; code?: string; expiresAt?: string };
 
 type PendingMediaReview = {
   id: string;
@@ -170,6 +175,12 @@ export function Settings({ session }: { session: AppSession }) {
   const [pendingMedia, setPendingMedia] = useState<PendingMediaReview[]>([]);
   const [mediaReviewError, setMediaReviewError] = useState("");
   const [mediaReviewBusy, setMediaReviewBusy] = useState<string | null>(null);
+  const [mochySettings, setMochySettings] = useState<MochySettings>({ enabled: false, visibility: "friends", connected: false, deviceName: null, lastSeenAt: null });
+  const [mochyPairingCode, setMochyPairingCode] = useState("");
+  const [mochyPairingExpiresAt, setMochyPairingExpiresAt] = useState<string | null>(null);
+  const [mochyError, setMochyError] = useState("");
+  const [mochyNotice, setMochyNotice] = useState("");
+  const [mochyBusy, setMochyBusy] = useState(false);
 
   useEffect(() => {
     if (session.demo || !supabase) {
@@ -190,6 +201,100 @@ export function Settings({ session }: { session: AppSession }) {
     });
     return () => { alive = false; };
   }, [session.demo, session.user.id]);
+
+  useEffect(() => {
+    if (selected !== "connections" || session.demo || !supabase) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) throw new Error("Your session expired. Sign in again.");
+        const response = await fetch("/api/mochy/settings", { headers: { Authorization: `Bearer ${token}` } });
+        const result = await response.json() as MochyApiResult;
+        if (!response.ok) throw new Error(result.error || "Could not load Mochy settings.");
+        if (alive) setMochySettings({
+          enabled: Boolean(result.enabled),
+          visibility: result.visibility || "friends",
+          connected: Boolean(result.connected),
+          deviceName: result.deviceName ?? null,
+          lastSeenAt: result.lastSeenAt ?? null,
+        });
+      } catch (error) {
+        if (alive) setMochyError(error instanceof Error ? error.message : "Could not load Mochy settings.");
+      }
+    })();
+    return () => { alive = false; };
+  }, [selected, session.demo, session.user.id]);
+
+  async function callMochyApi(path: string, method: "GET" | "POST" | "PUT" | "DELETE", body?: unknown): Promise<MochyApiResult> {
+    if (!supabase) throw new Error("MIZAKI authentication is unavailable.");
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Your session expired. Sign in again.");
+    const response = await fetch(path, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const result = await response.json() as MochyApiResult;
+    if (!response.ok) throw new Error(result.error || "The Mochy request could not be completed.");
+    return result;
+  }
+
+  async function createMochyPairingCode() {
+    if (mochyBusy) return;
+    setMochyBusy(true);
+    setMochyError("");
+    setMochyNotice("");
+    try {
+      const result = await callMochyApi("/api/mochy/pairing", "POST", {});
+      setMochyPairingCode(result.code || "");
+      setMochyPairingExpiresAt(result.expiresAt || null);
+      setMochyNotice("Pairing code created. Enter it in the MIZAKI Mochy Bridge app.");
+    } catch (error) {
+      setMochyError(error instanceof Error ? error.message : "Could not create a pairing code.");
+    } finally {
+      setMochyBusy(false);
+    }
+  }
+
+  async function saveMochySettings(next: MochySettings) {
+    if (mochyBusy) return;
+    setMochyBusy(true);
+    setMochyError("");
+    setMochyNotice("");
+    try {
+      const result = await callMochyApi("/api/mochy/settings", "PUT", {
+        enabled: next.enabled,
+        visibility: next.visibility,
+      });
+      setMochySettings((current) => ({ ...current, enabled: Boolean(result.enabled), visibility: result.visibility || next.visibility }));
+      setMochyNotice(next.enabled ? "Mochy listening activity sharing is enabled." : "Mochy listening activity sharing is paused.");
+    } catch (error) {
+      setMochyError(error instanceof Error ? error.message : "Could not save Mochy settings.");
+    } finally {
+      setMochyBusy(false);
+    }
+  }
+
+  async function disconnectMochy() {
+    if (mochyBusy) return;
+    setMochyBusy(true);
+    setMochyError("");
+    setMochyNotice("");
+    try {
+      await callMochyApi("/api/mochy/connection", "DELETE");
+      setMochySettings((current) => ({ ...current, enabled: false, connected: false, deviceName: null, lastSeenAt: null }));
+      setMochyPairingCode("");
+      setMochyPairingExpiresAt(null);
+      setMochyNotice("Mochy Bridge disconnected. Its old device token has been revoked.");
+    } catch (error) {
+      setMochyError(error instanceof Error ? error.message : "Could not disconnect Mochy Bridge.");
+    } finally {
+      setMochyBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (selected !== "moderation" || !isAdmin || !supabase) return;
@@ -501,6 +606,82 @@ export function Settings({ session }: { session: AppSession }) {
             <SettingSwitch label="High contrast" detail="Strengthen borders and text separation." checked={preferences.highContrast} onChange={(v) => updatePreference("highContrast", v)} />
             <SettingSwitch label="Larger text" detail="Increase app interface text size." checked={preferences.largerText} onChange={(v) => updatePreference("largerText", v)} />
           </SettingGroup>
+        );
+      case "connections":
+        return (
+          <div className="settings-content-stack mochy-settings">
+            {session.demo ? (
+              <div className="empty"><b>Sign in to connect Mochy Music</b><p>Rich Presence is linked to your MIZAKI account.</p></div>
+            ) : (
+              <>
+                {mochyError && <div className="banner banner-error" role="alert">{mochyError}</div>}
+                {mochyNotice && <div className="banner" role="status">{mochyNotice}</div>}
+                <SettingGroup>
+                  <div className="settings-row">
+                    <div className="settings-row-copy"><b>Mochy Music Rich Presence</b><small>Show the song playing in Mochy on your MIZAKI public profile.</small></div>
+                    <span className={mochySettings.connected ? "chip chip-green" : "chip"}>{mochySettings.connected ? "Linked" : "Not linked"}</span>
+                  </div>
+                  <SettingSwitch
+                    label="Share listening activity"
+                    detail="Only the track title, artist, album and playback state are shared. Turn this off at any time."
+                    checked={mochySettings.enabled}
+                    onChange={(enabled) => void saveMochySettings({ ...mochySettings, enabled })}
+                  />
+                  <div className="settings-row mochy-visibility-row">
+                    <div className="settings-row-copy"><b>Who can see it?</b><small>Everyone, accepted MIZAKI friends, or nobody.</small></div>
+                  </div>
+                  <div className="mochy-visibility-options" role="group" aria-label="Mochy presence visibility">
+                    {(["everyone", "friends", "nobody"] as MochyVisibility[]).map((visibility) => (
+                      <button key={visibility} type="button"
+                        className={mochySettings.visibility === visibility ? "mochy-visibility-option active" : "mochy-visibility-option"}
+                        aria-pressed={mochySettings.visibility === visibility}
+                        disabled={mochyBusy}
+                        onClick={() => void saveMochySettings({ ...mochySettings, visibility })}>
+                        {visibility === "everyone" ? "Everyone" : visibility === "friends" ? "Friends" : "Nobody"}
+                      </button>
+                    ))}
+                  </div>
+                </SettingGroup>
+                <SettingGroup>
+                  <div className="settings-row">
+                    <div className="settings-row-copy">
+                      <b>Android companion</b>
+                      <small>{mochySettings.connected
+                        ? `Linked to ${mochySettings.deviceName || "an Android device"}${mochySettings.lastSeenAt ? ` · Last contact ${new Date(mochySettings.lastSeenAt).toLocaleString()}` : ""}`
+                        : "Link your phone so it can read Mochy's background playback session."}</small>
+                    </div>
+                    <button type="button" className="btn btn-tinted btn-sm" disabled={mochyBusy} onClick={() => void createMochyPairingCode()}>
+                      {mochyBusy ? "Please wait…" : mochySettings.connected ? "Pair another device" : "Generate pairing code"}
+                    </button>
+                  </div>
+                  {mochyPairingCode && (
+                    <div className="mochy-pairing-code">
+                      <span>ONE-TIME PAIRING CODE</span>
+                      <strong>{mochyPairingCode}</strong>
+                      <small>{mochyPairingExpiresAt ? `Expires ${new Date(mochyPairingExpiresAt).toLocaleTimeString()}` : "Expires in 5 minutes"} · Enter this in the MIZAKI Mochy Bridge app.</small>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => {
+                        const clipboard = navigator.clipboard;
+                        if (!clipboard) {
+                          setMochyError("Clipboard access was unavailable. Select and copy the code instead.");
+                          return;
+                        }
+                        void clipboard.writeText(mochyPairingCode)
+                          .then(() => setMochyNotice("Pairing code copied."))
+                          .catch(() => setMochyError("Clipboard access was unavailable. Select and copy the code instead."));
+                      }}>Copy code</button>
+                    </div>
+                  )}
+                  {mochySettings.connected && (
+                    <div className="settings-row">
+                      <div className="settings-row-copy"><b>Remove this connection</b><small>Revokes the companion token and clears the current listening status.</small></div>
+                      <button type="button" className="btn btn-danger btn-sm" disabled={mochyBusy} onClick={() => void disconnectMochy()}>Disconnect</button>
+                    </div>
+                  )}
+                </SettingGroup>
+                <p className="settings-helper">The Android companion uses a one-time code to link. MIZAKI stores only a hash of its revocable device token; your Supabase session and Mochy/Discord login tokens are never copied into the companion.</p>
+              </>
+            )}
+          </div>
         );
       case "devices":
         return (
