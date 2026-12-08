@@ -1,11 +1,12 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Award, BadgeCheck, ExternalLink, Gamepad2, MessageCircle, ShieldCheck, Trophy, UserRoundX } from "lucide-react";
+import { Award, BadgeCheck, ChevronRight, ExternalLink, Gamepad2, MessageCircle, ShieldCheck, Trophy, UserRoundX } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import type { MizakiProfile } from "../lib/profile";
 import { RobloxActivityCard, type RobloxActivity } from "../components/RobloxActivityCard";
+import { RobloxAltAccountSheet, type PublicRobloxAltAccount } from "../components/RobloxAltAccountSheet";
 import { AchievementIcon } from "../components/Glyph";
 import { DecoratedAvatar, ProfileAura, profileTone } from "../components/decorations";
 import { loadDecorationFor } from "../lib/rozaki";
@@ -33,7 +34,7 @@ type RobloxPublicData = {
 };
 
 type RobloxPresence = RobloxActivity;
-type PublicRobloxAlt = { id: string; roblox_user_id: number; roblox_username: string };
+type PublicRobloxAlt = PublicRobloxAltAccount;
 
 type PublicAchievement = {
   id: string;
@@ -70,6 +71,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const [robloxPresenceUpdatedAt, setRobloxPresenceUpdatedAt] = useState<Date | null>(null);
   const [robloxAltAccounts, setRobloxAltAccounts] = useState<PublicRobloxAlt[]>([]);
   const [robloxAltPresence, setRobloxAltPresence] = useState<Record<number, RobloxPresence>>({});
+  const [selectedAltAccount, setSelectedAltAccount] = useState<PublicRobloxAlt | null>(null);
   const [achievements, setAchievements] = useState<PublicAchievement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -478,36 +480,44 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
           )}
 
           {profile.roblox_user_id && <RobloxActivityCard activity={robloxPresence} updatedAt={robloxPresenceUpdatedAt} />}
-          {robloxAltAccounts.length > 0 && (
-            <section aria-label="Alternative Roblox accounts online">
-              <h2 className="group-title">Also online on Roblox</h2>
+          {profile.roblox_user_id && (
+            <section aria-label="Verified alternative Roblox accounts">
+              <h2 className="group-title">Alternative Roblox accounts</h2>
               <div className="group">
-                {robloxAltAccounts.filter((account) => {
-                  const status = robloxAltPresence[account.roblox_user_id]?.status;
-                  return status === "online" || status === "in_game" || status === "in_studio";
-                }).map((account) => {
-                  const activity = robloxAltPresence[account.roblox_user_id];
-                  if (!activity) return null;
-                  const statusLabel = activity.status === "in_game"
-                    ? "Playing " + (activity.gameName || activity.lastLocation || "a Roblox experience")
-                    : activity.status === "in_studio" ? "Creating in Roblox Studio" : "Online on Roblox";
+                {robloxAltAccounts.map((account) => {
+                  const activity = robloxAltPresence[account.roblox_user_id] ?? null;
+                  const status = activity?.status ?? "unavailable";
+                  const statusLabel = status === "in_game"
+                    ? "Playing " + (activity?.gameName || activity?.lastLocation || "a Roblox experience")
+                    : status === "in_studio"
+                      ? "Creating in Roblox Studio"
+                      : status === "online"
+                        ? "Online on Roblox"
+                        : status === "offline"
+                          ? "Offline"
+                          : "Checking presence…";
+                  const tone = status === "in_game" || status === "online" ? "on" : status === "in_studio" ? "studio" : "off";
                   return (
-                    <a className="row has-tile" key={account.id} href={"https://www.roblox.com/users/" + account.roblox_user_id + "/profile"} target="_blank" rel="noreferrer">
+                    <button
+                      type="button"
+                      className="row has-tile roblox-alt-row"
+                      key={account.id}
+                      onClick={() => setSelectedAltAccount(account)}
+                      aria-label={`Open @${account.roblox_username}'s Roblox account details`}
+                    >
                       <span className="tile tile-green"><Gamepad2 size={17} /></span>
                       <span className="row-body">
                         <span className="row-title">@{account.roblox_username}</span>
                         <span className="row-sub">{statusLabel}</span>
                       </span>
-                      <span className="status-dot on" aria-label="Online" />
-                    </a>
+                      <span className={`status-dot ${tone}`} aria-label={statusLabel} />
+                      <ChevronRight size={16} className="row-chevron" />
+                    </button>
                   );
                 })}
-                {robloxAltAccounts.every((account) => {
-                  const status = robloxAltPresence[account.roblox_user_id]?.status;
-                  return status !== "online" && status !== "in_game" && status !== "in_studio";
-                }) && <p className="group-footer">No alternative accounts are online right now.</p>}
+                {robloxAltAccounts.length === 0 && <p className="group-footer">No verified alternative accounts have been added yet.</p>}
               </div>
-              <p className="group-footer">Only verified alternative accounts are shown here. Presence checks about every 20 seconds while this profile is open.</p>
+              <p className="group-footer">Only verified alternative accounts are listed. Presence checks about every 20 seconds while this profile is open. Tap an account to see its public stats and live activity.</p>
             </section>
           )}
 
@@ -565,6 +575,14 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
           </section>
         </div>
       </div>
+      {selectedAltAccount && (
+        <RobloxAltAccountSheet
+          key={selectedAltAccount.id}
+          account={selectedAltAccount}
+          activity={robloxAltPresence[selectedAltAccount.roblox_user_id] ?? null}
+          onClose={() => setSelectedAltAccount(null)}
+        />
+      )}
     </PublicFrame>
   );
 }
