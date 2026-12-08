@@ -10,6 +10,7 @@ import {
   KeyRound,
   Sparkles,
   ChevronRight,
+  ChevronDown,
   Gamepad2,
   ImagePlus,
   Trash2,
@@ -41,6 +42,11 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
   const [usernamePasswordOpen, setUsernamePasswordOpen] = useState(false);
   const [usernamePassword, setUsernamePassword] = useState("");
   const [usernamePasswordError, setUsernamePasswordError] = useState("");
+  const [appearanceSectionsOpen, setAppearanceSectionsOpen] = useState({
+    colors: true,
+    effects: false,
+    layout: false,
+  });
   const { api } = useEconomy();
 
   function openAvatarLightbox(src: string) {
@@ -223,7 +229,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
           >
             <ProfileAura decoration={decoration} />
-            <label className={`chip chip-glass profile-cover-button ${busy ? "is-disabled" : ""}`}>
+            <label className={`chip chip-glass profile-cover-button ${busy ? "is-disabled" : ""}`} style={{ position: "absolute", inset: "auto 12px 12px auto" }}>
               <ImagePlus size={15} />
               {profile.banner_url ? "Change banner" : "Add banner"}
               <input
@@ -351,54 +357,84 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
               <span className="tile tile-purple"><Sparkles size={17} /></span>
               <div><b>Make it yours</b><small>Free-form colors, layout, decoration effects and shape. Preview updates instantly.</small></div>
             </div>
-            <div className="profile-editor-color-grid">
-              {([
-                ["background", "Base color"],
-                ["gradient", "Gradient color"],
-                ["accent", "Highlight color"],
-              ] as const).map(([key, label]) => (
-                <label className="profile-editor-color" key={key}>
-                  <span>{label}</span>
-                  <div className="profile-color-control">
-                    <i style={{ background: profile.profile_appearance[key] }} />
-                    <input className="text-input" value={profile.profile_appearance[key]} maxLength={7} spellCheck={false} autoCapitalize="none" aria-label={label + " hex color"}
-                      onChange={(event) => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: event.target.value } })}
-                      onBlur={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: /^#[0-9a-f]{6}$/i.test(profile.profile_appearance[key]) ? profile.profile_appearance[key] : key === "background" ? "#172033" : key === "gradient" ? "#35234c" : "#b8a2ff" } })}
-                    />
+            <section className="profile-editor-disclosure">
+              <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.colors}
+                onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, colors: !current.colors }))}>
+                <span><b>Colors & gradients</b><small>Set the profile background and highlight colors</small></span>
+                <ChevronDown className={appearanceSectionsOpen.colors ? "is-open" : ""} size={19} />
+              </button>
+              {appearanceSectionsOpen.colors && (
+                <div className="profile-editor-disclosure-body">
+                  <div className="profile-editor-color-grid">
+                    {([
+                      ["background", "Base color"],
+                      ["gradient", "Gradient color"],
+                      ["accent", "Highlight color"],
+                    ] as const).map(([key, label]) => (
+                      <label className="profile-editor-color" key={key}>
+                        <span>{label}</span>
+                        <div className="profile-color-control">
+                          <i style={{ background: profile.profile_appearance[key] }} />
+                          <input className="text-input" value={profile.profile_appearance[key]} maxLength={7} spellCheck={false} autoCapitalize="none" aria-label={label + " hex color"}
+                            onChange={(event) => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: event.target.value } })}
+                            onBlur={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: /^#[0-9a-f]{6}$/i.test(profile.profile_appearance[key]) ? profile.profile_appearance[key] : key === "background" ? "#172033" : key === "gradient" ? "#35234c" : "#b8a2ff" } })}
+                          />
+                        </div>
+                      </label>
+                    ))}
                   </div>
-                </label>
-              ))}
-            </div>
-            <div className="profile-editor-block">
-              <span className="profile-editor-label">Atmosphere</span>
-              <div className="profile-editor-options" role="group" aria-label="Profile atmosphere">
-                {([
-                  ["none", "Clean"], ["aurora", "Aurora"], ["sparkle", "Starlight"], ["grid", "Tech grid"],
-                ] as const).map(([value, label]) => (
-                  <button key={value} type="button" className={profile.profile_appearance.effect === value ? "profile-editor-option selected" : "profile-editor-option"} aria-pressed={profile.profile_appearance.effect === value}
-                    onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, effect: value } })}
-                  >{label}</button>
-                ))}
-              </div>
-            </div>
-            <div className="profile-editor-block">
-              <span className="profile-editor-label">Profile layout</span>
-              <div className="profile-editor-options" role="group" aria-label="Profile layout">
-                {([
-                  ["classic", "Classic"], ["wide", "Wide"], ["compact", "Compact"],
-                ] as const).map(([value, label]) => (
-                  <button key={value} type="button" className={profile.profile_appearance.layout === value ? "profile-editor-option selected" : "profile-editor-option"} aria-pressed={profile.profile_appearance.layout === value}
-                    onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, layout: value } })}
-                  >{label}</button>
-                ))}
-              </div>
-            </div>
-            <label className="profile-editor-block profile-radius-control">
-              <span className="profile-editor-label">Corner shape <b>{profile.profile_appearance.radius}px</b></span>
-              <input type="range" min={12} max={36} step={1} value={profile.profile_appearance.radius} aria-label="Profile corner radius"
-                onChange={(event) => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, radius: Number(event.target.value) } })}
-              />
-            </label>
+                </div>
+              )}
+            </section>
+            <section className="profile-editor-disclosure">
+              <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.effects}
+                onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, effects: !current.effects }))}>
+                <span><b>Atmosphere effects</b><small>Choose a clean, aurora, starlight or tech-grid finish</small></span>
+                <ChevronDown className={appearanceSectionsOpen.effects ? "is-open" : ""} size={19} />
+              </button>
+              {appearanceSectionsOpen.effects && (
+                <div className="profile-editor-disclosure-body">
+                  <div className="profile-editor-options" role="group" aria-label="Profile atmosphere">
+                    {([
+                      ["none", "Clean"], ["aurora", "Aurora"], ["sparkle", "Starlight"], ["grid", "Tech grid"],
+                    ] as const).map(([value, label]) => (
+                      <button key={value} type="button" className={profile.profile_appearance.effect === value ? "profile-editor-option selected" : "profile-editor-option"} aria-pressed={profile.profile_appearance.effect === value}
+                        onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, effect: value } })}
+                      >{label}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+            <section className="profile-editor-disclosure">
+              <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.layout}
+                onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, layout: !current.layout }))}>
+                <span><b>Layout & shape</b><small>Choose the profile layout and adjust corner rounding</small></span>
+                <ChevronDown className={appearanceSectionsOpen.layout ? "is-open" : ""} size={19} />
+              </button>
+              {appearanceSectionsOpen.layout && (
+                <div className="profile-editor-disclosure-body">
+                  <div className="profile-editor-block">
+                    <span className="profile-editor-label">Profile layout</span>
+                    <div className="profile-editor-options" role="group" aria-label="Profile layout">
+                      {([
+                        ["classic", "Classic"], ["wide", "Wide"], ["compact", "Compact"],
+                      ] as const).map(([value, label]) => (
+                        <button key={value} type="button" className={profile.profile_appearance.layout === value ? "profile-editor-option selected" : "profile-editor-option"} aria-pressed={profile.profile_appearance.layout === value}
+                          onClick={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, layout: value } })}
+                        >{label}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="profile-editor-block profile-radius-control">
+                    <span className="profile-editor-label">Corner shape <b>{profile.profile_appearance.radius}px</b></span>
+                    <input type="range" min={12} max={36} step={1} value={profile.profile_appearance.radius} aria-label="Profile corner radius"
+                      onChange={(event) => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, radius: Number(event.target.value) } })}
+                    />
+                  </label>
+                </div>
+              )}
+            </section>
             <p className="profile-editor-safety">MIZAKI accepts safe color values and built-in effects only. Custom scripts, HTML, and SVG uploads are not allowed.</p>
           </section>
 
