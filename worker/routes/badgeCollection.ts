@@ -249,7 +249,9 @@ export async function scanRobloxBadges(request: Request, env: Env): Promise<Resp
   if (!pendingResponse.ok) throw new HttpError(500, "Could not load badges waiting for details.");
   const pending = (await pendingResponse.json()) as { badge_id: number; awarded_at: string | null }[];
 
-  const details = await Promise.all(pending.map(async (row) => {
+  // Leave room for thumbnail lookups, the pending check, and the scan-state write.
+  const detailRows = pending.slice(0, Math.max(0, Math.min(DETAIL_BATCH_SIZE, remaining(budget) - 6)));
+  const details = await Promise.all(detailRows.map(async (row) => {
     try {
       spend(budget);
       const response = await fetch(`https://badges.roblox.com/v1/badges/${row.badge_id}`, {
