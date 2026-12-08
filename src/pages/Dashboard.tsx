@@ -11,7 +11,6 @@ type Stats = {
   servers: number | null;
   achievements: number | null;
   robloxName: string | null | undefined;
-  username: string | null;
 };
 
 function greeting(date: Date): string {
@@ -26,7 +25,7 @@ export function Dashboard({ session }: { session: AppSession }) {
   const now = new Date();
   const [username, setUsername] = useState<string | null>(session.demo ? "player" : null);
   const caption = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(now);
-  const [stats, setStats] = useState<Stats>({ servers: null, achievements: null, robloxName: undefined, username: null });
+  const [stats, setStats] = useState<Stats>({ servers: null, achievements: null, robloxName: undefined });
   const { status: economy, wallet } = useEconomy();
   const showRozaki = economy === "ready" && wallet !== null;
 
@@ -50,10 +49,6 @@ export function Dashboard({ session }: { session: AppSession }) {
           profile.status === "fulfilled" && !profile.value.error
             ? ((profile.value.data as { roblox_username?: string | null } | null)?.roblox_username ?? null)
             : undefined,
-        username:
-          profile.status === "fulfilled" && !profile.value.error
-            ? ((profile.value.data as { username?: string | null } | null)?.username ?? null)
-            : null,
       });
       setUsername(
         profile.status === "fulfilled" && !profile.value.error
