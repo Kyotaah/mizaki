@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Award, BadgeCheck, CalendarDays, ExternalLink, Gamepad2, Users } from "lucide-react";
+import { BadgeCheck, ExternalLink, Gamepad2 } from "lucide-react";
 import { Sheet } from "./Sheet";
 import { RobloxActivityCard, type RobloxActivity } from "./RobloxActivityCard";
 
