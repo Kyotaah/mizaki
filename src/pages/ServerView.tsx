@@ -8,7 +8,7 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
 } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowUp, ArrowDown, ChevronDown, ChevronLeft, Copy, Hash, Lock, Pencil, Plus, Reply, Settings as SettingsIcon, SmilePlus, Trash2, UserMinus, Users, X } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { hasSupabaseConfig } from "../lib/supabase";
@@ -47,7 +47,6 @@ import {
   type ServerRow,
 } from "../lib/chat";
 import { Avatar } from "../components/Avatar";
-import { ServerSettings } from "../components/ServerSettings";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { MenuSelect } from "../components/MenuSelect";
 import { EmojiPicker } from "../components/EmojiPicker";
@@ -81,6 +80,7 @@ function mergeMessages(current: MessageRow[], incoming: MessageRow[]): MessageRo
 export function ServerView({ session }: { session: AppSession }) {
   const { serverId = "", channelId } = useParams<{ serverId: string; channelId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const me = session.user.id;
 
   const [servers, setServers] = useState<ServerRow[] | null>(null);
@@ -111,7 +111,6 @@ export function ServerView({ session }: { session: AppSession }) {
   const [navOpen, setNavOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [panelsScrimMounted, setPanelsScrimMounted] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
   const [showJump, setShowJump] = useState(false);
 
@@ -196,7 +195,6 @@ export function ServerView({ session }: { session: AppSession }) {
     setExpandedMember(null);
     setNavOpen(false);
     setMembersOpen(false);
-    setSettingsOpen(false);
     if (inServer) void loadServerData();
   }, [serverId, inServer, loadServerData]);
 
@@ -640,7 +638,7 @@ export function ServerView({ session }: { session: AppSession }) {
         <div className="channel-list">
           <header className="channel-list-head">
             <h2 title={server.name}>{server.name}</h2>
-            <button className="icon-button" onClick={() => setSettingsOpen(true)} aria-label="Server settings">
+            <button className="icon-button" onClick={() => navigate(`/servers/${server.id}/settings`, { state: { returnTo: location.pathname } })} aria-label="Server settings">
               <SettingsIcon size={17} />
             </button>
           </header>
@@ -663,7 +661,7 @@ export function ServerView({ session }: { session: AppSession }) {
           </ul>
 
           {can("can_manage_channels") && (
-            <button className="channel-add" onClick={() => setSettingsOpen(true)}>
+            <button className="channel-add" onClick={() => navigate(`/servers/${server.id}/settings?section=channels`, { state: { returnTo: location.pathname } })}>
               <Plus size={16} /> Add channel
             </button>
           )}
@@ -1061,30 +1059,7 @@ export function ServerView({ session }: { session: AppSession }) {
         />
       )}
 
-      {settingsOpen && (
-        <ServerSettings
-          server={server}
-          channels={channels ?? []}
-          roles={roles}
-          meId={me}
-          isOwner={isOwner}
-          myRolePosition={myPosition}
-          canManageServer={can("can_manage_server")}
-          canManageChannels={can("can_manage_channels")}
-          canManageRoles={can("can_manage_roles")}
-          grantablePermissions={grantablePermissions}
-          onClose={() => setSettingsOpen(false)}
-          onServerUpdated={(updated) =>
-            setServers((current) => (current ?? []).map((item) => (item.id === updated.id ? updated : item)))
-          }
-          onChannelsChanged={() => void loadServerData()}
-          onRolesChanged={() => void loadServerData()}
-          onLeft={() => {
-            setSettingsOpen(false);
-            void refreshServers().then(() => navigate("/servers"));
-          }}
-        />
-      )}
+
     </div>
   );
 }
