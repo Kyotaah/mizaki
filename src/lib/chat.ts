@@ -185,7 +185,8 @@ export async function uploadChatAttachments(
 export async function removeChatAttachments(attachments: ChatAttachment[]): Promise<void> {
   if (!supabase || attachments.length === 0) return;
   const paths = attachments.map((attachment) => attachment.path);
-  await supabase.storage.from("chat-media").remove(paths);
+  const { error } = await supabase.storage.from("chat-media").remove(paths);
+  if (error) throw error;
 }
 
 export function clipboardChatFiles(data: DataTransfer): File[] {
@@ -443,8 +444,21 @@ export async function editMessage(id: number, content: string): Promise<MessageR
 }
 
 export async function deleteMessage(id: number): Promise<void> {
-  const { error } = await client().from("messages").delete().eq("id", id);
+  const db = client();
+  const { data: row, error: readError } = await db
+    .from("messages")
+    .select("attachments")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) throw readError;
+
+  const attachments = ((row as { attachments?: ChatAttachment[] } | null)?.attachments ?? []);
+  const { error } = await db.from("messages").delete().eq("id", id);
   if (error) throw error;
+
+  // The sender can remove their own private uploads. A moderator deleting another
+  // member's message may not own those objects; that cleanup is intentionally best-effort.
+  if (attachments.length) await removeChatAttachments(attachments).catch(() => undefined);
 }
 
 export async function loadReactions(serverId: string): Promise<ReactionRow[]> {
@@ -799,8 +813,19 @@ export async function editDMMessage(id: number, content: string): Promise<DMMess
 
 /** Deletes a private message. RLS verifies authorship and conversation membership. */
 export async function deleteDMMessage(id: number): Promise<void> {
-  const { error } = await client().from("dm_messages").delete().eq("id", id);
+  const db = client();
+  const { data: row, error: readError } = await db
+    .from("dm_messages")
+    .select("attachments")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) throw readError;
+
+  const attachments = ((row as { attachments?: ChatAttachment[] } | null)?.attachments ?? []);
+  const { error } = await db.from("dm_messages").delete().eq("id", id);
   if (error) throw error;
+
+  if (attachments.length) await removeChatAttachments(attachments).catch(() => undefined);
 }
 
 /** Loads reactions visible to members of the specified private conversation. */
