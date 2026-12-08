@@ -375,3 +375,41 @@
   .game-folder-card { gap: 8px; padding: 9px; }
   .game-folder-card .badge-art { width: 40px; height: 40px; }
 }
+
+
+/* ---------- Full Roblox badge collection scan ---------- */
+
+.shelf-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.badge-scan-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.badge-scan-status [role="alert"] { width: 100%; color: var(--danger, #c65353); }
+.badge-scan-status button { flex: none; }
+.shelf-more:disabled { opacity: 0.55; cursor: progress; }
+
+@media (max-width: 380px) {
+  .shelf-head { align-items: flex-start; }
+  .shelf-actions { gap: 6px; }
+  .badge-scan-status { align-items: flex-start; }
+}
