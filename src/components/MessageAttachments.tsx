@@ -24,13 +24,18 @@ function iconFor(attachment: ChatAttachment) {
 }
 
 export function MessageAttachments({ attachments = [] }: Props) {
-  const pathsKey = useMemo(() => attachments.map((item) => item.path).join("|"), [attachments]);
+  const items = attachments ?? [];
+  const pathsKey = useMemo(() => items.map((item) => item.path).join("|"), [items]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [selectedImagePath, setSelectedImagePath] = useState<string | null>(null);
+  const imageAttachments = items.filter((item) => isImage(item));
+  const selectedIndex = imageAttachments.findIndex((item) => item.path === selectedImagePath);
+  const selectedImage = selectedIndex >= 0 ? imageAttachments[selectedIndex] : undefined;
+  const selectedUrl = selectedImage ? urls[selectedImage.path] : undefined;
 
   useEffect(() => {
     let cancelled = false;
-    const paths = attachments.map((item) => item.path);
+    const paths = items.map((item) => item.path);
     if (!supabase || paths.length === 0) {
       setUrls({});
       return;
@@ -54,13 +59,6 @@ export function MessageAttachments({ attachments = [] }: Props) {
     return () => { cancelled = true; };
   }, [pathsKey]);
 
-  if (attachments.length === 0) return null;
-
-  const imageAttachments = attachments.filter((item) => isImage(item));
-  const selectedIndex = imageAttachments.findIndex((item) => item.path === selectedImagePath);
-  const selectedImage = selectedIndex >= 0 ? imageAttachments[selectedIndex] : undefined;
-  const selectedUrl = selectedImage ? urls[selectedImage.path] : undefined;
-
   useEffect(() => {
     if (!selectedImagePath) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -77,6 +75,8 @@ export function MessageAttachments({ attachments = [] }: Props) {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [selectedImagePath, selectedIndex, pathsKey]);
+
+  if (items.length === 0) return null;
 
   return (
     <>
@@ -101,7 +101,7 @@ export function MessageAttachments({ attachments = [] }: Props) {
           </div>
         )}
 
-        {attachments.filter((item) => !isImage(item)).map((attachment) => {
+        {items.filter((item) => !isImage(item)).map((attachment) => {
           const url = urls[attachment.path];
           if (attachment.mimeType.startsWith("video/")) {
             return (
