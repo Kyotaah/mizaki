@@ -205,7 +205,8 @@ export function Settings({ session }: { session: AppSession }) {
   }, [session.demo, session.user.id]);
 
   useEffect(() => {
-    if (selected !== "connections" || session.demo || !supabase) return;
+    const client = supabase;
+    if (selected !== "connections" || session.demo || !client) return;
     let alive = true;
     void (async () => {
       try {
@@ -245,7 +246,7 @@ export function Settings({ session }: { session: AppSession }) {
       }
       busy = true;
       try {
-        const { data } = await supabase.auth.getSession();
+        const { data } = await client.auth.getSession();
         const token = data.session?.access_token;
         if (!token) return;
         const response = await fetch("/api/mochy/settings", { headers: { Authorization: `Bearer ${token}` } });
