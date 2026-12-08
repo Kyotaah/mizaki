@@ -143,3 +143,11 @@
     font-size: 12px;
   }
 }
+
+.mochy-now-playing-icon img {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  object-fit: cover;
+}
