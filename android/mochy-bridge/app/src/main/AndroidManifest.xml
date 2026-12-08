@@ -7,8 +7,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>
-        <package android:name="com.mochy.mochymusic" />
-        <package android:name="com.mochy.mochymusic.debug" />
+        <package android:name="com.mochyy.mochymusic" />
+        <package android:name="com.mochyy.mochymusic.debug" />
     </queries>
 
     <application
