@@ -90,7 +90,7 @@ begin
       raise exception 'Attachment filename is not valid.' using errcode = '22023';
     end if;
 
-    if v_mime not in (
+    if v_mime is null or v_mime not in (
       'image/jpeg', 'image/png', 'image/webp', 'image/gif',
       'video/mp4', 'video/webm', 'video/quicktime',
       'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/wav', 'audio/webm',
