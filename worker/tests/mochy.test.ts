@@ -91,7 +91,7 @@ beforeEach(() => {
       }
       if (method === "PATCH") {
         const row = pairings.find((item) => item.code_hash === eq("code_hash") &&
-          item.consumed_at === null && new Date(item.expires_at) > new Date(decodeURIComponent(url.searchParams.get("expires_at")?.replace(/^gt\./, "") ?? "")));
+          item.consumed_at === null && new Date(item.expires_at).getTime() > Date.now());
         if (!row) return reply([]);
         row.consumed_at = String(body.consumed_at);
         return reply([{ user_id: row.user_id }]);
@@ -165,7 +165,7 @@ describe("Mochy Rich Presence pairing and publishing", () => {
       SUPABASE_URL,
       SUPABASE_SECRET_KEY: "service-secret",
     }, ctx);
-    assert.equal(exchange.status, 200);
+    assert.equal(exchange.status, 200, await exchange.clone().text());
     const exchanged = await exchange.json() as { bridgeToken: string; success: boolean };
     assert.equal(exchanged.success, true);
     assert.ok(exchanged.bridgeToken.length >= 40);
@@ -198,6 +198,7 @@ describe("Mochy Rich Presence pairing and publishing", () => {
       SUPABASE_URL,
       SUPABASE_SECRET_KEY: "service-secret",
     }, ctx);
+    assert.equal(exchange.status, 200, await exchange.clone().text());
     const { bridgeToken } = await exchange.json() as { bridgeToken: string };
 
     const payload = {
