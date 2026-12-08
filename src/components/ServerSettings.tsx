@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, ChevronRight, ClipboardList, Copy, Hash, Link2, Lock, LogOut, Pencil, Plus, RefreshCw, Settings2, Shield, ShieldCheck, Trash2, Users } from "lucide-react";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -55,6 +55,15 @@ function draftFromRole(role: RoleRow): RoleDraft {
     can_manage_server: role.can_manage_server,
   };
 }
+
+type SettingSection = {
+  id: string;
+  label: string;
+  description: string;
+  icon: ReactNode;
+  disabled?: boolean;
+  upcoming?: boolean;
+};
 
 type Props = {
   server: ServerRow;
@@ -288,7 +297,7 @@ export function ServerSettings({
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileNavOpen, setMobileNavOpen] = useState(() => !searchParams.has("section"));
-  const sectionOptions = [
+  const sectionOptions: SettingSection[] = [
     { id: "overview", label: "Overview", description: "Server identity and general settings", icon: <Settings2 size={17} /> },
     { id: "channels", label: "Channels", description: "Organize text channels", icon: <Hash size={17} />, disabled: !canManageChannels },
     { id: "roles", label: "Roles & Permissions", description: "Manage member roles and access", icon: <Shield size={17} />, disabled: !canManageRoles },
