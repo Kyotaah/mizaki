@@ -676,8 +676,22 @@
   .settings-hub-layout:not(.has-selection) .settings-nav-item + .settings-nav-item {
     border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
   }
+  /* The mobile category list is a chooser, not an already-open section.
+     Do not make the default Account info row look hovered/selected before a tap. */
   .settings-hub-layout:not(.has-selection) .settings-nav-item.active {
-    background: var(--tint-soft);
+    background: transparent;
+    border-color: transparent;
+    color: inherit;
+    box-shadow: none;
+  }
+  .settings-hub-layout:not(.has-selection) .settings-nav-item.active .settings-nav-icon {
+    background: color-mix(in srgb, var(--fill) 78%, transparent);
+    color: var(--muted);
+    transform: none;
+  }
+  .settings-hub-layout:not(.has-selection) .settings-nav-item.active > svg:last-child {
+    animation: none;
+    opacity: 0;
   }
   .settings-hub-layout.has-selection .settings-panel {
     display: block;
