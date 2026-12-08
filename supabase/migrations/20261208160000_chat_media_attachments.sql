@@ -196,6 +196,25 @@ create policy "MIZAKI chat media upload own"
   with check (
     bucket_id = 'chat-media'
     and (storage.foldername(name))[1] = auth.uid()::text
+    and (
+      (
+        (storage.foldername(name))[2] = 'servers'
+        and exists (
+          select 1 from public.servers s
+          where s.id::text = (storage.foldername(name))[3]
+            and public.is_server_member(s.id)
+        )
+      )
+      or
+      (
+        (storage.foldername(name))[2] = 'dms'
+        and exists (
+          select 1 from public.dm_conversations c
+          where c.id::text = (storage.foldername(name))[3]
+            and public.is_dm_participant(c.id)
+        )
+      )
+    )
   );
 
 drop policy if exists "MIZAKI chat media read own or shared" on storage.objects;
