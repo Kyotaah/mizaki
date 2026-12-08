@@ -85,27 +85,17 @@ export type BadgeCollectionSnapshot = {
   scan: BadgeScanProgress | null;
 };
 
-/** Reads every saved badge in bounded pages so large collections do not hit PostgREST's row cap. */
-export async function readBadgeCollection(userId: string): Promise<BadgeCollectionSnapshot> {
+/**
+ * Streams the saved collection in small pages. The first page is emitted immediately so the
+ * gallery can paint while older pages continue loading in the background.
+ */
+export async function readBadgeCollection(
+  userId: string,
+  onPage?: (snapshot: BadgeCollectionSnapshot) => void
+): Promise<BadgeCollectionSnapshot> {
   if (!supabase) return { badges: [], scan: null };
 
   try {
-    const badges: GameBadge[] = [];
-    const pageSize = 500;
-    for (let offset = 0; ; offset += pageSize) {
-      const { data, error } = await supabase
-        .from("roblox_game_badges")
-        .select("badge_id,awarded_at,name,description,icon_url,universe_id,game_name,place_id,game_icon_url,win_rate_percentage")
-        .eq("user_id", userId)
-        .in("detail_status", ["ready", "unavailable"])
-        .order("awarded_at", { ascending: false, nullsFirst: false })
-        .range(offset, offset + pageSize - 1);
-      if (error) return { badges: [], scan: null };
-      const rows = (data ?? []) as unknown as BadgeCollectionRow[];
-      badges.push(...rows.map(mapBadgeRow));
-      if (rows.length < pageSize) break;
-    }
-
     const { data: scanData, error: scanError } = await supabase
       .from("roblox_badge_scans")
       .select("inventory_complete,details_complete,scanned_count")
@@ -120,6 +110,29 @@ export async function readBadgeCollection(userId: string): Promise<BadgeCollecti
           scannedCount: Number(scanData.scanned_count) || 0,
         }
       : null;
+
+    const badges: GameBadge[] = [];
+    const pageSize = 100;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase
+        .from("roblox_game_badges")
+        .select("badge_id,awarded_at,name,description,icon_url,universe_id,game_name,place_id,game_icon_url,win_rate_percentage")
+        .eq("user_id", userId)
+        .in("detail_status", ["ready", "unavailable"])
+        .order("awarded_at", { ascending: false, nullsFirst: false })
+        .order("badge_id", { ascending: true })
+        .range(offset, offset + pageSize - 1);
+
+      if (error) {
+        if (offset === 0) return { badges: [], scan };
+        break;
+      }
+
+      const rows = (data ?? []) as unknown as BadgeCollectionRow[];
+      badges.push(...rows.map(mapBadgeRow));
+      onPage?.({ badges: [...badges], scan });
+      if (rows.length < pageSize) break;
+    }
 
     return { badges, scan };
   } catch {
@@ -319,31 +332,48 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
     let cancelled = false;
     setLoading(true);
 
-    Promise.all([readShowcase(userId), readBadgeCollection(userId)]).then(async ([copy, collection]) => {
-      if (cancelled) return;
+    // Load the saved profile summary independently from the badge pages.
+    const copyPromise = readShowcase(userId).then(async (copy) => {
+      if (cancelled) return copy;
       setSaved(copy);
+      setLoading(false);
+
+      const age = copy.fetchedAt ? Date.now() - Date.parse(copy.fetchedAt) : Infinity;
+      if (age >= STALE_MS) {
+        // Quietly top it up. Do not delay the cached profile while Roblox is being queried.
+        void requestShowcaseRefresh(userId)
+          .then((result) => {
+            if (!cancelled && result.showcase) setSaved({ showcase: result.showcase, fetchedAt: result.fetchedAt });
+          })
+          .catch(() => {
+            /* The saved copy, if any, stays on screen. */
+          });
+      }
+      return copy;
+    });
+
+    // The first page is displayed as soon as it arrives; later pages stream in behind it.
+    const collectionPromise = readBadgeCollection(userId, (snapshot) => {
+      if (cancelled) return;
+      setGameBadges(snapshot.badges);
+      setBadgeScan(snapshot.scan);
+    });
+
+    Promise.all([copyPromise, collectionPromise]).then(async ([, collection]) => {
+      if (cancelled) return;
       setGameBadges(collection.badges);
       setBadgeScan(collection.scan);
-      setLoading(false);
 
       // Only the linked profile owner can start/resume a scan. Visitors read the public saved copy.
       const { data: { session } } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+      if (cancelled) return;
       const ownsProfile = session?.user.id === userId;
       setCanScanBadges(ownsProfile);
-      if (!cancelled && ownsProfile && !collection.scan?.complete) {
+      if (ownsProfile && !collection.scan?.complete) {
         void scanBadges(2);
       }
-
-      const age = copy.fetchedAt ? Date.now() - Date.parse(copy.fetchedAt) : Infinity;
-      if (age < STALE_MS) return;
-
-      // Quietly top it up. Signed-out visitors and any failure just keep the copy they have.
-      try {
-        const result = await requestShowcaseRefresh(userId);
-        if (!cancelled && result.showcase) setSaved({ showcase: result.showcase, fetchedAt: result.fetchedAt });
-      } catch {
-        /* The saved copy, if any, stays on screen. */
-      }
+    }).catch(() => {
+      if (!cancelled) setLoading(false);
     });
 
     return () => {
