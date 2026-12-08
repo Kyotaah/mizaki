@@ -54,7 +54,7 @@ function ShellFrame({ session }: { session: AppSession }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   // Inside a server the page uses the whole screen, like a chat app.
-  const inChat = /^\/servers\/[^/]+/.test(pathname);
+  const inChat = /^\/servers\/[^/]+/.test(pathname) && !/^\/servers\/[^/]+\/settings(?:\/|$)/.test(pathname);
   const name = accountUsername;
   const initial = name.slice(0, 1).toUpperCase();
   const role = session.demo ? "Preview account" : "MIZAKI member";
