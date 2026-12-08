@@ -80,6 +80,7 @@ export function Messages({ session }: { session: AppSession }) {
     }
     let cancelled = false;
     setReplyTarget(null);
+    setPendingFiles([]);
     setEditingId(null);
     setDeleteTarget(null);
     setReactionPickerMessageId(null);
