@@ -95,6 +95,8 @@ export async function readBadgeCollection(
 ): Promise<BadgeCollectionSnapshot> {
   if (!supabase) return { badges: [], scan: null };
 
+  const badges: GameBadge[] = [];
+  let scan: BadgeScanProgress | null = null;
   try {
     const { data: scanData, error: scanError } = await supabase
       .from("roblox_badge_scans")
@@ -102,7 +104,7 @@ export async function readBadgeCollection(
       .eq("user_id", userId)
       .maybeSingle();
 
-    const scan = !scanError && scanData
+    scan = !scanError && scanData
       ? {
           inventoryComplete: scanData.inventory_complete === true,
           detailsComplete: scanData.details_complete === true,
@@ -111,7 +113,6 @@ export async function readBadgeCollection(
         }
       : null;
 
-    const badges: GameBadge[] = [];
     const pageSize = 100;
     for (let offset = 0; ; offset += pageSize) {
       const { data, error } = await supabase
@@ -136,7 +137,7 @@ export async function readBadgeCollection(
 
     return { badges, scan };
   } catch {
-    return { badges: [], scan: null };
+    return { badges, scan };
   }
 }
 
