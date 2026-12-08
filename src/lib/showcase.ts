@@ -223,6 +223,8 @@ export type ShowcaseState = {
   gameBadges: GameBadge[];
   badgeScan: BadgeScanProgress | null;
   scanningBadges: boolean;
+  canScanBadges: boolean;
+  badgeScanError: string | null;
   scanBadges: () => Promise<void>;
   /** True until the first read finishes. */
   loading: boolean;
@@ -242,6 +244,8 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
   const [gameBadges, setGameBadges] = useState<GameBadge[]>([]);
   const [badgeScan, setBadgeScan] = useState<BadgeScanProgress | null>(null);
   const [scanningBadges, setScanningBadges] = useState(false);
+  const [canScanBadges, setCanScanBadges] = useState(false);
+  const [badgeScanError, setBadgeScanError] = useState<string | null>(null);
   const scanBusy = useRef(false);
   const alive = useRef(true);
 
@@ -256,6 +260,7 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
     if (!userId || scanBusy.current) return;
     scanBusy.current = true;
     setScanningBadges(true);
+    setBadgeScanError(null);
     try {
       for (let index = 0; index < batches; index += 1) {
         const result = await requestBadgeScan();
@@ -279,6 +284,8 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
         }
         if (result.complete) break;
       }
+    } catch (error) {
+      if (alive.current) setBadgeScanError(error instanceof Error ? error.message : "Roblox badge scan could not continue.");
     } finally {
       scanBusy.current = false;
       if (alive.current) setScanningBadges(false);
@@ -302,6 +309,8 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
       setSaved({ showcase: null, fetchedAt: null });
       setGameBadges([]);
       setBadgeScan(null);
+      setCanScanBadges(false);
+      setBadgeScanError(null);
       setLoading(false);
       return;
     }
@@ -318,7 +327,9 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
 
       // Only the linked profile owner can start/resume a scan. Visitors read the public saved copy.
       const { data: { session } } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
-      if (!cancelled && session?.user.id === userId && !collection.scan?.complete) {
+      const ownsProfile = session?.user.id === userId;
+      setCanScanBadges(ownsProfile);
+      if (!cancelled && ownsProfile && !collection.scan?.complete) {
         void scanBadges(2);
       }
 
@@ -339,7 +350,7 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
     };
   }, [userId, robloxUserId, scanBadges]);
 
-  return { showcase: saved.showcase, fetchedAt: saved.fetchedAt, gameBadges, badgeScan, scanningBadges, scanBadges: () => scanBadges(8), loading, refreshing, refresh };
+  return { showcase: saved.showcase, fetchedAt: saved.fetchedAt, gameBadges, badgeScan, scanningBadges, canScanBadges, badgeScanError, scanBadges: () => scanBadges(8), loading, refreshing, refresh };
 }
 
 const stamp = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
