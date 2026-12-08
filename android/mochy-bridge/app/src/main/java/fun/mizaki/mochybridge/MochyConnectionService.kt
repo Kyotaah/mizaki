@@ -1,4 +1,4 @@
-package fun.mizaki.mochybridge
+package com.mizaki.mochybridge
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -344,9 +344,9 @@ class MochyConnectionService : Service() {
     }
 
     companion object {
-        const val ACTION_START = "fun.mizaki.mochybridge.action.START"
-        const val ACTION_STOP = "fun.mizaki.mochybridge.action.STOP"
-        const val ACTION_STATE_CHANGED = "fun.mizaki.mochybridge.action.STATE_CHANGED"
+        const val ACTION_START = "com.mizaki.mochybridge.action.START"
+        const val ACTION_STOP = "com.mizaki.mochybridge.action.STOP"
+        const val ACTION_STATE_CHANGED = "com.mizaki.mochybridge.action.STATE_CHANGED"
 
         const val PREFS_NAME = "mochy_bridge_state"
         const val KEY_ENABLED = "enabled"
