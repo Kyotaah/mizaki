@@ -473,7 +473,7 @@ export function Messages({ session }: { session: AppSession }) {
                   <div className="message-reply-composer">
                     <div className="message-reply-composer-copy">
                       <strong>Replying to {replyTarget.author_id === me ? "yourself" : active.person.display_name || active.person.username}</strong>
-                      <span>{replyTarget.content}</span>
+                      <span>{replyTarget.content || (replyTarget.attachments?.length ? "Attachment" : "")}</span>
                     </div>
                     <button type="button" aria-label="Cancel reply" onClick={() => setReplyTarget(null)}><X size={16} /></button>
                   </div>
