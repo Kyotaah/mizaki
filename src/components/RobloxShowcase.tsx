@@ -110,7 +110,7 @@ function winRateLabel(value: number | null): string {
 }
 
 function WinRate({ value }: { value: number | null }) {
-  return <span className="badge-tier">{winRateLabel(value)}</span>;
+  return <span className="badge-rate-chip">{winRateLabel(value)}</span>;
 }
 
 function subtitle(badge: GameBadge): string {
