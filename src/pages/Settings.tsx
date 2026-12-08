@@ -16,7 +16,7 @@ import { syncThemeColor } from "../lib/theme";
 type Theme = "dark" | "midnight" | "amoled" | "light";
 type Section =
   | "account" | "profile" | "appearance" | "notifications" | "privacy"
-  | "chat" | "voice" | "accessibility" | "devices" | "storage" | "language";
+  | "chat" | "voice" | "accessibility" | "devices" | "storage" | "language" | "moderation";
 
 const sections: { id: Section; label: string; description: string; icon: typeof Palette }[] = [
   { id: "account", label: "Account info", description: "Email, password and account security", icon: ShieldCheck },
@@ -30,6 +30,7 @@ const sections: { id: Section; label: string; description: string; icon: typeof 
   { id: "devices", label: "Devices & sessions", description: "Manage your signed-in sessions", icon: MonitorSmartphone },
   { id: "storage", label: "Storage & data", description: "Data saver and local preferences", icon: Database },
   { id: "language", label: "Language & region", description: "Language and regional display", icon: Globe },
+  { id: "moderation", label: "Media review", description: "Owner/Admin profile media moderation", icon: ShieldCheck },
 ];
 
 const themes: { id: Theme; name: string }[] = [
@@ -46,6 +47,16 @@ const accents = [
   { name: "Pink", value: "#f19ac7" },
   { name: "Orange", value: "#f0ad76" },
 ];
+
+type PendingMediaReview = {
+  id: string;
+  user_id: string;
+  media_type: "avatar" | "banner";
+  mime_type: string;
+  size_bytes: number;
+  created_at: string;
+  previewUrl: string | null;
+};
 
 type Preferences = {
   dmNotifications: boolean;
@@ -131,7 +142,7 @@ export function Settings({ session }: { session: AppSession }) {
   const selected = (sections.some((item) => item.id === searchParams.get("section"))
     ? searchParams.get("section")
     : "account") as Section;
-  const activeSection = sections.find((item) => item.id === selected) ?? sections[0];
+  const activeSection = sections.find((item) => item.id === selected && (item.id !== "moderation" || isAdmin)) ?? sections[0];
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = read("mizaki-theme");
     return themes.some((item) => item.id === saved) ? saved as Theme : "dark";
@@ -154,6 +165,71 @@ export function Settings({ session }: { session: AppSession }) {
   const [sessionsNotice, setSessionsNotice] = useState("");
   const [storageSheet, setStorageSheet] = useState(false);
   const [language, setLanguage] = useState(() => read("mizaki-language") || "en");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [pendingMedia, setPendingMedia] = useState<PendingMediaReview[]>([]);
+  const [mediaReviewError, setMediaReviewError] = useState("");
+  const [mediaReviewBusy, setMediaReviewBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (session.demo || !supabase) {
+      setIsAdmin(false);
+      return;
+    }
+    let alive = true;
+    void supabase.auth.getSession().then(async ({ data }) => {
+      const token = data.session?.access_token;
+      if (!token) return;
+      try {
+        const response = await fetch("/api/admin/me", { headers: { Authorization: `Bearer ${token}` } });
+        const result = await response.json() as { authorized?: boolean };
+        if (alive) setIsAdmin(Boolean(response.ok && result.authorized));
+      } catch {
+        if (alive) setIsAdmin(false);
+      }
+    });
+    return () => { alive = false; };
+  }, [session.demo, session.user.id]);
+
+  useEffect(() => {
+    if (selected !== "moderation" || !isAdmin || !supabase) return;
+    let alive = true;
+    void supabase.auth.getSession().then(async ({ data }) => {
+      const token = data.session?.access_token;
+      if (!token) return;
+      try {
+        const response = await fetch("/api/admin/profile-media-reviews", { headers: { Authorization: `Bearer ${token}` } });
+        const result = await response.json() as { items?: PendingMediaReview[]; error?: string };
+        if (!response.ok) throw new Error(result.error || "Could not load media reviews.");
+        if (alive) { setPendingMedia(result.items || []); setMediaReviewError(""); }
+      } catch (error) {
+        if (alive) setMediaReviewError(error instanceof Error ? error.message : "Could not load media reviews.");
+      }
+    });
+    return () => { alive = false; };
+  }, [selected, isAdmin]);
+
+  async function decideMediaReview(item: PendingMediaReview, decision: "approve" | "reject") {
+    if (!supabase || mediaReviewBusy) return;
+    setMediaReviewBusy(item.id);
+    setMediaReviewError("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Your admin session expired. Sign in again.");
+      const response = await fetch(`/api/admin/profile-media-reviews/${item.id}/decision`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Could not save the moderation decision.");
+      setPendingMedia((current) => current.filter((entry) => entry.id !== item.id));
+    } catch (error) {
+      setMediaReviewError(error instanceof Error ? error.message : "Could not save the moderation decision.");
+    } finally {
+      setMediaReviewBusy(null);
+    }
+  }
 
   useEffect(() => {
     const root = document.documentElement;
@@ -426,6 +502,33 @@ export function Settings({ session }: { session: AppSession }) {
             </SettingGroup>
           </div>
         );
+      case "moderation":
+        return (
+          <div className="settings-content-stack">
+            <div className="banner"><ShieldCheck size={18} /><p>New avatar and banner uploads remain private until an Owner/Admin checks the image or animated GIF and approves it. This is a human review gate, not an automated image classifier.</p></div>
+            {mediaReviewError && <div className="banner banner-error" role="alert">{mediaReviewError}</div>}
+            {!isAdmin ? (
+              <div className="empty"><b>Owner/Admin access required</b><p>This review queue is available only to MIZAKI moderators.</p></div>
+            ) : pendingMedia.length === 0 ? (
+              <div className="empty"><b>Queue is clear</b><p>There are no profile images waiting for review.</p></div>
+            ) : pendingMedia.map((item) => (
+              <article className="media-review-card" key={item.id}>
+                <div className="media-review-preview">
+                  {item.previewUrl ? <img src={item.previewUrl} alt={item.media_type + " awaiting moderation"} /> : <span>Preview unavailable</span>}
+                </div>
+                <div className="media-review-copy">
+                  <b>{item.media_type === "avatar" ? "Avatar upload" : "Banner upload"}</b>
+                  <small>{item.mime_type} · {(item.size_bytes / 1024 / 1024).toFixed(1)} MB</small>
+                  <small>Member {item.user_id.slice(0, 8)} · {new Date(item.created_at).toLocaleString()}</small>
+                </div>
+                <div className="media-review-actions">
+                  <button type="button" className="btn btn-danger btn-sm" disabled={mediaReviewBusy !== null} onClick={() => void decideMediaReview(item, "reject")}>{mediaReviewBusy === item.id ? "Saving…" : "Reject"}</button>
+                  <button type="button" className="btn btn-primary btn-sm" disabled={mediaReviewBusy !== null || !item.previewUrl} onClick={() => void decideMediaReview(item, "approve")}>Approve</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        );
       case "language":
         return (
           <div className="settings-content-stack">
@@ -453,7 +556,7 @@ export function Settings({ session }: { session: AppSession }) {
       <PageHeader title="Settings" subtitle="Your MIZAKI account, profile and experience — all in one place." />
       <div className="settings-hub-layout">
         <nav className="settings-nav" aria-label="Settings categories">
-          {sections.map((item) => {
+          {sections.filter((item) => item.id !== "moderation" || isAdmin).map((item) => {
             const Icon = item.icon;
             return (
               <button type="button" key={item.id} className={selected === item.id ? "settings-nav-item active" : "settings-nav-item"}
@@ -467,8 +570,8 @@ export function Settings({ session }: { session: AppSession }) {
         </nav>
         <main className="settings-panel">
           <div className="settings-panel-heading">
-            <div><h2>{activeSection.label}</h2><p>{activeSection.description}</p></div>
-            <span className="settings-panel-mark"><activeSection.icon size={21} /></span>
+            <div><h2>{selected === "moderation" && !isAdmin ? "Media review" : activeSection.label}</h2><p>{selected === "moderation" && !isAdmin ? "Moderator permissions are required" : activeSection.description}</p></div>
+            <span className="settings-panel-mark">{(() => { const Icon = selected === "moderation" ? ShieldCheck : activeSection.icon; return <Icon size={21} />; })()}</span>
           </div>
           {renderContent()}
         </main>
