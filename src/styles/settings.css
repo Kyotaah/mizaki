@@ -822,6 +822,22 @@
 :root[data-data-saver="true"] .settings-hub-layout:not(.has-selection) .settings-nav-item {
   animation: none !important;
 }
+/* Full-spectrum touch color wheel and two-axis shade selector. */
+.profile-spectrum-picker { display: grid; gap: 14px; justify-items: center; width: 100%; }
+.profile-spectrum-wheel-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; justify-items: center; gap: clamp(14px, 5vw, 24px); width: min(100%, 360px); }
+.profile-spectrum-wheel { position: relative; width: min(100%, 156px); aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#ff3030, #ffec32, #35d05a, #31d9dc, #3868ff, #c238e8, #ff3030); touch-action: none; cursor: crosshair; box-shadow: 0 5px 18px rgba(0,0,0,.18); }
+.profile-spectrum-wheel::before { content: ""; position: absolute; inset: 15%; border-radius: 50%; background: var(--panel); box-shadow: 0 0 0 1px rgba(255,255,255,.28); }
+.profile-spectrum-wheel-indicator { position: absolute; z-index: 2; top: 50%; left: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid white; border-radius: 50%; box-shadow: 0 1px 5px rgba(0,0,0,.65); pointer-events: none; }
+.profile-spectrum-wheel-center { position: absolute; inset: 29%; display: grid; place-items: center; pointer-events: none; }
+.profile-spectrum-wheel-center span { width: 100%; height: 100%; border: 2px solid rgba(255,255,255,.7); border-radius: 50%; box-shadow: 0 2px 9px rgba(0,0,0,.24); }
+.profile-spectrum-shade { position: relative; width: min(100%, 156px); aspect-ratio: 1; overflow: hidden; border-radius: 16px; background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); touch-action: none; cursor: crosshair; box-shadow: inset 0 0 0 1px rgba(0,0,0,.16), 0 5px 18px rgba(0,0,0,.12); }
+.profile-spectrum-shade-indicator { position: absolute; width: 16px; height: 16px; border: 2px solid white; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 1px 5px rgba(0,0,0,.7); pointer-events: none; }
+.profile-spectrum-wheel:focus-visible, .profile-spectrum-shade:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+@media (max-width: 420px) {
+  .profile-spectrum-wheel-wrap { gap: 12px; }
+  .profile-spectrum-wheel, .profile-spectrum-shade { width: min(100%, 140px); }
+}
+
 /* Visual color pickers: no hex knowledge or browser-native color dialog required. */
 .profile-color-picker-grid { align-items: stretch; }
 .profile-custom-picker { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
