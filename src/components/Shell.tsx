@@ -9,6 +9,7 @@ import { EconomyProvider, formatRozaki, useEconomy } from "../lib/rozaki";
 import { Sheet } from "./Sheet";
 import { WalletPill } from "./WalletPill";
 import { RozakiCoin } from "./decorations";
+import { loadProfile } from "../lib/profile";
 
 type NavItem = {
   to: string;
@@ -48,14 +49,23 @@ export function Shell({ session }: { session: AppSession }) {
 function ShellFrame({ session }: { session: AppSession }) {
   const { status, wallet } = useEconomy();
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountUsername, setAccountUsername] = useState("Player");
   const [nav, setNav] = useState<NavState>({ scrolled: false, collapsed: false, title: "" });
   const navigate = useNavigate();
   const { pathname } = useLocation();
   // Inside a server the page uses the whole screen, like a chat app.
   const inChat = /^\/servers\/[^/]+/.test(pathname);
-  const name = session.user.email?.split("@")[0] || "Player";
+  const name = accountUsername;
   const initial = name.slice(0, 1).toUpperCase();
   const role = session.demo ? "Preview account" : "MIZAKI member";
+
+  useEffect(() => {
+    let alive = true;
+    void loadProfile(session.user.id, session.user.email)
+      .then((profile) => { if (alive) setAccountUsername(profile.username); })
+      .catch(() => { if (alive) setAccountUsername("Player"); });
+    return () => { alive = false; };
+  }, [session.user.id, session.user.email]);
 
   async function handleSignOut() {
     setAccountOpen(false);
