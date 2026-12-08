@@ -296,3 +296,41 @@
   .media-review-preview { width: 104px; height: 104px; }
   .media-review-actions { grid-column: auto; flex-direction: column; }
 }
+
+.settings-page.settings-hub { width: 100%; max-width: 1180px; }
+.profile-radius-control input {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+.profile-radius-control input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--fill-2);
+}
+.profile-radius-control input::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--fill-2);
+}
+.profile-radius-control input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border: 3px solid var(--panel);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent), 0 2px 6px rgba(0,0,0,.2);
+}
+.profile-radius-control input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--panel);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent), 0 2px 6px rgba(0,0,0,.2);
+}
