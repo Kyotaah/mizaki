@@ -233,7 +233,7 @@ describe("mergeShowcase", () => {
   };
 
   it("keeps what Roblox did not answer this time", () => {
-    const merged = mergeShowcase(before, { version: 1, created: null, verified: null, official: null, games: null, lastGame: null });
+    const merged = mergeShowcase(before, { version: 2, created: null, verified: null, official: null, games: null, lastGame: null });
     assert.deepEqual(merged, before);
   });
 
