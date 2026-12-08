@@ -1746,3 +1746,24 @@ button.member-row[aria-expanded="true"] { background: var(--fill); }
 .quick-profile-bio { padding: 0 12px; color: var(--soft); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .quick-profile-actions { display: flex; gap: 8px; padding: 0 12px 8px; }
 .quick-profile-actions > a { flex: 1; justify-content: center; }
+
+
+/* Reset browser button chrome for profile buttons that look like links. */
+button.msg-profile-avatar,
+button.msg-author-link,
+button.member-profile-link,
+button.dm-thread-avatar,
+button.dm-head-profile {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+button.msg-profile-avatar { padding: 0; }
+button.msg-author-link { padding: 0; text-align: left; }
+button.member-profile-link { text-align: left; }
+button.dm-thread-avatar { padding: 0; }
+button.dm-head-profile { padding: 0; text-align: left; }
+.quick-profile-sheet { width: min(430px, calc(100vw - 32px)); max-width: 430px; }
+.quick-profile-preview { --profile-background: var(--panel); --profile-gradient: var(--panel2); }
+.quick-profile-empty { color: var(--muted); font-style: italic; }
