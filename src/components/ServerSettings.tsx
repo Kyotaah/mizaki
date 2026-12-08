@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { Check, Copy, Hash, LogOut, Pencil, Plus, RefreshCw, Shield, Trash2 } from "lucide-react";
-import { Sheet } from "./Sheet";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ArrowLeft, Check, ChevronRight, ClipboardList, Copy, Hash, Link2, Lock, LogOut, Pencil, Plus, RefreshCw, Settings2, Shield, ShieldCheck, Trash2, Users } from "lucide-react";
 import { ConfirmDialog } from "./ConfirmDialog";
 import {
   createChannel,
@@ -55,6 +55,15 @@ function draftFromRole(role: RoleRow): RoleDraft {
     can_manage_server: role.can_manage_server,
   };
 }
+
+type SettingSection = {
+  id: string;
+  label: string;
+  description: string;
+  icon: ReactNode;
+  disabled?: boolean;
+  upcoming?: boolean;
+};
 
 type Props = {
   server: ServerRow;
@@ -286,48 +295,96 @@ export function ServerSettings({
     }
   }
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [mobileNavOpen, setMobileNavOpen] = useState(() => !searchParams.has("section"));
+  const sectionOptions: SettingSection[] = [
+    { id: "overview", label: "Overview", description: "Server identity and general settings", icon: <Settings2 size={17} /> },
+    { id: "channels", label: "Channels", description: "Organize text channels", icon: <Hash size={17} />, disabled: !canManageChannels },
+    { id: "roles", label: "Roles & Permissions", description: "Manage member roles and access", icon: <Shield size={17} />, disabled: !canManageRoles },
+    { id: "invites", label: "Invites", description: "Invite links and access", icon: <Link2 size={17} /> },
+    { id: "members", label: "Members", description: "Member management tools", icon: <Users size={17} />, upcoming: true },
+    { id: "safety", label: "Safety & Moderation", description: "Auto moderation and safety controls", icon: <ShieldCheck size={17} />, upcoming: true },
+    { id: "audit", label: "Audit Log", description: "Review server activity", icon: <ClipboardList size={17} />, upcoming: true },
+  ];
+  const requestedSection = searchParams.get("section") || "overview";
+  const activeSection = sectionOptions.some((item) => item.id === requestedSection && !item.disabled && !item.upcoming)
+    ? requestedSection
+    : "overview";
+  const activeOption = sectionOptions.find((item) => item.id === activeSection)!;
+
+  function chooseSection(id: string) {
+    setSearchParams({ section: id });
+    setMobileNavOpen(false);
+    setError("");
+  }
+
   return (
     <>
-    <Sheet title={`${server.name} settings`} onClose={onClose} className="settings-sheet">
-      {error && (
-        <div className="banner banner-error" role="alert">
-          <div>{error}</div>
-        </div>
-      )}
-      {note && (
-        <div className="banner banner-success" role="status">
-          <div>{note}</div>
-        </div>
-      )}
-
-      <div className="stack">
-        <section aria-labelledby="invite-title">
-          <h3 className="group-title" id="invite-title">Invite people</h3>
-          <div className="group form-group">
-            <label className="form-row" htmlFor="invite-link">
-              <span>Link</span>
-              <input id="invite-link" readOnly value={inviteLink} onFocus={(e) => e.target.select()} />
-              <button type="button" className="btn btn-tinted btn-sm" onClick={() => void copy(inviteLink, "Invite link")}>
-                <Copy size={14} /> Copy
-              </button>
-            </label>
-            <label className="form-row" htmlFor="invite-code-field">
-              <span>Code</span>
-              <input id="invite-code-field" readOnly value={server.invite_code} onFocus={(e) => e.target.select()} />
-              <button type="button" className="btn btn-tinted btn-sm" onClick={() => void copy(server.invite_code, "Invite code")}>
-                <Copy size={14} /> Copy
-              </button>
-            </label>
-            {canManageServer && (
-              <button type="button" className="row" onClick={rotate} disabled={busy}>
-                <span className="row-body"><span className="row-title">Make a new invite code</span><span className="row-sub">The old link stops working.</span></span>
-                <RefreshCw size={16} className="row-chevron" />
-              </button>
-            )}
+      <div className="server-settings-page">
+        <header className="server-settings-topbar">
+          <button type="button" className="server-settings-back" onClick={onClose}>
+            <ArrowLeft size={18} />
+            <span>Back to server</span>
+          </button>
+          <div className="server-settings-brand">
+            <span>SERVER SETTINGS</span>
+            <h1>{server.name}</h1>
           </div>
-        </section>
+        </header>
 
-        {canManageServer && (
+        <div className="server-settings-workspace">
+          <aside className={"server-settings-sidebar " + (mobileNavOpen ? "mobile-visible" : "mobile-hidden")}>
+            <div className="server-settings-sidebar-heading">
+              <span>SETTINGS</span>
+              <b>{server.name}</b>
+            </div>
+            <nav aria-label="Server settings categories">
+              {sectionOptions.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  className={"server-settings-category " + (activeSection === item.id ? "active " : "") + (item.disabled || item.upcoming ? "disabled" : "")}
+                  disabled={item.disabled || item.upcoming}
+                  onClick={() => chooseSection(item.id)}
+                  aria-current={activeSection === item.id ? "page" : undefined}
+                  title={item.disabled ? "You need the matching server permission to open this section." : item.upcoming ? "Coming soon" : undefined}
+                >
+                  <span className="server-settings-category-icon">{item.icon}</span>
+                  <span className="server-settings-category-copy">
+                    <b>{item.label}</b>
+                    {item.upcoming && <small>Coming soon</small>}
+                    {item.disabled && <small>Permission required</small>}
+                  </span>
+                  {activeSection === item.id ? <span className="server-settings-active-mark" /> : item.disabled || item.upcoming ? <Lock size={14} /> : <ChevronRight size={15} /> }
+                </button>
+              ))}
+            </nav>
+            <div className="server-settings-sidebar-footer">
+              <span className="server-settings-footer-mark">M</span>
+              <span><b>MIZAKI</b><small>Server workspace</small></span>
+            </div>
+          </aside>
+
+          <main className={"server-settings-main " + (mobileNavOpen ? "mobile-hidden" : "mobile-visible")}>
+            <header className="server-settings-section-header">
+              <button type="button" className="server-settings-mobile-back" onClick={() => setMobileNavOpen(true)}>
+                <ArrowLeft size={16} /> All settings
+              </button>
+              <div className="server-settings-section-icon">{activeOption.icon}</div>
+              <div>
+                <span>SERVER SETTINGS</span>
+                <h2>{activeOption.label}</h2>
+                <p>{activeOption.description}</p>
+              </div>
+            </header>
+
+            {error && <div className="banner banner-error" role="alert"><div>{error}</div></div>}
+            {note && <div className="banner banner-success" role="status"><div>{note}</div></div>}
+
+            <div className="server-settings-content">
+              {activeSection === "overview" && (
+                <div className="stack">
+                          {canManageServer && (
           <form onSubmit={saveGeneral}>
             <h3 className="group-title">General</h3>
             <div className="group form-group">
@@ -354,8 +411,25 @@ export function ServerSettings({
             </button>
           </form>
         )}
+                          <section aria-label={isOwner ? "Danger zone" : "Leave server"}>
+          <div className="group">
+            {isOwner ? (
+              <button type="button" className="row row-danger has-tile" onClick={removeServer} disabled={busy}>
+                <span className="tile tile-red"><Trash2 size={17} /></span>
+                <span className="row-body"><span className="row-title">Delete server forever</span></span>
+              </button>
+            ) : (
+              <button type="button" className="row row-danger has-tile" onClick={leave} disabled={busy}>
+                <span className="tile tile-red"><LogOut size={17} /></span>
+                <span className="row-body"><span className="row-title">Leave server</span></span>
+              </button>
+            )}
+          </div>
+        </section>
+                </div>
+              )}
 
-        {canManageChannels && (
+              {activeSection === "channels" && <div className="stack">        {canManageChannels && (
           <section aria-labelledby="channels-title">
             <h3 className="group-title" id="channels-title">Channels</h3>
             <div className="group">
@@ -407,9 +481,8 @@ export function ServerSettings({
               </button>
             </form>
           </section>
-        )}
-
-        {canManageRoles && (
+        )}</div>}
+              {activeSection === "roles" && <div className="stack">        {canManageRoles && (
           <section aria-labelledby="server-roles-title" className="server-role-settings">
             <h3 className="group-title" id="server-roles-title">Roles & permissions</h3>
             <p className="group-footer">Higher roles outrank lower roles. You can only edit roles below your own rank.</p>
@@ -500,37 +573,49 @@ export function ServerSettings({
               </button>
             )}
           </section>
-        )}
-
-        <section aria-label={isOwner ? "Danger zone" : "Leave server"}>
-          <div className="group">
-            {isOwner ? (
-              <button type="button" className="row row-danger has-tile" onClick={removeServer} disabled={busy}>
-                <span className="tile tile-red"><Trash2 size={17} /></span>
-                <span className="row-body"><span className="row-title">Delete server forever</span></span>
+        )}</div>}
+              {activeSection === "invites" && <div className="stack">        <section aria-labelledby="invite-title">
+          <h3 className="group-title" id="invite-title">Invite people</h3>
+          <div className="group form-group">
+            <label className="form-row" htmlFor="invite-link">
+              <span>Link</span>
+              <input id="invite-link" readOnly value={inviteLink} onFocus={(e) => e.target.select()} />
+              <button type="button" className="btn btn-tinted btn-sm" onClick={() => void copy(inviteLink, "Invite link")}>
+                <Copy size={14} /> Copy
               </button>
-            ) : (
-              <button type="button" className="row row-danger has-tile" onClick={leave} disabled={busy}>
-                <span className="tile tile-red"><LogOut size={17} /></span>
-                <span className="row-body"><span className="row-title">Leave server</span></span>
+            </label>
+            <label className="form-row" htmlFor="invite-code-field">
+              <span>Code</span>
+              <input id="invite-code-field" readOnly value={server.invite_code} onFocus={(e) => e.target.select()} />
+              <button type="button" className="btn btn-tinted btn-sm" onClick={() => void copy(server.invite_code, "Invite code")}>
+                <Copy size={14} /> Copy
+              </button>
+            </label>
+            {canManageServer && (
+              <button type="button" className="row" onClick={rotate} disabled={busy}>
+                <span className="row-body"><span className="row-title">Make a new invite code</span><span className="row-sub">The old link stops working.</span></span>
+                <RefreshCw size={16} className="row-chevron" />
               </button>
             )}
           </div>
-        </section>
+        </section></div>}
+            </div>
+          </main>
+        </div>
       </div>
-    </Sheet>
-    {confirmation && (
-      <ConfirmDialog
-        title={confirmation.title}
-        description={confirmation.description}
-        confirmLabel={confirmation.confirmLabel}
-        tone={confirmation.tone}
-        requiredText={confirmation.requiredText}
-        busy={busy}
-        onCancel={() => { if (!busy) setConfirmation(null); }}
-        onConfirm={() => void performConfirmation()}
-      />
-    )}
+
+      {confirmation && (
+        <ConfirmDialog
+          title={confirmation.title}
+          description={confirmation.description}
+          confirmLabel={confirmation.confirmLabel}
+          tone={confirmation.tone}
+          requiredText={confirmation.requiredText}
+          busy={busy}
+          onCancel={() => { if (!busy) setConfirmation(null); }}
+          onConfirm={() => void performConfirmation()}
+        />
+      )}
     </>
   );
 }
