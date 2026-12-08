@@ -855,3 +855,40 @@
 }
 :root[data-reduced-motion="true"] .profile-picker-preset { transition: none; }
 
+
+
+/* Profile preview contrast stays visible at rest on mouse, keyboard and touch. */
+.profile-studio-preview .profile-preview-body p,
+.profile-studio-preview .profile-preview-body small,
+.profile-studio-preview .profile-preview-body .profile-preview-meta {
+  color: var(--profile-muted-text, #e3e5f0) !important;
+  opacity: 1 !important;
+}
+.profile-studio-preview .profile-preview-meta .chip {
+  color: var(--profile-text, #f8f9ff) !important;
+  background: color-mix(in srgb, var(--profile-text, #f8f9ff) 12%, var(--profile-background, #172033));
+  border: 1px solid color-mix(in srgb, var(--profile-text, #f8f9ff) 24%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  opacity: 1 !important;
+}
+.profile-studio-preview .profile-preview-meta .chip svg {
+  color: currentColor !important;
+  opacity: .96 !important;
+}
+.profile-studio-preview .profile-links a.row {
+  color: var(--profile-text, #f8f9ff) !important;
+}
+.profile-studio-preview .profile-links a.row .row-title {
+  color: var(--profile-text, #f8f9ff) !important;
+  opacity: 1 !important;
+}
+.profile-studio-preview .profile-links a.row .row-value {
+  color: var(--profile-muted-text, #e3e5f0) !important;
+  font-weight: 650;
+  opacity: 1 !important;
+}
+.profile-studio-preview .profile-links a.row .row-chevron,
+.profile-studio-preview .profile-links a.row > svg {
+  color: var(--profile-text, #f8f9ff) !important;
+  opacity: .9 !important;
+}
