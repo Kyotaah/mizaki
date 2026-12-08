@@ -585,3 +585,46 @@
   .profile-editor-disclosure-body { animation: none; }
 }
 :root[data-reduced-motion="true"] .profile-editor-disclosure-body { animation: none; }
+
+/* On wide desktop panes, keep identity fields and appearance controls in
+   separate, balanced columns. The default/mobile layout remains stacked. */
+.profile-page-embedded .profile-form {
+  container: profile-settings-form / inline-size;
+  min-width: 0;
+}
+.profile-page-embedded .profile-details-fields,
+.profile-page-embedded .profile-appearance-fields {
+  min-width: 0;
+}
+@container profile-settings-form (min-width: 760px) {
+  .profile-page-embedded .profile-form {
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+    align-items: start;
+    column-gap: 22px;
+    row-gap: 0;
+  }
+  .profile-page-embedded .profile-details-fields {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+  }
+  .profile-page-embedded .profile-appearance-fields {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    min-width: 0;
+  }
+  .profile-page-embedded .profile-appearance-fields > .group-title {
+    margin-top: 0;
+  }
+  .profile-page-embedded .profile-appearance-editor {
+    min-width: 0;
+  }
+  .profile-page-embedded .profile-form > .banner,
+  .profile-page-embedded .profile-form > .profile-save {
+    grid-column: 1 / -1;
+  }
+  .profile-page-embedded .profile-form > .profile-save {
+    margin-top: 18px;
+  }
+}
