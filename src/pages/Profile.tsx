@@ -363,7 +363,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
                     <i style={{ background: profile.profile_appearance[key] }} />
                     <input className="text-input" value={profile.profile_appearance[key]} maxLength={7} spellCheck={false} autoCapitalize="none" aria-label={label + " hex color"}
                       onChange={(event) => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: event.target.value } })}
-                      onBlur={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: /^#[0-9a-f]{6}$/i.test(profile.profile_appearance[key]) ? profile.profile_appearance[key] : "#172033" } })}
+                      onBlur={() => setProfile({ ...profile, profile_appearance: { ...profile.profile_appearance, [key]: /^#[0-9a-f]{6}$/i.test(profile.profile_appearance[key]) ? profile.profile_appearance[key] : key === "background" ? "#172033" : key === "gradient" ? "#35234c" : "#b8a2ff" } })}
                     />
                   </div>
                 </label>
