@@ -1,45 +1,41 @@
 # Mochy Music Rich Presence
 
-## Decision
+## Integration choice
 
-Build MIZAKI Rich Presence as an **opt-in Android companion integration**, not as a browser-only feature and not as a normal Mochy BYOS module.
+MIZAKI uses a separate, opt-in Android companion instead of a normal Mochy BYOS module or a browser-only bridge.
 
-Target behaviour: while Mochy keeps playing, including with its screen off or while another app is foregrounded, MIZAKI can show the user's current track, artist, album (when available), artwork (when accessible), and playing/paused state.
+The inspected Mochy module API covers source, lyrics, metadata, appearance and service-integration features, but does not currently expose a general callback for live player transitions. Mochy's app does expose a Media3 `MediaLibraryService` through its exported `.playback.MusicService`, so an external MediaBrowser can observe playback state without keeping Mochy's Activity visible.
 
-## What the current Mochy API exposes
+Upstream references:
+- [Mochy AndroidManifest.xml](https://github.com/realidkroo/Mochy-Music/blob/main/app/src/main/AndroidManifest.xml)
+- [Mochy MusicService.kt](https://github.com/realidkroo/Mochy-Music/blob/main/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt)
+- [Mochy MediaLibrarySessionCallback.kt](https://github.com/realidkroo/Mochy-Music/blob/main/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt)
+- [Android Media3 background playback](https://developer.android.com/media/media3/session/background-playback)
 
-The current `realidkroo/Mochy-Music` module API has module contracts for sources, lyrics, metadata, looks, surfaces, and service integrations. The service-integration contract covers things such as library browsing, listening history, search, and recommendations. The documented `MochyModule` lifecycle does not expose a general callback for every playback transition or current-player state.
+## Current implementation in MIZAKI
 
-Relevant upstream code:
-- [MochyModule.kt](https://github.com/realidkroo/Mochy-Music/blob/main/modules/api/src/main/kotlin/com/mochyy/mochymusic/module/MochyModule.kt)
-- [ServiceIntegration.kt](https://github.com/realidkroo/Mochy-Music/blob/main/modules/api/src/main/kotlin/com/mochyy/mochymusic/module/ServiceIntegration.kt)
+The first native companion is in `android/mochy-bridge/`. It connects to Mochy package `com.mochy.mochymusic` (debug package `com.mochy.mochymusic.debug`) and service `com.mochyy.mochymusic.playback.MusicService`.
 
-That means a conventional module cannot currently be relied on to publish live now-playing state. Do not fake this with periodic catalog searches; they cannot reliably identify the track currently playing.
+The web integration adds:
 
-## Supported background path
+- **Settings → Connections** for pairing, the master sharing toggle, Everyone/Friends/Nobody visibility and device disconnect.
+- A one-time random pairing code that expires after five minutes.
+- A bridge credential that is returned only to the companion once. MIZAKI stores only its SHA-256 hash; Android stores the credential encrypted with Android Keystore.
+- A Worker endpoint for short-lived track updates. It accepts only a valid linked device token and only writes current playback when sharing is enabled.
+- A `mochy_presence` table with row-level security. Visibility is checked in the database: owner, Everyone, or accepted Friends according to the owner's setting.
+- A public-profile listening card that polls for unexpired data and does not show private presence to unauthorized viewers.
+- Automatic expiry after 90 seconds without a fresh heartbeat.
 
-Mochy currently declares an exported `.playback.MusicService` with Media3 `MediaLibraryService` and platform `MediaBrowserService` intent actions, and its service exposes a `MediaLibrarySession`.
+## Pairing and privacy flow
 
-Relevant upstream code:
-- [AndroidManifest.xml](https://github.com/realidkroo/Mochy-Music/blob/main/app/src/main/AndroidManifest.xml)
-- [MusicService.kt](https://github.com/realidkroo/Mochy-Music/blob/main/app/src/main/kotlin/com/mochyy/mochymusic/playback/MusicService.kt)
-- [MediaLibrarySessionCallback.kt](https://github.com/realidkroo/Mochy-Music/blob/main/app/src/main/kotlin/com/mochyy/mochymusic/playback/MediaLibrarySessionCallback.kt)
+1. The signed-in member generates a code in MIZAKI Settings.
+2. The Android companion exchanges it for a dedicated device token; the web session is never transferred to Android.
+3. The user enables sharing and selects visibility in MIZAKI.
+4. The companion sends title, artist, album, playback state, duration, position and best-effort artwork URL while its visible foreground service is active.
+5. Disabling sharing clears current status. Disconnect revokes the linked token and clears the status.
 
-Android Media3 supports external clients connecting to a `MediaLibraryService` through a `MediaBrowser`, which also acts as a `MediaController`. The player/session lives in a service separate from Mochy's Activity, so a companion can observe metadata and playback state without keeping Mochy's screen open. See the [Android background playback guide](https://developer.android.com/media/media3/session/background-playback) and [Media3 MediaBrowser reference](https://developer.android.com/reference/androidx/media3/session/MediaBrowser).
+The bridge does not read Mochy or Discord authentication tokens, request notification-listener access, request accessibility access or inspect Mochy's private library. Android's ongoing foreground-service notification offers an immediate Stop action.
 
-## Proposed implementation
+## Device validation still required
 
-1. Add a small Android companion application (or a native Android shell for MIZAKI) that explicitly connects to Mochy's Media3 service.
-2. Ask the user to enable sharing in MIZAKI and start the companion's visible, user-controlled monitoring service. Show a persistent Android notification while monitoring is active.
-3. Observe Media3 metadata and player state changes. Publish only track fields that are actually available; treat artwork as best-effort because some artwork URIs may not be readable by another app.
-4. Send signed, short-lived presence updates to MIZAKI using the user's own authenticated session. Never ask for or reuse Mochy's Discord token.
-5. Let users turn sharing off, disconnect, clear their current status, and choose Everyone, Friends, or Nobody visibility.
-6. Expire stale presence automatically when the companion disconnects or stops reporting.
-
-## Why the web app alone is not enough
-
-MIZAKI is currently a React web app served by Cloudflare. A browser tab or installed PWA cannot depend on a permanent connection to another Android app's native media session after Android suspends the browser process. Background presence therefore requires a native companion component, or an upstream Mochy API specifically designed to forward now-playing events to third parties.
-
-## Not implemented yet
-
-This document records the researched architecture only. It does not claim a live Mochy connection, Android companion APK, database presence table, or working Rich Presence UI has been built. The next implementation stage needs a separate native Android project and a secure MIZAKI presence API.
+GitHub Actions can compile the debug APK but cannot confirm behavior on a physical phone. The remaining manual checks are: pair from MIZAKI Settings, play a track in Mochy, turn the screen off, verify the MIZAKI profile updates, pause/skip/stop playback, and verify the presence disappears when sharing is disabled or the bridge stops reporting. Vendor battery restrictions may require the user to allow the companion to remain active in the background.
