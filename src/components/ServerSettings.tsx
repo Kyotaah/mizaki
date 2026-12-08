@@ -324,7 +324,7 @@ export function ServerSettings({
         </header>
 
         <div className="server-settings-workspace">
-          <aside className={`server-settings-sidebar ${mobileNavOpen ? "mobile-visible" : "mobile-hidden"}`}>
+          <aside className={"server-settings-sidebar " + (mobileNavOpen ? "mobile-visible" : "mobile-hidden")}>
             <div className="server-settings-sidebar-heading">
               <span>SETTINGS</span>
               <b>{server.name}</b>
@@ -334,7 +334,7 @@ export function ServerSettings({
                 <button
                   type="button"
                   key={item.id}
-                  className={`server-settings-category ${activeSection === item.id ? "active" : ""} ${item.disabled || item.upcoming ? "disabled" : ""}`}
+                  className={"server-settings-category " + (activeSection === item.id ? "active " : "") + (item.disabled || item.upcoming ? "disabled" : "")}
                   disabled={item.disabled || item.upcoming}
                   onClick={() => chooseSection(item.id)}
                   aria-current={activeSection === item.id ? "page" : undefined}
@@ -346,7 +346,7 @@ export function ServerSettings({
                     {item.upcoming && <small>Coming soon</small>}
                     {item.disabled && <small>Permission required</small>}
                   </span>
-                  {activeSection === item.id ? <span className="server-settings-active-mark" /> : <ChevronRight size={15} />}
+                  {activeSection === item.id ? <span className="server-settings-active-mark" /> : item.disabled || item.upcoming ? <Lock size={14} /> : <ChevronRight size={15} /> }
                 </button>
               ))}
             </nav>
@@ -356,7 +356,7 @@ export function ServerSettings({
             </div>
           </aside>
 
-          <main className={`server-settings-main ${mobileNavOpen ? "mobile-hidden" : "mobile-visible"}`}>
+          <main className={"server-settings-main " + (mobileNavOpen ? "mobile-hidden" : "mobile-visible")}>
             <header className="server-settings-section-header">
               <button type="button" className="server-settings-mobile-back" onClick={() => setMobileNavOpen(true)}>
                 <ArrowLeft size={16} /> All settings
@@ -376,15 +376,6 @@ export function ServerSettings({
               {activeSection === "overview" && (
                 <div className="stack">
                           {canManageServer && (
-              <button type="button" className="row" onClick={rotate} disabled={busy}>
-                <span className="row-body"><span className="row-title">Make a new invite code</span><span className="row-sub">The old link stops working.</span></span>
-                <RefreshCw size={16} className="row-chevron" />
-              </button>
-            )}
-          </div>
-        </section>
-
-        {canManageServer && (
           <form onSubmit={saveGeneral}>
             <h3 className="group-title">General</h3>
             <div className="group form-group">
@@ -429,9 +420,7 @@ export function ServerSettings({
                 </div>
               )}
 
-              {activeSection === "channels" && (
-                <div className="stack">
-                          {canManageChannels && (
+              {activeSection === "channels" && <div className="stack">        {canManageChannels && (
           <section aria-labelledby="channels-title">
             <h3 className="group-title" id="channels-title">Channels</h3>
             <div className="group">
@@ -483,13 +472,8 @@ export function ServerSettings({
               </button>
             </form>
           </section>
-        )}
-                </div>
-              )}
-
-              {activeSection === "roles" && (
-                <div className="stack">
-                          {canManageRoles && (
+        )}</div>}
+              {activeSection === "roles" && <div className="stack">        {canManageRoles && (
           <section aria-labelledby="server-roles-title" className="server-role-settings">
             <h3 className="group-title" id="server-roles-title">Roles & permissions</h3>
             <p className="group-footer">Higher roles outrank lower roles. You can only edit roles below your own rank.</p>
@@ -580,13 +564,8 @@ export function ServerSettings({
               </button>
             )}
           </section>
-        )}
-                </div>
-              )}
-
-              {activeSection === "invites" && (
-                <div className="stack">
-                          <section aria-labelledby="invite-title">
+        )}</div>}
+              {activeSection === "invites" && <div className="stack">        <section aria-labelledby="invite-title">
           <h3 className="group-title" id="invite-title">Invite people</h3>
           <div className="group form-group">
             <label className="form-row" htmlFor="invite-link">
@@ -603,8 +582,14 @@ export function ServerSettings({
                 <Copy size={14} /> Copy
               </button>
             </label>
-                </div>
-              )}
+            {canManageServer && (
+              <button type="button" className="row" onClick={rotate} disabled={busy}>
+                <span className="row-body"><span className="row-title">Make a new invite code</span><span className="row-sub">The old link stops working.</span></span>
+                <RefreshCw size={16} className="row-chevron" />
+              </button>
+            )}
+          </div>
+        </section></div>}
             </div>
           </main>
         </div>
