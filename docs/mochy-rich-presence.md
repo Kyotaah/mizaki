@@ -24,6 +24,7 @@ The web integration adds:
 - A Worker endpoint for short-lived track updates. It accepts only a valid linked device token and only writes current playback when sharing is enabled.
 - A `mochy_presence` table with row-level security. Visibility is checked in the database: owner, Everyone, or accepted Friends according to the owner's setting.
 - A public-profile listening card that polls for unexpired data and does not show private presence to unauthorized viewers.
+- A profile player card with album art, playback progress and a compact synced-lyrics preview. Lyrics are matched by track and artist through LRCLIB; Mochy's selected in-app provider and private lyric cache are not exposed by its external Media3 session, so the profile cannot guarantee it will show the exact translation or provider variant selected inside Mochy.
 - Automatic expiry after 90 seconds without a fresh heartbeat.
 
 ## Pairing and privacy flow
