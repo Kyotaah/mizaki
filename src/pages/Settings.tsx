@@ -179,6 +179,7 @@ export function Settings({ session }: { session: AppSession }) {
   const [mochySettings, setMochySettings] = useState<MochySettings>({ enabled: false, visibility: "friends", connected: false, deviceName: null, lastSeenAt: null });
   const [mochyPairingCode, setMochyPairingCode] = useState("");
   const [mochyPairingExpiresAt, setMochyPairingExpiresAt] = useState<string | null>(null);
+  const [mochyPairingStartedAt, setMochyPairingStartedAt] = useState<string | null>(null);
   const [mochyError, setMochyError] = useState("");
   const [mochyNotice, setMochyNotice] = useState("");
   const [mochyBusy, setMochyBusy] = useState(false);
@@ -228,6 +229,56 @@ export function Settings({ session }: { session: AppSession }) {
     return () => { alive = false; };
   }, [selected, session.demo, session.user.id]);
 
+  useEffect(() => {
+    if (selected !== "connections" || session.demo || !supabase || !mochyPairingCode || !mochyPairingStartedAt) return;
+    let alive = true;
+    let busy = false;
+    const pollConnection = async () => {
+      if (busy || !alive) return;
+      if (mochyPairingExpiresAt && Date.now() >= new Date(mochyPairingExpiresAt).getTime()) {
+        setMochyPairingCode("");
+        setMochyPairingExpiresAt(null);
+        setMochyPairingStartedAt(null);
+        setMochyNotice("The pairing code expired. Generate a new one to link your phone.");
+        return;
+      }
+      busy = true;
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) return;
+        const response = await fetch("/api/mochy/settings", { headers: { Authorization: `Bearer ${token}` } });
+        const result = await response.json() as MochyApiResult;
+        if (!response.ok || !alive) return;
+        const linkedAfterCode = Boolean(result.connected && result.lastSeenAt &&
+          new Date(result.lastSeenAt).getTime() >= new Date(mochyPairingStartedAt).getTime());
+        if (linkedAfterCode) {
+          setMochySettings({
+            enabled: Boolean(result.enabled),
+            visibility: result.visibility || "friends",
+            connected: true,
+            deviceName: result.deviceName ?? null,
+            lastSeenAt: result.lastSeenAt ?? null,
+          });
+          setMochyPairingCode("");
+          setMochyPairingExpiresAt(null);
+          setMochyPairingStartedAt(null);
+          setMochyNotice("Your Android companion is linked. Turn on listening activity sharing when you're ready.");
+        }
+      } catch {
+        // Keep polling quietly; the user can still paste the code in the companion.
+      } finally {
+        busy = false;
+      }
+    };
+    void pollConnection();
+    const timer = window.setInterval(() => void pollConnection(), 4_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [selected, session.demo, session.user.id, mochyPairingCode, mochyPairingExpiresAt, mochyPairingStartedAt]);
+
   async function callMochyApi(path: string, method: "GET" | "POST" | "PUT" | "DELETE", body?: unknown): Promise<MochyApiResult> {
     if (!supabase) throw new Error("MIZAKI authentication is unavailable.");
     const { data } = await supabase.auth.getSession();
@@ -252,6 +303,7 @@ export function Settings({ session }: { session: AppSession }) {
       const result = await callMochyApi("/api/mochy/pairing", "POST", {});
       setMochyPairingCode(result.code || "");
       setMochyPairingExpiresAt(result.expiresAt || null);
+      setMochyPairingStartedAt(new Date(Date.now() - 1_000).toISOString());
       setMochyNotice("Pairing code created. Enter it in the MIZAKI Mochy Bridge app.");
     } catch (error) {
       setMochyError(error instanceof Error ? error.message : "Could not create a pairing code.");
@@ -289,6 +341,7 @@ export function Settings({ session }: { session: AppSession }) {
       setMochySettings((current) => ({ ...current, enabled: false, connected: false, deviceName: null, lastSeenAt: null }));
       setMochyPairingCode("");
       setMochyPairingExpiresAt(null);
+      setMochyPairingStartedAt(null);
       setMochyNotice("Mochy Bridge disconnected. Its old device token has been revoked.");
     } catch (error) {
       setMochyError(error instanceof Error ? error.message : "Could not disconnect Mochy Bridge.");
@@ -652,7 +705,7 @@ export function Settings({ session }: { session: AppSession }) {
                         : "Link your phone so it can read Mochy's background playback session."}</small>
                     </div>
                     <button type="button" className="btn btn-tinted btn-sm" disabled={mochyBusy} onClick={() => void createMochyPairingCode()}>
-                      {mochyBusy ? "Please wait…" : mochySettings.connected ? "Pair another device" : "Generate pairing code"}
+                      {mochyBusy ? "Please wait…" : "Generate pairing code"}
                     </button>
                   </div>
                   {mochyPairingCode && (
