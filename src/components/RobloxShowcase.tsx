@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, ExternalLink, Folder, Gamepad2, Search } from "lucide-react";
 import { Glyph } from "./Glyph";
 import { Sheet } from "./Sheet";
@@ -127,19 +128,112 @@ function GalleryMenu({
   ariaLabel: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
+  const controlRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const selected = options.find((option) => option.value === value) ?? options[0];
 
-  return (
+  useEffect(() => {
+    if (!open) {
+      setMenuStyle(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const trigger = triggerRef.current;
+      const menu = menuRef.current;
+      if (!trigger || !menu) return;
+
+      const rect = trigger.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
+      const viewportPadding = 8;
+      const gap = 7;
+      const availableBelow = window.innerHeight - rect.bottom - viewportPadding;
+      const availableAbove = rect.top - viewportPadding;
+      const menuHeight = Math.min(menuRect.height, window.innerHeight - viewportPadding * 2);
+      const placeAbove = availableBelow < menuHeight && availableAbove > availableBelow;
+      const top = placeAbove
+        ? Math.max(viewportPadding, rect.top - menuHeight - gap)
+        : Math.min(window.innerHeight - menuHeight - viewportPadding, rect.bottom + gap);
+      const width = Math.min(menuRect.width || 270, window.innerWidth - viewportPadding * 2);
+      const left = Math.max(viewportPadding, Math.min(window.innerWidth - width - viewportPadding, rect.right - width));
+
+      setMenuStyle({
+        position: "fixed",
+        top,
+        left,
+        width,
+        maxHeight: window.innerHeight - viewportPadding * 2,
+        overflowY: "auto",
+      });
+    };
+
+    const frame = window.requestAnimationFrame(updatePosition);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open, options.length]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (!controlRef.current?.contains(target) && !menuRef.current?.contains(target)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    // Capture Escape before the enclosing Sheet handles it, so only the menu closes.
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [open]);
+
+  const menu = open ? (
     <div
-      className="badge-sort-control"
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setOpen(false);
-      }}
+      ref={menuRef}
+      className="badge-sort-menu"
+      role="listbox"
+      aria-label={ariaLabel}
+      style={menuStyle ?? { visibility: "hidden" }}
     >
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="option"
+          aria-selected={value === option.value}
+          className={"badge-sort-option" + (value === option.value ? " is-selected" : "")}
+          onClick={() => {
+            onChange(option.value);
+            setOpen(false);
+            triggerRef.current?.focus();
+            haptic(5);
+          }}
+        >
+          <span>{option.label}</span>
+          {value === option.value && <span className="badge-sort-check" aria-hidden="true">✓</span>}
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  return (
+    <div className="badge-sort-control" ref={controlRef}>
       <button
+        ref={triggerRef}
         type="button"
         className="badge-sort-trigger"
         aria-haspopup="listbox"
@@ -150,27 +244,7 @@ function GalleryMenu({
         <span>{selected?.label ?? "Choose"}</span>
         <ChevronDown size={15} className={open ? "is-open" : ""} />
       </button>
-      {open && (
-        <div className="badge-sort-menu" role="listbox" aria-label={ariaLabel}>
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="option"
-              aria-selected={value === option.value}
-              className={"badge-sort-option" + (value === option.value ? " is-selected" : "")}
-              onClick={() => {
-                onChange(option.value);
-                setOpen(false);
-                haptic(5);
-              }}
-            >
-              <span>{option.label}</span>
-              {value === option.value && <span className="badge-sort-check" aria-hidden="true">✓</span>}
-            </button>
-          ))}
-        </div>
-      )}
+      {menu && createPortal(menu, document.body)}
     </div>
   );
 }
@@ -434,10 +508,10 @@ export function GameBadgesRow({
       )}
 
       {view?.kind === "folder" && selectedFolder && (
-        <Sheet title={selectedFolder.name} onClose={() => setView(null)}>
+        <Sheet title={selectedFolder.name} onClose={() => setView(null)} onBack={() => setView({ kind: "folders" })}>
           <div className="game-folder-summary">
             <Art src={selectedFolder.iconUrl} size="lg"><Gamepad2 size={24} /></Art>
-            <span>{selectedFolder.badges.length.toLocaleString()} badges</span>
+            <span>{selectedFolder.badges.length.toLocaleString()} {selectedFolder.badges.length === 1 ? "badge" : "badges"}</span>
           </div>
           <label className="badge-library-search">
             <Search size={17} aria-hidden="true" />
@@ -505,7 +579,7 @@ export function GameBadgesRow({
       )}
 
       {view?.kind === "badge" && (
-        <Sheet title={view.badge.name ?? "Game badge"} onClose={() => setView(null)}>
+        <Sheet title={view.badge.name ?? "Game badge"} onClose={() => setView(null)} onBack={() => setView({ kind: "folder", folderKey: view.folderKey })}>
           <div className="badge-detail">
             <Art src={view.badge.iconUrl} size="xl"><Glyph name="medal" size={52} /></Art>
             <h3>{view.badge.name ?? "Game badge"}</h3>
@@ -524,9 +598,6 @@ export function GameBadgesRow({
                   View game <ExternalLink size={15} />
                 </a>
               )}
-              <button type="button" className="btn btn-gray" onClick={() => setView({ kind: "folder", folderKey: view.folderKey })}>
-                Back to game
-              </button>
             </div>
           </div>
         </Sheet>

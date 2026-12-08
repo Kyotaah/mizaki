@@ -979,3 +979,117 @@
 /* Public profile contact action. */
 .profile-contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .profile-contact-error { color: var(--red); font-size: 13px; line-height: 1.4; }
+
+
+/* ---------- Verified Roblox alternative account details ---------- */
+
+.roblox-alt-row {
+  width: 100%;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.roblox-alt-row:active { background: var(--fill); }
+
+.roblox-alt-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 4px 2px 18px;
+}
+
+.roblox-alt-detail-head > img,
+.roblox-alt-avatar-fallback {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  object-fit: cover;
+  background: var(--fill);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.roblox-alt-detail-head > div {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.roblox-alt-detail-head strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.roblox-alt-detail-head > div > span:not(.chip) {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.roblox-alt-detail-head .chip { font-size: 11px; }
+
+.roblox-alt-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0 0 14px;
+}
+
+.roblox-alt-stat {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--fill) 84%, transparent);
+}
+
+.roblox-alt-stat strong {
+  overflow-wrap: anywhere;
+  font-size: 20px;
+  line-height: 1.15;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+
+.roblox-alt-stat span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.roblox-alt-detail-actions {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.roblox-alt-description {
+  margin-top: 14px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--fill);
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 360px) {
+  .roblox-alt-detail-head { align-items: flex-start; gap: 10px; }
+  .roblox-alt-detail-head > img,
+  .roblox-alt-avatar-fallback { width: 64px; height: 64px; border-radius: 18px; }
+}

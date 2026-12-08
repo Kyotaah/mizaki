@@ -80,6 +80,8 @@ type PresenceRecord = {
   placeId?: number | null;
   rootPlaceId?: number | null;
   universeId?: number | null;
+  /** Roblox's running server JobId, when Roblox exposes it for this user. */
+  gameId?: string | null;
 };
 
 async function lookupPresence(userId: number): Promise<Response> {
@@ -106,6 +108,7 @@ async function lookupPresence(userId: number): Promise<Response> {
   let gameDescription: string | null = null;
   let creatorName: string | null = null;
   let genre: string | null = null;
+  let joinUrl: string | null = null;
   const universeId = presence.universeId;
 
   if (presence.userPresenceType === 2 && universeId) {
@@ -153,6 +156,12 @@ async function lookupPresence(userId: number): Promise<Response> {
     }
   }
 
+  // Roblox still accepts this legacy server deep link, although its public
+  // deep-link flow is deprecated. Only expose it when Roblox supplies the JobId.
+  if (presence.userPresenceType === 2 && presence.placeId && presence.gameId) {
+    joinUrl = `https://www.roblox.com/games/start?placeId=${presence.placeId}&gameInstanceId=${encodeURIComponent(presence.gameId)}`;
+  }
+
   const status =
     presence.userPresenceType === 0
       ? "offline"
@@ -169,6 +178,7 @@ async function lookupPresence(userId: number): Promise<Response> {
     lastLocation: status === "in_game" ? (presence.lastLocation ?? null) : null,
     gameName,
     gameUrl,
+    joinUrl,
     gameThumbnailUrl,
     playing,
     maxPlayers,
@@ -176,6 +186,36 @@ async function lookupPresence(userId: number): Promise<Response> {
     gameDescription,
     creatorName,
     genre,
+  });
+}
+
+async function lookupBadgeCount(userId: number, env: Env): Promise<Response> {
+  if (!env.ROBLOX_API_KEY) {
+    return json({ available: false, count: null, hasMore: false });
+  }
+
+  const params = new URLSearchParams({ filter: "badges=true", maxPageSize: "100" });
+  const response = await fetch(
+    `https://apis.roblox.com/cloud/v2/users/${userId}/inventory-items?${params.toString()}`,
+    {
+      headers: { "x-api-key": env.ROBLOX_API_KEY },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    }
+  );
+
+  if (!response.ok) {
+    return json({ available: false, count: null, hasMore: false });
+  }
+
+  const data = (await response.json()) as {
+    inventoryItems?: unknown[];
+    nextPageToken?: string | null;
+  };
+  const items = data.inventoryItems ?? [];
+  return json({
+    available: true,
+    count: items.length,
+    hasMore: Boolean(data.nextPageToken),
   });
 }
 
@@ -443,6 +483,17 @@ export async function handleRoblox(
     }
 
     return withEdgeCache(request, ctx, 15, () => lookupPresence(userId));
+  }
+
+  if (pathname === "/api/roblox/badge-count") {
+    if (request.method !== "GET") return methodNotAllowed();
+
+    const userId = Number(url.searchParams.get("userId"));
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+      return jsonError("A valid Roblox user ID is required.", 400);
+    }
+
+    return withEdgeCache(request, ctx, 120, () => lookupBadgeCount(userId, env));
   }
 
   if (pathname === "/api/roblox/accounts") {

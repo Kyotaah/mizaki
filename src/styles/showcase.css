@@ -408,13 +408,14 @@
 .badge-sort-trigger svg.is-open { transform: rotate(180deg); }
 
 .badge-sort-menu {
-  position: absolute;
-  z-index: 30;
-  top: calc(100% + 7px);
-  right: 0;
+  position: fixed;
+  z-index: 120;
   display: grid;
   gap: 3px;
-  width: min(270px, 76vw);
+  width: min(270px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: 16px;

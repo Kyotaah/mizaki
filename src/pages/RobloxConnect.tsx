@@ -223,6 +223,10 @@ export function RobloxConnect() {
 
     setLoading(true);
     setError("");
+    setVerifyMessage("");
+    setCode("");
+    setExpiresAt("");
+    setCopied(false);
     setPlayer(null);
 
     try {
@@ -350,6 +354,12 @@ export function RobloxConnect() {
     }
   }
 
+  const playerAlreadyLinked = Boolean(
+    player && (
+      linked?.roblox_user_id === player.id ||
+      altAccounts.some((account) => account.roblox_user_id === player.id)
+    )
+  );
   const verifyFailed = /fail|could not|please|unavailable|expired|error|http/i.test(verifyMessage);
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = String(secondsLeft % 60).padStart(2, "0");
@@ -493,13 +503,25 @@ export function RobloxConnect() {
 
             <RobloxActivityCard activity={activity} loading={activityLoading} updatedAt={activityUpdatedAt} />
 
+            {playerAlreadyLinked ? (
+              <div className="group verify-card" role="status">
+                <span className="chip chip-green"><Check size={13} /> Already verified</span>
+                <p className="verify-intro">
+                  This Roblox account is already linked to your MIZAKI profile
+                  {linked?.roblox_user_id === player.id ? " as your main account." : " as an alternative account."}
+                  {" "}No new verification code is needed.
+                </p>
+              </div>
+            ) : (
             <section aria-labelledby="verify-title" className="verify-section">
                 <h2 className="group-title" id="verify-title">{linked ? "Add or change a Roblox account" : "Verify ownership"}</h2>
                 <div className="group verify-card">
                   <p className="verify-intro">Choose whether this verified Roblox account should be your main or an alternative. Add the private code to its Roblox profile description, then confirm ownership.</p>
                   <div className="auth-actions">
                     <button type="button" className={accountType === "main" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("main")} disabled={busy || Boolean(code)}>Add as Main</button>
-                    <button type="button" className={accountType === "alt" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("alt")} disabled={busy || Boolean(code) || !linked}>Add as Alt</button>
+                    <button type="button" className={accountType === "alt" ? "btn btn-primary" : "btn btn-tinted"} onClick={() => setAccountType("alt")} disabled={busy || Boolean(code) || !linked || altAccounts.length >= 10}>
+                      {altAccounts.length >= 10 ? "Alt limit reached" : `Add as Alt · ${altAccounts.length}/10`}
+                    </button>
                   </div>
 
                   {!code ? (
@@ -551,6 +573,7 @@ export function RobloxConnect() {
                   )}
                 </div>
               </section>
+            )}
           </>
         )}
       </div>

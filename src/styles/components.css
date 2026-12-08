@@ -543,7 +543,16 @@ button.chip:active { transform: scale(0.95); transition-duration: 80ms; }
   padding: 0 16px 10px 20px;
 }
 
-.sheet-head h2 { font-size: 20px; font-weight: 650; letter-spacing: -0.015em; }
+.sheet-head-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.sheet-head-main h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 650; letter-spacing: -0.015em; }
+.sheet-back {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex: none;
+  min-height: 36px; padding: 0 8px 0 0; border: 0; border-radius: 10px;
+  background: transparent; color: var(--tint-text); font: inherit; font-size: 13px; font-weight: 650;
+  cursor: pointer; transition: opacity 150ms ease, transform 150ms ease;
+}
+.sheet-back:active { opacity: .65; transform: translateX(-2px); }
+.sheet-back:focus-visible { outline: 2px solid var(--tint); outline-offset: 3px; }
 .sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 20px; -webkit-overflow-scrolling: touch; }
 
 @media (min-width: 720px) {
