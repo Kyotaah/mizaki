@@ -96,13 +96,14 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const showcaseWaiting = (showcase.loading || showcase.refreshing) && !showcase.showcase;
 
   useEffect(() => {
-    if (!profileId || !supabase) {
+    const client = supabase;
+    if (!profileId || !client) {
       setMochyPresence(null);
       return;
     }
     let cancelled = false;
     const loadMochyPresence = async () => {
-      const { data, error: presenceError } = await supabase
+      const { data, error: presenceError } = await client
         .from("mochy_presence")
         .select("track_title, artist, album, playback_state, artwork_url, updated_at, expires_at")
         .eq("user_id", profileId)
