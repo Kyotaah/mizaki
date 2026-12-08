@@ -19,9 +19,9 @@ type Seed = { id: string; kind: string; price: number; sort: number };
 
 function seedRows(): Seed[] {
   const seedSource = migration + "\n" + expandedMigration;
-  const blocks = seedSource.match(/insert into public\\.decorations[\\s\\S]*?on conflict \\(id\\) do nothing;/gi) || [];
+  const blocks = seedSource.match(/insert into public\.decorations[\s\S]*?on conflict \(id\) do nothing;/gi) || [];
   const rows = blocks.flatMap((block) =>
-    [...block.matchAll(/\\(\\s*'([a-z0-9-]+)'\\s*,\\s*'(static|animated)'\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\)/g)].map((match) => ({
+    [...block.matchAll(/\(\s*'([a-z0-9-]+)'\s*,\s*'(static|animated)'\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/g)].map((match) => ({
       id: match[1],
       kind: match[2],
       price: Number(match[3]),
