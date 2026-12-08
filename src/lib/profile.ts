@@ -121,27 +121,27 @@ export async function changeUsernameWithPassword(username: string, password: str
   return result.username || username;
 }
 
-export async function uploadProfileMedia(userId: string, file: File, type: "avatar" | "banner"): Promise<string> {
+export async function uploadProfileMedia(_userId: string, file: File, type: "avatar" | "banner"): Promise<void> {
   if (!supabase) throw new Error("Supabase is not configured.");
-
   const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
   if (!allowedTypes.includes(file.type)) throw new Error("Use JPG, PNG, WebP, or GIF images.");
-
   const limit = type === "avatar" ? 5 : 10;
-  if (file.size > limit * 1024 * 1024) throw new Error(`Maximum ${limit} MB for ${type} images.`);
+  if (file.size <= 0 || file.size > limit * 1024 * 1024) {
+    throw new Error(`Maximum ${limit} MB for ${type} images.`);
+  }
 
-  const extensions: Record<string, string> = {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp",
-    "image/gif": "gif",
-  };
-  const path = `${userId}/${type}-${Date.now()}-${crypto.randomUUID()}.${extensions[file.type]}`;
-  const { error } = await supabase.storage.from("profile-media").upload(path, file, {
-    cacheControl: "3600",
-    upsert: false,
-    contentType: file.type,
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Your session expired. Sign in again.");
+
+  const form = new FormData();
+  form.set("file", file);
+  form.set("mediaType", type);
+  const response = await fetch("/api/profile/media", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
   });
-  if (error) throw error;
-  return supabase.storage.from("profile-media").getPublicUrl(path).data.publicUrl;
+  const result = await response.json().catch(() => ({})) as { error?: string };
+  if (!response.ok) throw new Error(result.error || "Could not submit this image for moderation.");
 }
