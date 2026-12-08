@@ -417,3 +417,171 @@
   color: #fff;
 }
 .profile-appearance-editor { box-shadow: inset 0 1px 0 rgba(255,255,255,.025); }
+
+/* Settings follows a calm iOS list with Discord-like category navigation. */
+.settings-hub > .large-title {
+  text-align: center;
+  padding-bottom: 22px;
+}
+.settings-hub > .large-title .large-title-row {
+  justify-content: center;
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: visible;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  box-shadow: var(--highlight);
+}
+.settings-nav-item {
+  width: 100%;
+  min-height: 50px;
+  flex: none;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+.settings-nav-item + .settings-nav-item {
+  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+.settings-nav-item.active + .settings-nav-item,
+.settings-nav-item + .settings-nav-item.active {
+  border-top-color: transparent;
+}
+.settings-nav-title {
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: -.01em;
+}
+.settings-nav-item.active .settings-nav-title { color: var(--label); }
+.settings-nav-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.settings-nav-item.active .settings-nav-icon {
+  background: color-mix(in srgb, var(--accent) 18%, var(--fill));
+  color: var(--tint-text);
+}
+.settings-panel-heading {
+  align-items: center;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.settings-panel-heading p {
+  max-width: 58ch;
+  line-height: 1.5;
+}
+.settings-panel-heading > div { min-width: 0; }
+
+/* Accordion rows in the Profile Studio. */
+.profile-editor-disclosure {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--fill) 38%, transparent);
+}
+.profile-editor-disclosure + .profile-editor-disclosure { margin-top: 9px; }
+.profile-editor-disclosure-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 11px 13px;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--t-base);
+}
+.profile-editor-disclosure-trigger:active {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.profile-editor-disclosure-trigger > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.profile-editor-disclosure-trigger b {
+  font-size: 13.5px;
+  font-weight: 680;
+  letter-spacing: -.01em;
+}
+.profile-editor-disclosure-trigger small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.profile-editor-disclosure-trigger > svg {
+  flex: none;
+  color: var(--muted);
+  transition: transform 220ms var(--spring-gentle), color var(--t-fast);
+}
+.profile-editor-disclosure-trigger > svg.is-open {
+  transform: rotate(180deg);
+  color: var(--tint-text);
+}
+.profile-editor-disclosure-body {
+  display: grid;
+  gap: 11px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  animation: profile-disclosure-in 200ms var(--ease) both;
+}
+.profile-editor-disclosure-body .profile-editor-block {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.profile-editor-disclosure-body .profile-editor-options { gap: 8px; }
+.profile-editor-disclosure-body .profile-editor-color-grid { padding: 0; }
+.profile-editor-disclosure-body .profile-radius-control { margin-top: 2px; }
+@keyframes profile-disclosure-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Hard-pin the upload control to the banner's bottom-right corner. */
+.profile-preview-card .profile-cover {
+  position: relative !important;
+  overflow: hidden;
+}
+.profile-preview-card .profile-cover > label.profile-cover-button {
+  position: absolute !important;
+  inset: auto 12px 12px auto !important;
+  top: auto !important;
+  right: 12px !important;
+  bottom: 12px !important;
+  left: auto !important;
+  z-index: 12 !important;
+  display: inline-flex !important;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0 !important;
+  cursor: pointer;
+  white-space: nowrap;
+  transform: none !important;
+}
+
+@media (min-width: 960px) {
+  .settings-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-editor-disclosure-body { animation: none; }
+}
+:root[data-reduced-motion="true"] .profile-editor-disclosure-body { animation: none; }
