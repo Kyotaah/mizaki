@@ -204,7 +204,7 @@ class MochyConnectionService : Service() {
         val playback = when {
             player.isPlaying -> "Playing"
             player.playbackState == Player.STATE_BUFFERING -> "Buffering"
-            player.playbackState == Player.STATE_ENDED -> "Finished"
+            player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE -> "Finished"
             title.isNotBlank() -> "Paused"
             else -> "Nothing playing"
         }
@@ -226,7 +226,7 @@ class MochyConnectionService : Service() {
             artwork = artwork,
             position = player.currentPosition.coerceAtLeast(0L),
             duration = player.duration.takeIf { it > 0L } ?: 0L,
-            detail = "Live playback metadata is being read on this phone only."
+            detail = "Playback details stay on this phone unless you enable sharing in MIZAKI Settings."
         )
         updateNotification(
             if (title.isBlank()) "Connected · nothing playing" else "$playback · $currentTitle"
