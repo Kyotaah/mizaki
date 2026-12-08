@@ -90,9 +90,19 @@ beforeEach(() => {
         return new Response(null, { status: 201 });
       }
       if (method === "PATCH") {
-        const row = pairings.find((item) => item.code_hash === eq("code_hash") &&
+        const requestedHash = eq("code_hash");
+        const row = pairings.find((item) => item.code_hash === requestedHash &&
           item.consumed_at === null && new Date(item.expires_at).getTime() > Date.now());
-        if (!row) return reply([]);
+        if (!row) {
+          console.error("[test] Mochy pairing PATCH did not match", {
+            requestedHash,
+            storedHashes: pairings.map((item) => item.code_hash),
+            requestedExpiry: url.searchParams.get("expires_at"),
+            storedExpiry: pairings.map((item) => item.expires_at),
+            consumed: pairings.map((item) => item.consumed_at),
+          });
+          return reply([]);
+        }
         row.consumed_at = String(body.consumed_at);
         return reply([{ user_id: row.user_id }]);
       }
