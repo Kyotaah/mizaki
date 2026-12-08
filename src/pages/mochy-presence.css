@@ -151,3 +151,264 @@
   border-radius: 12px;
   object-fit: cover;
 }
+
+
+/* Rich player surface: Discord activity framing with an Apple Music-inspired album layout. */
+.mochy-rich-card {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 18px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent, #b8a2ff) 32%, var(--line, rgba(255,255,255,.12)));
+  border-radius: 22px;
+  background:
+    radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--accent, #b8a2ff) 20%, transparent), transparent 58%),
+    linear-gradient(145deg, rgba(27, 25, 39, .96), rgba(13, 16, 25, .97));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .2);
+  color: var(--text, #fff);
+  text-align: left;
+}
+
+.mochy-rich-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: -38px;
+  background-position: center;
+  background-size: cover;
+  opacity: .28;
+  filter: blur(34px) saturate(1.3);
+  transform: scale(1.08);
+  pointer-events: none;
+}
+
+.mochy-rich-content {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  padding: 17px;
+}
+
+.mochy-rich-topline,
+.mochy-rich-live,
+.mochy-rich-source,
+.mochy-rich-times,
+.mochy-rich-lyrics-heading {
+  display: flex;
+  align-items: center;
+}
+
+.mochy-rich-topline {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mochy-rich-source {
+  gap: 7px;
+  color: color-mix(in srgb, var(--text, #fff) 84%, var(--accent, #b8a2ff));
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .13em;
+}
+
+.mochy-rich-live {
+  gap: 7px;
+  color: var(--muted, #aeb3c5);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+
+.mochy-rich-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #969bad;
+}
+
+.mochy-rich-live.is-playing i {
+  background: #5be0aa;
+  box-shadow: 0 0 0 4px rgba(91, 224, 170, .12), 0 0 13px rgba(91, 224, 170, .55);
+}
+
+.mochy-rich-track {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+
+.mochy-rich-artwork {
+  display: grid;
+  width: 92px;
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, .07);
+  color: var(--accent, #b8a2ff);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .22);
+}
+
+.mochy-rich-artwork img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mochy-rich-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.mochy-rich-copy strong {
+  overflow: hidden;
+  color: #fff;
+  font-size: clamp(16px, 4vw, 19px);
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+}
+
+.mochy-rich-copy span,
+.mochy-rich-copy small {
+  overflow: hidden;
+  color: rgba(239, 240, 248, .78);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mochy-rich-copy small {
+  color: rgba(213, 216, 230, .56);
+  font-size: 11px;
+}
+
+.mochy-rich-progress {
+  display: grid;
+  gap: 7px;
+}
+
+.mochy-rich-progress-track {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .2);
+}
+
+.mochy-rich-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent, #b8a2ff), #f6f1ff);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent, #b8a2ff) 60%, transparent);
+  transition: width .45s linear;
+}
+
+.mochy-rich-times {
+  justify-content: space-between;
+  color: rgba(230, 232, 242, .68);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+}
+
+.mochy-rich-lyrics {
+  display: grid;
+  gap: 9px;
+  padding: 13px 14px 12px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 15px;
+  background: rgba(7, 9, 16, .34);
+  backdrop-filter: blur(14px);
+}
+
+.mochy-rich-lyrics-heading {
+  justify-content: space-between;
+  gap: 8px;
+  color: rgba(225, 226, 238, .68);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .13em;
+}
+
+.mochy-rich-lyrics-heading small,
+.mochy-rich-lyrics-credit {
+  color: rgba(218, 220, 234, .45);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: .08em;
+}
+
+.mochy-rich-lyric-lines {
+  display: grid;
+  gap: 5px;
+  min-height: 62px;
+  align-content: center;
+}
+
+.mochy-rich-lyric-lines p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: rgba(229, 230, 240, .45);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  transition: color .22s ease, transform .22s ease, opacity .22s ease;
+}
+
+.mochy-rich-lyric-lines p.active {
+  color: #fff;
+  font-size: 15px;
+  font-weight: 850;
+  transform: translateX(2px);
+  text-shadow: 0 2px 18px rgba(255, 255, 255, .12);
+}
+
+.mochy-rich-lyrics-empty {
+  min-height: 42px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  color: rgba(224, 226, 239, .6);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.mochy-rich-lyrics-credit {
+  justify-self: end;
+  letter-spacing: .02em;
+}
+
+@media (max-width: 430px) {
+  .mochy-rich-content {
+    gap: 14px;
+    padding: 14px;
+  }
+  .mochy-rich-track {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .mochy-rich-artwork {
+    width: 76px;
+    border-radius: 13px;
+  }
+  .mochy-rich-copy span {
+    font-size: 12px;
+  }
+  .mochy-rich-lyrics {
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mochy-rich-progress-track span,
+  .mochy-rich-lyric-lines p {
+    transition: none;
+  }
+}
