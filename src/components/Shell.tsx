@@ -8,6 +8,8 @@ import { haptic } from "../lib/haptics";
 import { EconomyProvider, formatRozaki, useEconomy } from "../lib/rozaki";
 import { UnreadProvider, useUnread } from "../lib/unread";
 import { badgeLabel, unreadSpeech } from "../lib/inbox";
+import { UnreadProvider, useUnread } from "../lib/unread";
+import { badgeLabel, unreadSpeech } from "../lib/inbox";
 import { Sheet } from "./Sheet";
 import { WalletPill } from "./WalletPill";
 import { RozakiCoin } from "./decorations";
@@ -43,6 +45,12 @@ function CountBadge({ count, noun, className = "" }: { count: number; noun: stri
   return <span className={`count-badge ${className}`} role="img" aria-label={unreadSpeech(count, noun)}>{label}</span>;
 }
 
+function CountBadge({ count, noun, className = "" }: { count: number; noun: string; className?: string }) {
+  const label = badgeLabel(count);
+  if (!label) return null;
+  return <span className={`count-badge ${className}`} role="img" aria-label={unreadSpeech(count, noun)}>{label}</span>;
+}
+
 type NavState = { scrolled: boolean; collapsed: boolean; title: string };
 
 /** The app frame. Rozaki (the wallet) is provided here so the top bar, the shop and Home all share one balance. */
@@ -58,6 +66,7 @@ export function Shell({ session }: { session: AppSession }) {
 
 function ShellFrame({ session }: { session: AppSession }) {
   const { status, wallet } = useEconomy();
+  const unread = useUnread();
   const unread = useUnread();
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountUsername, setAccountUsername] = useState("Player");
