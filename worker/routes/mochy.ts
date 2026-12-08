@@ -75,20 +75,39 @@ async function getUserSettings(request: Request, env: Env): Promise<Response> {
   if (!memberId) return jsonError("Please sign in again.", 401);
 
   try {
-    const [settings, deviceResponse] = await Promise.all([
+    const [settings, deviceResponse, presenceResponse] = await Promise.all([
       readSettings(memberId, env),
       supabaseRequest(
         env,
         `mochy_bridge_devices?select=device_name,last_seen_at&user_id=eq.${encodeURIComponent(memberId)}&limit=1`
       ),
+      supabaseRequest(
+        env,
+        `mochy_presence?select=track_title,artist,album,playback_state,updated_at,expires_at&user_id=eq.${encodeURIComponent(memberId)}&limit=1`
+      ),
     ]);
-    if (!deviceResponse.ok) return jsonError("Could not load the Mochy connection.", 500);
+    if (!deviceResponse.ok || !presenceResponse.ok) {
+      return jsonError("Could not load the Mochy connection status.", 500);
+    }
     const devices = await deviceResponse.json() as { device_name?: string; last_seen_at?: string }[];
+    const presenceRows = await presenceResponse.json() as {
+      track_title?: string; artist?: string; album?: string; playback_state?: string;
+      updated_at?: string; expires_at?: string;
+    }[];
+    const latestPresence = presenceRows[0];
     return json({
       ...settings,
       connected: devices.length > 0,
       deviceName: devices[0]?.device_name ?? null,
       lastSeenAt: devices[0]?.last_seen_at ?? null,
+      presence: latestPresence ? {
+        trackTitle: latestPresence.track_title ?? "",
+        artist: latestPresence.artist ?? "",
+        album: latestPresence.album ?? "",
+        playbackState: latestPresence.playback_state ?? "paused",
+        updatedAt: latestPresence.updated_at ?? null,
+        expiresAt: latestPresence.expires_at ?? null,
+      } : null,
     });
   } catch {
     return jsonError("Could not load Mochy sharing settings.", 500);
