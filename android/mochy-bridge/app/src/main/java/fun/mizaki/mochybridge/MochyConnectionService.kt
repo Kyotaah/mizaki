@@ -442,8 +442,8 @@ class MochyConnectionService : Service() {
         const val KEY_DURATION = "duration"
         const val KEY_DETAIL = "detail"
 
-        private const val MOCHY_PACKAGE = "com.mochy.mochymusic"
-        private const val MOCHY_DEBUG_PACKAGE = "com.mochy.mochymusic.debug"
+        private const val MOCHY_PACKAGE = "com.mochyy.mochymusic"
+        private const val MOCHY_DEBUG_PACKAGE = "com.mochyy.mochymusic.debug"
         private const val MOCHY_SERVICE_CLASS = "com.mochyy.mochymusic.playback.MusicService"
         private const val CHANNEL_ID = "mochy_bridge_connection"
         private const val NOTIFICATION_ID = 812
