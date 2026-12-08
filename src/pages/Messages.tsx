@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Copy, Mail, Pencil, Plus, Reply, Send, SmilePlus, Trash2, X } from "lucide-react";
 import type { AppSession } from "../lib/auth";
@@ -17,6 +17,8 @@ import { MessageInteractions, type MessageAction } from "../components/MessageIn
 import { SmartMessageContent } from "../components/SmartMessageContent";
 import { ChatAttachmentPicker } from "../components/ChatAttachmentPicker";
 import { MessageAttachments } from "../components/MessageAttachments";
+import { useUnread } from "../lib/unread";
+import { badgeLabel, dayLabel, startsNewDay, threadPreview, threadTime, unreadSpeech } from "../lib/inbox";
 import "./messages.css";
 
 export function Messages({ session }: { session: AppSession }) {
@@ -41,6 +43,7 @@ export function Messages({ session }: { session: AppSession }) {
   const loadedConversationRef = useRef<string | null>(null);
   const stickToBottomRef = useRef(true);
   const me = session.user.id;
+  const { byConversation: unreadByThread, markRead } = useUnread();
   const active = threads.find((thread) => thread.id === conversationId) ?? null;
 
   const refreshThreads = useCallback(async () => {
@@ -135,6 +138,16 @@ export function Messages({ session }: { session: AppSession }) {
       unsubscribe();
     };
   }, [conversationId, refreshThreads]);
+
+  // Mark the active conversation read once its current messages are loaded and visible.
+  const latestMessageId = messages.length ? messages[messages.length - 1].id : 0;
+  useEffect(() => {
+    if (!conversationId || latestMessageId === 0 || messages[0]?.conversation_id !== conversationId) return;
+    const mark = () => { if (document.visibilityState === "visible") markRead(conversationId); };
+    mark();
+    document.addEventListener("visibilitychange", mark);
+    return () => document.removeEventListener("visibilitychange", mark);
+  }, [conversationId, latestMessageId, markRead]);
 
   useEffect(() => {
     if (!conversationId) {
@@ -314,9 +327,12 @@ export function Messages({ session }: { session: AppSession }) {
                     <Avatar name={thread.person.display_name || thread.person.username} src={thread.person.avatar_url}
                       size={42} decoration={thread.person.decoration_id} />
                   </Link>
-                  <Link className="dm-thread-conversation" to={"/messages/" + thread.id}>
-                    <b>{thread.person.display_name || thread.person.username}</b>
-                    <small>{thread.latest_message?.content || (thread.latest_message?.attachments?.length ? `${thread.latest_message.attachments.length} attachment${thread.latest_message.attachments.length === 1 ? "" : "s"}` : "Start a conversation")}</small>
+                  <Link className={"dm-thread-conversation " + (unreadByThread[thread.id] ? "unread" : "")} to={"/messages/" + thread.id}
+                    aria-label={unreadByThread[thread.id] ? `${thread.person.display_name || thread.person.username}, ${unreadSpeech(unreadByThread[thread.id])}` : undefined}>
+                    <span className="dm-thread-top"><b>{thread.person.display_name || thread.person.username}</b><time dateTime={thread.latest_message?.created_at}>{threadTime(thread.latest_message?.created_at)}</time></span>
+                    <span className="dm-thread-bottom"><small>{thread.latest_message?.content ? threadPreview(thread.latest_message, me) : (thread.latest_message?.attachments?.length ? `${thread.latest_message.attachments.length} attachment${thread.latest_message.attachments.length === 1 ? "" : "s"}` : "Start a conversation")}</small>
+                      {unreadByThread[thread.id] > 0 && <span className="dm-unread" aria-hidden="true">{badgeLabel(unreadByThread[thread.id])}</span>}
+                    </span>
                   </Link>
                 </div>
               ))}
@@ -346,7 +362,8 @@ export function Messages({ session }: { session: AppSession }) {
                   stickToBottomRef.current = element.scrollHeight - element.scrollTop - element.clientHeight < 96;
                 }}
               >
-                {messages.length === 0 ? <div className="dm-welcome"><Mail size={28} /><p>Say hello to @{active.person.username}.</p></div> : messages.map((message) => {
+                {messages.length === 0 ? <div className="dm-welcome"><Mail size={28} /><p>Say hello to @{active.person.username}.</p></div> : messages.map((message, index) => {
+                  const newDay = startsNewDay(index === 0 ? null : messages[index - 1].created_at, message.created_at);
                   const mine = message.author_id === me;
                   const editing = editingId === message.id;
                   const repliedTo = message.reply_to === null
@@ -389,8 +406,9 @@ export function Messages({ session }: { session: AppSession }) {
                   ];
 
                   return (
+                    <Fragment key={message.id}>
+                    {newDay && <div className="dm-day" role="separator"><span>{dayLabel(message.created_at)}</span></div>}
                     <MessageInteractions
-                      key={message.id}
                       id={`dm-message-${message.id}`}
                       className={`dm-message ${mine ? "mine" : ""}`}
                       actions={actions}
@@ -465,6 +483,7 @@ export function Messages({ session }: { session: AppSession }) {
                       )}
                       <time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(message.created_at))}</time>
                     </MessageInteractions>
+                    </Fragment>
                   );
                 })}
               </div>
