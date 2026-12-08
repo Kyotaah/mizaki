@@ -515,7 +515,18 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
 
           {profile.roblox_user_id && <RobloxBadgesRow showcase={showcase.showcase} waiting={showcaseWaiting} />}
 
-          {profile.roblox_user_id && <GameBadgesRow showcase={showcase.showcase} waiting={showcaseWaiting} />}
+          {profile.roblox_user_id && (
+            <GameBadgesRow
+              showcase={showcase.showcase}
+              waiting={showcaseWaiting}
+              badges={showcase.gameBadges}
+              badgeScan={showcase.badgeScan}
+              scanningBadges={showcase.scanningBadges}
+              canScanBadges={showcase.canScanBadges}
+              badgeScanError={showcase.badgeScanError}
+              onScanBadges={showcase.scanBadges}
+            />
+          )}
 
           <section aria-labelledby="public-achievements-title">
             <h2 className="section-title achievement-count" id="public-achievements-title">
