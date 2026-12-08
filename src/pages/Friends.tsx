@@ -4,6 +4,7 @@ import { Check, Clock3, MessageCircle, Search, UserPlus, UserRoundMinus, Users, 
 import type { AppSession } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import { startDirectMessage } from "../lib/chat";
+import { useUnread } from "../lib/unread";
 import { Avatar } from "../components/Avatar";
 import { PageHeader } from "../components/PageHeader";
 import {
@@ -15,6 +16,7 @@ import "./friends.css";
 export function Friends({ session }: { session: AppSession }) {
   const navigate = useNavigate();
   const userId = session.user.id;
+  const { refresh: refreshInbox } = useUnread();
   const [relationships, setRelationships] = useState<Friendship[]>([]);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<FriendPerson[]>([]);
@@ -87,6 +89,7 @@ export function Friends({ session }: { session: AppSession }) {
     try {
       await action();
       await refresh();
+      refreshInbox();
       setNotice(message);
       setConfirmRemove("");
     } catch (failure) {

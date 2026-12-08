@@ -353,3 +353,6 @@ html.has-sheet { overflow: hidden; }
 @media (max-width: 1023.98px) {
   .navbar-right > .wallet-pill { display: none !important; }
 }
+
+/* Unread counts */
+.navbar-account{position:relative}.count-badge{flex:none;display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;animation:count-pop .5s var(--spring-bouncy) both}.count-badge-side{margin-left:auto}.count-dot{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--bg);animation:count-pop .5s var(--spring-bouncy) both}@keyframes count-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}@media(prefers-reduced-motion:reduce){.count-badge,.count-dot{animation:none}}

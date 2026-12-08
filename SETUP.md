@@ -91,6 +91,14 @@ It adds a table that keeps a saved copy of each linked member's Roblox badges. U
 
 Then run `supabase/migrations/20261208120000_remove_roblox_plus.sql` the same way. It removes a Plus switch column that an earlier version of this update added. If you never ran the earlier file, running both in order is still fine. The Worker secret `ROBLOX_API_KEY` (already used for achievements) is what reads game badges. Without it you still get the Verified tick and Roblox's own badges.
 
+### 1j. Turn on unread badges (optional, new)
+
+1. **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261208140000_unread_messages.sql`, copy **all** of it, paste it in, and press **Run**.
+3. You should see *Success. No rows returned.* It is safe to run twice.
+
+It adds functions to mark conversations as read and count waiting messages. Existing messages count as already read. Until you run it, the app works as before, but unread badges will not appear.
+
 ---
 
 ## 2. Cloudflare (about 5 minutes)

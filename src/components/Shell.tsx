@@ -6,6 +6,8 @@ import type { AppSession } from "../lib/auth";
 import { signOut } from "../lib/auth";
 import { haptic } from "../lib/haptics";
 import { EconomyProvider, formatRozaki, useEconomy } from "../lib/rozaki";
+import { UnreadProvider, useUnread } from "../lib/unread";
+import { badgeLabel, unreadSpeech } from "../lib/inbox";
 import { Sheet } from "./Sheet";
 import { WalletPill } from "./WalletPill";
 import { RozakiCoin } from "./decorations";
@@ -35,19 +37,28 @@ const navItems: NavItem[] = [
 
 const tabItems = navItems.filter((item) => !item.sidebarOnly);
 
+function CountBadge({ count, noun, className = "" }: { count: number; noun: string; className?: string }) {
+  const label = badgeLabel(count);
+  if (!label) return null;
+  return <span className={`count-badge ${className}`} role="img" aria-label={unreadSpeech(count, noun)}>{label}</span>;
+}
+
 type NavState = { scrolled: boolean; collapsed: boolean; title: string };
 
 /** The app frame. Rozaki (the wallet) is provided here so the top bar, the shop and Home all share one balance. */
 export function Shell({ session }: { session: AppSession }) {
   return (
     <EconomyProvider session={session}>
-      <ShellFrame session={session} />
+      <UnreadProvider session={session}>
+        <ShellFrame session={session} />
+      </UnreadProvider>
     </EconomyProvider>
   );
 }
 
 function ShellFrame({ session }: { session: AppSession }) {
   const { status, wallet } = useEconomy();
+  const unread = useUnread();
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountUsername, setAccountUsername] = useState("Player");
   const [nav, setNav] = useState<NavState>({ scrolled: false, collapsed: false, title: "" });
@@ -132,6 +143,8 @@ function ShellFrame({ session }: { session: AppSession }) {
             >
               <span className={`tile tile-${item.tile}`}><item.icon size={17} strokeWidth={2.1} /></span>
               <span>{item.label}</span>
+              {item.to === "/messages" && <CountBadge className="count-badge-side" count={unread.messages} noun="unread message" />}
+              {item.to === "/friends" && <CountBadge className="count-badge-side" count={unread.requests} noun="friend request" />}
             </NavLink>
           ))}
         </nav>
@@ -149,8 +162,10 @@ function ShellFrame({ session }: { session: AppSession }) {
           <span className="navbar-title" aria-hidden="true">{nav.title}</span>
           <div className="navbar-right">
             <WalletPill />
-            <button type="button" className="navbar-account" onClick={() => setAccountOpen(true)} aria-label="Account" aria-haspopup="dialog">
+            <button type="button" className="navbar-account" onClick={() => setAccountOpen(true)}
+              aria-label={unread.total > 0 ? `Account, ${unreadSpeech(unread.total, "new item")}` : "Account"} aria-haspopup="dialog">
               <span className="avatar" style={{ "--size": "34px" } as React.CSSProperties}>{initial}</span>
+              {unread.total > 0 && <span className="count-dot" aria-hidden="true" />}
             </button>
           </div>
         </header>
@@ -185,11 +200,13 @@ function ShellFrame({ session }: { session: AppSession }) {
               <Link to="/friends" className="row has-tile" onClick={() => setAccountOpen(false)}>
                 <span className="tile tile-indigo"><Users size={17} /></span>
                 <span className="row-body"><span className="row-title">Friends</span></span>
+                <CountBadge count={unread.requests} noun="friend request" />
                 <ChevronRight size={16} className="row-chevron" />
               </Link>
               <Link to="/messages" className="row has-tile" onClick={() => setAccountOpen(false)}>
                 <span className="tile tile-teal"><Mail size={17} /></span>
                 <span className="row-body"><span className="row-title">Messages</span></span>
+                <CountBadge count={unread.messages} noun="unread message" />
                 <ChevronRight size={16} className="row-chevron" />
               </Link>
               <Link to="/settings?section=profile" className="row has-tile" onClick={() => setAccountOpen(false)}>
