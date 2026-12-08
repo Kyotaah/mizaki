@@ -143,12 +143,6 @@ async function lookupPresence(userId: number): Promise<Response> {
         genre = game?.genre ?? null;
         const placeId = game?.rootPlaceId ?? presence.rootPlaceId ?? presence.placeId;
         if (placeId) gameUrl = `https://www.roblox.com/games/${placeId}`;
-        // Roblox still accepts this legacy server deep link, although its public
-        // deep-link flow is deprecated. Only expose it when Roblox supplies the JobId.
-        const activePlaceId = presence.placeId ?? placeId;
-        if (activePlaceId && presence.gameId) {
-          joinUrl = `https://www.roblox.com/games/start?placeId=${activePlaceId}&gameInstanceId=${encodeURIComponent(presence.gameId)}`;
-        }
       }
 
       if (thumbnailResponse?.ok) {
@@ -160,6 +154,12 @@ async function lookupPresence(userId: number): Promise<Response> {
     } catch {
       // Presence is still useful even if game details are unavailable.
     }
+  }
+
+  // Roblox still accepts this legacy server deep link, although its public
+  // deep-link flow is deprecated. Only expose it when Roblox supplies the JobId.
+  if (presence.userPresenceType === 2 && presence.placeId && presence.gameId) {
+    joinUrl = `https://www.roblox.com/games/start?placeId=${presence.placeId}&gameInstanceId=${encodeURIComponent(presence.gameId)}`;
   }
 
   const status =
