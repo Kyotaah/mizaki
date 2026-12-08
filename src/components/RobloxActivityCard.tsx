@@ -5,6 +5,8 @@ export type RobloxActivity = {
   lastLocation: string | null;
   gameName: string | null;
   gameUrl: string | null;
+  /** Best-effort legacy Roblox deep link to the exact live server instance. */
+  joinUrl?: string | null;
   gameThumbnailUrl?: string | null;
   playing?: number | null;
   maxPlayers?: number | null;
