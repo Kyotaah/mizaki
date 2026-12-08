@@ -70,7 +70,7 @@ function VoiceMessagePlayer({ src, name }: { src: string; name: string }) {
         onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onEnded={() => { setPlaying(false); setCurrent(0); }}
+        onEnded={() => { setPlaying(false); setCurrent(0); if (audioRef.current) audioRef.current.currentTime = 0; }}
         onError={() => setPlayError("This voice message is unavailable.")}
       />
       <button
