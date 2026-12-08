@@ -129,6 +129,7 @@ create index if not exists profile_media_reviews_pending_idx
 
 alter table public.profile_media_reviews enable row level security;
 revoke all privileges on table public.profile_media_reviews from anon, authenticated;
+grant all privileges on table public.profile_media_reviews to service_role;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
