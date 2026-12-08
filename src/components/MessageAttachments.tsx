@@ -82,8 +82,33 @@ function VoiceMessagePlayer({ src, name }: { src: string; name: string }) {
         {playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}
       </button>
       <div className="chat-voice-track">
-        <div className="chat-voice-waveform" aria-hidden="true">
-          {Array.from({ length:  32 }, (_, index) => {
+        <div
+          className="chat-voice-waveform"
+          role="slider"
+          aria-label="Seek voice message"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration)}
+          aria-valuenow={Math.round(current)}
+          aria-valuetext={`${formatAudioTime(current)} of ${formatAudioTime(duration)}`}
+          aria-disabled={duration <= 0}
+          tabIndex={duration > 0 ? 0 : -1}
+          onClick={(event) => {
+            const audio = audioRef.current;
+            if (!audio || duration <= 0) return;
+            const bounds = event.currentTarget.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+            audio.currentTime = ratio * duration;
+            setCurrent(audio.currentTime);
+          }}
+          onKeyDown={(event) => {
+            const audio = audioRef.current;
+            if (!audio || duration <= 0 || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+            event.preventDefault();
+            audio.currentTime = Math.max(0, Math.min(duration, audio.currentTime + (event.key === "ArrowRight" ? 5 : -5)));
+            setCurrent(audio.currentTime);
+          }}
+        >
+          {Array.from({ length: 32 }, (_, index) => {
             const height = 20 + ((index * 17 + 11) % 72);
             return <span key={index} className={index / 32 < progress ? "heard" : ""} style={{ height: `${height}%` }} />;
           })}
