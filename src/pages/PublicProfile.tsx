@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Award, BadgeCheck, ChevronRight, ExternalLink, Gamepad2, MessageCircle, ShieldCheck, Trophy, UserRoundX } from "lucide-react";
+import { Award, BadgeCheck, ChevronRight, ExternalLink, Gamepad2, MessageCircle, Music2, ShieldCheck, Trophy, UserRoundX } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import { profileAppearanceStyle, type MizakiProfile } from "../lib/profile";
@@ -13,6 +13,7 @@ import { loadDecorationFor } from "../lib/rozaki";
 import { friendlyError, startDirectMessage } from "../lib/chat";
 import { useShowcase } from "../lib/showcase";
 import { GameBadgesRow, LastGameCard, RobloxBadgesRow } from "../components/RobloxShowcase";
+import "./mochy-presence.css";
 
 type PublicProfileData = MizakiProfile & {
   roblox_user_id: number | null;
@@ -35,6 +36,16 @@ type RobloxPublicData = {
 
 type RobloxPresence = RobloxActivity;
 type PublicRobloxAlt = PublicRobloxAltAccount;
+
+type PublicMochyPresence = {
+  track_title: string;
+  artist: string;
+  album: string;
+  playback_state: "playing" | "paused" | "buffering";
+  artwork_url: string | null;
+  updated_at: string;
+  expires_at: string;
+};
 
 type PublicAchievement = {
   id: string;
@@ -71,6 +82,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const [robloxPresenceUpdatedAt, setRobloxPresenceUpdatedAt] = useState<Date | null>(null);
   const [robloxAltAccounts, setRobloxAltAccounts] = useState<PublicRobloxAlt[]>([]);
   const [robloxAltPresence, setRobloxAltPresence] = useState<Record<number, RobloxPresence>>({});
+  const [mochyPresence, setMochyPresence] = useState<PublicMochyPresence | null>(null);
   const [selectedAltAccount, setSelectedAltAccount] = useState<PublicRobloxAlt | null>(null);
   const [achievements, setAchievements] = useState<PublicAchievement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,6 +94,35 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const profileId = profile?.id;
   const showcase = useShowcase(profileId, profile?.roblox_user_id);
   const showcaseWaiting = (showcase.loading || showcase.refreshing) && !showcase.showcase;
+
+  useEffect(() => {
+    const client = supabase;
+    if (!profileId || !client) {
+      setMochyPresence(null);
+      return;
+    }
+    let cancelled = false;
+    const loadMochyPresence = async () => {
+      const { data, error: presenceError } = await client
+        .from("mochy_presence")
+        .select("track_title, artist, album, playback_state, artwork_url, updated_at, expires_at")
+        .eq("user_id", profileId)
+        .gt("expires_at", new Date().toISOString())
+        .maybeSingle();
+      if (cancelled) return;
+      if (presenceError || !data) {
+        setMochyPresence(null);
+        return;
+      }
+      setMochyPresence(data as PublicMochyPresence);
+    };
+    void loadMochyPresence();
+    const interval = window.setInterval(() => void loadMochyPresence(), 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [profileId, session?.user.id]);
 
   useEffect(() => {
     if (!profileId) return;
@@ -414,6 +455,17 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
               <span className="chip"><Gamepad2 size={14} /> Gamer</span>
               {profile.roblox_user_id && <span className="chip chip-green"><BadgeCheck size={14} /> Roblox verified</span>}
             </div>
+            {mochyPresence && (
+              <div className="mochy-now-playing" aria-label="Mochy Music listening status">
+                <span className="mochy-now-playing-icon">{mochyPresence.artwork_url ? <img src={mochyPresence.artwork_url} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <Music2 size={19} />}</span>
+                <div className="mochy-now-playing-copy">
+                  <small>{mochyPresence.playback_state === "paused" ? "Paused on Mochy Music" : "Listening on Mochy Music"}</small>
+                  <strong>{mochyPresence.track_title}</strong>
+                  <span>{[mochyPresence.artist, mochyPresence.album].filter(Boolean).join(" · ")}</span>
+                </div>
+                <span className={mochyPresence.playback_state === "playing" ? "mochy-state-dot playing" : "mochy-state-dot"} />
+              </div>
+            )}
             {session && !session.demo && session.user.id !== profile.id && (
               <div className="profile-contact-actions">
                 <button type="button" className="btn btn-primary" onClick={() => void messagePlayer()} disabled={dmBusy}>

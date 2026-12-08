@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.PlaybackException
@@ -29,8 +30,17 @@ class MochyConnectionService : Service() {
     private var browser: MediaBrowser? = null
     private var browserFuture: ListenableFuture<MediaBrowser>? = null
     private var stopping = false
+    private var lastPresenceFingerprint = ""
+    private var lastPresenceSentAt = 0L
 
     private val retryTask = Runnable { connectToMochy() }
+    private val presenceHeartbeat = object : Runnable {
+        override fun run() {
+            if (stopping) return
+            browser?.let { publishPlayerState(it) }
+            handler.postDelayed(this, HEARTBEAT_INTERVAL_MS)
+        }
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -38,6 +48,8 @@ class MochyConnectionService : Service() {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            MochyBridgeApi.clearPresence(this@MochyConnectionService)
+            lastPresenceFingerprint = ""
             updateState(
                 connection = "Mochy connected",
                 playback = "Playback unavailable",
@@ -54,6 +66,8 @@ class MochyConnectionService : Service() {
             browser?.let { runCatching { it.release() } }
             browser = null
             browserFuture = null
+            MochyBridgeApi.clearPresence(this@MochyConnectionService)
+            lastPresenceFingerprint = ""
             updateState(
                 connection = "Reconnecting…",
                 playback = "Waiting for Mochy",
@@ -72,6 +86,15 @@ class MochyConnectionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_REFRESH_PRESENCE) {
+            val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            if (prefs.getBoolean(KEY_ENABLED, false)) {
+                stopping = false
+                startAsForeground(buildNotification("Refreshing MIZAKI listening status…"))
+                browser?.let { publishPlayerState(it, forcePresence = true) } ?: connectToMochy()
+            }
+            return START_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             stopByUser()
             return START_NOT_STICKY
@@ -93,6 +116,8 @@ class MochyConnectionService : Service() {
             artist = "",
             detail = "Looking for Mochy's background media session."
         )
+        handler.removeCallbacks(presenceHeartbeat)
+        handler.postDelayed(presenceHeartbeat, HEARTBEAT_INTERVAL_MS)
         connectToMochy()
         return START_STICKY
     }
@@ -143,6 +168,8 @@ class MochyConnectionService : Service() {
                 connectedBrowser.addListener(playerListener)
                 updateNotification("Connected to Mochy Music")
                 publishPlayerState(connectedBrowser)
+                handler.removeCallbacks(presenceHeartbeat)
+                handler.postDelayed(presenceHeartbeat, HEARTBEAT_INTERVAL_MS)
             } catch (error: Exception) {
                 browserFuture = null
                 handleConnectionFailure(error)
@@ -168,7 +195,7 @@ class MochyConnectionService : Service() {
         scheduleRetry()
     }
 
-    private fun publishPlayerState(player: Player) {
+    private fun publishPlayerState(player: Player, forcePresence: Boolean = false) {
         if (stopping) return
         val metadata = player.mediaMetadata
         val title = metadata.title?.toString()?.trim().orEmpty()
@@ -179,7 +206,7 @@ class MochyConnectionService : Service() {
         val playback = when {
             player.isPlaying -> "Playing"
             player.playbackState == Player.STATE_BUFFERING -> "Buffering"
-            player.playbackState == Player.STATE_ENDED -> "Finished"
+            player.playbackState == Player.STATE_ENDED || player.playbackState == Player.STATE_IDLE -> "Finished"
             title.isNotBlank() -> "Paused"
             else -> "Nothing playing"
         }
@@ -201,10 +228,62 @@ class MochyConnectionService : Service() {
             artwork = artwork,
             position = player.currentPosition.coerceAtLeast(0L),
             duration = player.duration.takeIf { it > 0L } ?: 0L,
-            detail = "Live playback metadata is being read on this phone only."
+            detail = "Playback details stay on this phone unless you enable sharing in MIZAKI Settings."
         )
         updateNotification(
             if (title.isBlank()) "Connected · nothing playing" else "$playback · $currentTitle"
+        )
+        publishMochyPresence(
+            title = title,
+            artist = artist,
+            album = album,
+            playback = playback,
+            durationMs = player.duration.takeIf { it > 0L } ?: 0L,
+            positionMs = player.currentPosition.coerceAtLeast(0L),
+            artwork = artwork,
+            force = forcePresence
+        )
+    }
+
+    private fun publishMochyPresence(
+        title: String,
+        artist: String,
+        album: String,
+        playback: String,
+        durationMs: Long,
+        positionMs: Long,
+        artwork: String,
+        force: Boolean = false
+    ) {
+        if (title.isBlank() || playback == "Finished") {
+            if (lastPresenceFingerprint.isNotBlank()) {
+                MochyBridgeApi.clearPresence(this)
+                lastPresenceFingerprint = ""
+            }
+            return
+        }
+        val state = when (playback) {
+            "Playing" -> "playing"
+            "Buffering" -> "buffering"
+            else -> "paused"
+        }
+        val fingerprint = "$title|$artist|$album|$state"
+        val now = SystemClock.elapsedRealtime()
+        if (!force && fingerprint == lastPresenceFingerprint &&
+            now - lastPresenceSentAt < HEARTBEAT_INTERVAL_MS - 2_000L
+        ) return
+
+        lastPresenceFingerprint = fingerprint
+        lastPresenceSentAt = now
+        MochyBridgeApi.publish(
+            context = this,
+            title = title,
+            artist = artist,
+            album = album,
+            playbackState = state,
+            durationMs = durationMs,
+            positionMs = positionMs,
+            artworkUrl = artwork
         )
     }
 
@@ -310,6 +389,8 @@ class MochyConnectionService : Service() {
     private fun stopByUser() {
         stopping = true
         handler.removeCallbacksAndMessages(null)
+        MochyBridgeApi.clearPresence(this)
+        lastPresenceFingerprint = ""
         browserFuture?.cancel(true)
         browserFuture = null
         browser?.removeListener(playerListener)
@@ -346,6 +427,7 @@ class MochyConnectionService : Service() {
     companion object {
         const val ACTION_START = "com.mizaki.mochybridge.action.START"
         const val ACTION_STOP = "com.mizaki.mochybridge.action.STOP"
+        const val ACTION_REFRESH_PRESENCE = "com.mizaki.mochybridge.action.REFRESH_PRESENCE"
         const val ACTION_STATE_CHANGED = "com.mizaki.mochybridge.action.STATE_CHANGED"
 
         const val PREFS_NAME = "mochy_bridge_state"
@@ -365,6 +447,7 @@ class MochyConnectionService : Service() {
         private const val MOCHY_SERVICE_CLASS = "com.mochyy.mochymusic.playback.MusicService"
         private const val CHANNEL_ID = "mochy_bridge_connection"
         private const val NOTIFICATION_ID = 812
+        private const val HEARTBEAT_INTERVAL_MS = 25_000L
         private const val RETRY_DELAY_MS = 7_000L
         private const val RETRY_WHEN_MISSING_MS = 15_000L
     }
