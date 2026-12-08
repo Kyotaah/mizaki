@@ -19,6 +19,7 @@ const Admin = lazy(() => import("./pages/Admin").then((m) => ({ default: m.Admin
 const Shop = lazy(() => import("./pages/Shop").then((m) => ({ default: m.Shop })));
 const Servers = lazy(() => import("./pages/Servers").then((m) => ({ default: m.Servers })));
 const ServerView = lazy(() => import("./pages/ServerView").then((m) => ({ default: m.ServerView })));
+const ServerSettingsPage = lazy(() => import("./pages/ServerSettingsPage").then((m) => ({ default: m.ServerSettingsPage })));
 const Messages = lazy(() => import("./pages/Messages").then((m) => ({ default: m.Messages })));
 const Friends = lazy(() => import("./pages/Friends").then((m) => ({ default: m.Friends })));
 const JoinInvite = lazy(() => import("./pages/JoinInvite").then((m) => ({ default: m.JoinInvite })));
@@ -109,6 +110,7 @@ export default function App() {
           <Route path="messages" element={<Messages session={session!} />} />
           <Route path="friends" element={<Friends session={session!} />} />
           <Route path="messages/:conversationId" element={<Messages session={session!} />} />
+          <Route path="servers/:serverId/settings" element={<ServerSettingsPage session={session!} />} />
           <Route path="servers/:serverId" element={<ServerView session={session!} />} />
           <Route path="servers/:serverId/:channelId" element={<ServerView session={session!} />} />
           <Route path="join/:code" element={<JoinInvite session={session!} />} />
