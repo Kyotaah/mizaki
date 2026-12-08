@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Archive, Download, ExternalLink, FileAudio, FileImage, FileText, FileVideo, X } from "lucide-react";
+import { Archive, ChevronLeft, ChevronRight, Download, FileAudio, FileImage, FileText, FileVideo, X } from "lucide-react";
 import type { ChatAttachment } from "../lib/chat";
 import { supabase } from "../lib/supabase";
 
@@ -56,9 +56,27 @@ export function MessageAttachments({ attachments = [] }: Props) {
 
   if (attachments.length === 0) return null;
 
-  const selectedImage = attachments.find((item) => item.path === selectedImagePath && isImage(item));
-  const selectedUrl = selectedImage ? urls[selectedImage.path] : undefined;
   const imageAttachments = attachments.filter((item) => isImage(item));
+  const selectedIndex = imageAttachments.findIndex((item) => item.path === selectedImagePath);
+  const selectedImage = selectedIndex >= 0 ? imageAttachments[selectedIndex] : undefined;
+  const selectedUrl = selectedImage ? urls[selectedImage.path] : undefined;
+
+  useEffect(() => {
+    if (!selectedImagePath) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedImagePath(null);
+      if (event.key === "ArrowLeft" && imageAttachments.length > 1) {
+        const next = (selectedIndex - 1 + imageAttachments.length) % imageAttachments.length;
+        setSelectedImagePath(imageAttachments[next].path);
+      }
+      if (event.key === "ArrowRight" && imageAttachments.length > 1) {
+        const next = (selectedIndex + 1) % imageAttachments.length;
+        setSelectedImagePath(imageAttachments[next].path);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [selectedImagePath, selectedIndex, pathsKey]);
 
   return (
     <>
@@ -137,9 +155,31 @@ export function MessageAttachments({ attachments = [] }: Props) {
             <X size={22} />
           </button>
           {imageAttachments.length > 1 && (
-            <span className="chat-media-viewer-count">
-              {imageAttachments.findIndex((item) => item.path === selectedImage.path) + 1} / {imageAttachments.length}
-            </span>
+            <>
+              <span className="chat-media-viewer-count">{selectedIndex + 1} / {imageAttachments.length}</span>
+              <button
+                type="button"
+                className="chat-media-viewer-nav previous"
+                aria-label="Previous image"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setSelectedImagePath(imageAttachments[(selectedIndex - 1 + imageAttachments.length) % imageAttachments.length].path);
+                }}
+              >
+                <ChevronLeft size={25} />
+              </button>
+              <button
+                type="button"
+                className="chat-media-viewer-nav next"
+                aria-label="Next image"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setSelectedImagePath(imageAttachments[(selectedIndex + 1) % imageAttachments.length].path);
+                }}
+              >
+                <ChevronRight size={25} />
+              </button>
+            </>
           )}
           <img src={selectedUrl} alt={selectedImage.name} onClick={(event) => event.stopPropagation()} />
           <div className="chat-media-viewer-footer" onClick={(event) => event.stopPropagation()}>
