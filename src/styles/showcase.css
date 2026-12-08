@@ -327,7 +327,7 @@
 
 .badge-row-meta .row-sub { margin: 0; }
 
-.badge-tier {
+.badge-rate-chip {
   display: inline-flex;
   align-items: center;
   width: fit-content;
@@ -340,13 +340,6 @@
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
-}
-
-.badge-tier-ultra,
-.badge-tier-very {
-  color: var(--tint-text);
-  border-color: color-mix(in srgb, var(--tint) 36%, var(--line));
-  background: color-mix(in srgb, var(--tint) 13%, var(--fill));
 }
 
 .badge-rarity-card {
