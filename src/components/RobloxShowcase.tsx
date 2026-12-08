@@ -209,11 +209,6 @@ export function GameBadgesRow({
           Game badge gallery {totalRead > 0 && <span className="shelf-count">{count}</span>}
         </h2>
         <div className="shelf-actions">
-          {canScanBadges && badgeScan && !badgeScan.complete && onScanBadges && (
-            <button type="button" className="shelf-more" onClick={onScanBadges} disabled={scanningBadges}>
-              {scanningBadges ? "Scanning…" : "Continue scan"}
-            </button>
-          )}
           {folders.length > 0 && (
             <button type="button" className="shelf-more" onClick={() => open({ kind: "folders" })}>
               All games
@@ -236,8 +231,8 @@ export function GameBadgesRow({
           />
         ) : folders.length === 0 ? (
           <ShelfNote
-            title={badgeScan && !badgeScan.complete ? "Building the badge gallery…" : games.total === 0 ? "No game badges yet" : count + " game badges earned"}
-            text={badgeScan && !badgeScan.complete ? "MIZAKI is reading the Roblox inventory in safe batches. Your progress is saved automatically." : games.total === 0 ? "Badges earned in Roblox games will show up here." : "Their details aren't available right now."}
+            title={badgeScan && !badgeScan.complete ? "Building the badge gallery…" : (games?.total ?? totalRead) === 0 ? "No game badges yet" : count + " game badges earned"}
+            text={badgeScan && !badgeScan.complete ? "MIZAKI is reading the Roblox inventory in safe batches. Your progress is saved automatically." : (games?.total ?? totalRead) === 0 ? "Badges earned in Roblox games will show up here." : "Their details aren't available right now."}
           />
         ) : (
           <div className="game-folder-grid game-folder-grid-preview">
