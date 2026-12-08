@@ -14,9 +14,12 @@ export async function supabaseRequest(
 ): Promise<Response> {
   spend(budget);
 
+  // Supabase's new sb_secret_* keys are API keys, not JWTs. Supplying one as
+  // Authorization: Bearer makes PostgREST try to parse it as a JWT and fail.
+  // The apikey header alone selects the service_role for both new secret keys
+  // and legacy service_role JWT keys.
   const headers: Record<string, string> = {
     apikey: env.SUPABASE_SECRET_KEY,
-    Authorization: `Bearer ${env.SUPABASE_SECRET_KEY}`,
     "Content-Type": "application/json",
   };
 
