@@ -471,12 +471,15 @@ export function ServerSettings({
                     const checked = roleDraft[permission.key];
                     const canGrant = isOwner || grantablePermissions[permission.key];
                     return (
-                      <label className="server-role-permission" key={permission.key}>
+                      <div className="server-role-permission" key={permission.key}>
                         <span><b>{permission.label}</b><small>{permission.detail}</small></span>
-                        <input type="checkbox" checked={checked}
+                        <button type="button" role="switch" aria-label={permission.label} aria-checked={checked}
+                          className={`server-role-permission-switch ${checked ? "on" : ""}`}
                           disabled={!canGrant && !checked}
-                          onChange={(event) => setRoleDraft({ ...roleDraft, [permission.key]: event.target.checked })} />
-                      </label>
+                          onClick={() => setRoleDraft({ ...roleDraft, [permission.key]: !checked })}>
+                          <i />
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
