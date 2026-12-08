@@ -23,7 +23,7 @@ export type GameBadge = {
   gameName: string | null;
   placeId: number | null;
   gameIconUrl: string | null;
-  /** Roblox's win-rate percentage among players who joined the awarding experience. */
+  /** Roblox's raw badge win-rate percentage; MIZAKI does not infer a named rarity tier from it. */
   winRatePercentage: number | null;
 };
 
