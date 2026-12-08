@@ -368,6 +368,47 @@ export async function listRoles(serverId: string): Promise<RoleRow[]> {
   return (data ?? []) as RoleRow[];
 }
 
+export type RolePermission =
+  | "can_manage_channels"
+  | "can_manage_members"
+  | "can_manage_roles"
+  | "can_delete_messages"
+  | "can_manage_server";
+
+export type RoleInput = {
+  name: string;
+  color: string;
+  position: number;
+} & Record<RolePermission, boolean>;
+
+export async function createRole(serverId: string, values: RoleInput): Promise<RoleRow> {
+  const { data, error } = await client()
+    .from("server_roles")
+    .insert({ server_id: serverId, ...values })
+    .select(ROLE_FIELDS)
+    .single();
+
+  if (error) throw error;
+  return data as RoleRow;
+}
+
+export async function updateRole(roleId: string, values: RoleInput): Promise<RoleRow> {
+  const { data, error } = await client()
+    .from("server_roles")
+    .update(values)
+    .eq("id", roleId)
+    .select(ROLE_FIELDS)
+    .single();
+
+  if (error) throw error;
+  return data as RoleRow;
+}
+
+export async function deleteRole(roleId: string): Promise<void> {
+  const { error } = await client().from("server_roles").delete().eq("id", roleId);
+  if (error) throw error;
+}
+
 export async function listMembers(serverId: string): Promise<MemberRow[]> {
   const { data, error } = await client()
     .from("server_members")
