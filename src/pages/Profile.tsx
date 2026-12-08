@@ -164,16 +164,9 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
     setNotice("");
 
     try {
-      const url = await uploadProfileMedia(session.user.id, file, type);
-
-      const updatedProfile = await saveProfile({
-        ...currentProfile,
-        [type === "avatar" ? "avatar_url" : "banner_url"]: url,
-      });
-
-      setProfile(updatedProfile);
+      await uploadProfileMedia(session.user.id, file, type);
       setNotice(
-        `${type === "avatar" ? "Avatar" : "Banner"} updated successfully.`
+        `${type === "avatar" ? "Avatar" : "Banner"} received. It will appear after MIZAKI safety review.`
       );
     } catch (error) {
       setNotice(
