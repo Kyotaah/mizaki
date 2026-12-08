@@ -353,6 +353,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
           <p className="group-footer char-count" aria-live="polite">{profile.bio.length} of 160</p>
 
           </div>
+          <div className="profile-appearance-fields">
           <h2 className="group-title profile-form-gap">Profile appearance</h2>
           <section className="profile-appearance-editor" aria-label="Free-form profile appearance editor">
             <div className="profile-editor-intro">
@@ -439,6 +440,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
             </section>
             <p className="profile-editor-safety">MIZAKI accepts safe color values and built-in effects only. Custom scripts, HTML, and SVG uploads are not allowed.</p>
           </section>
+          </div>
 
           {notice && (
             <div className={`banner ${failed ? "banner-error" : "banner-success"}`} role="status">{notice}</div>
