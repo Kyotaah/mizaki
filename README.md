@@ -29,13 +29,14 @@ Achievement icons are stored as `glyph:<name>` (for example `glyph:trophy`), or 
 | Roles and moderation | Owner, Admin, Moderator and Member roles with ranks. Nobody can promote, demote, kick or edit anyone at or above their own rank. |
 | Friends | Search members, send and manage friend requests, accept requests and remove friends |
 | Direct messages | One-to-one private conversations with realtime updates, replies, reactions, edit/delete and a polling fallback |
+| Unread badges | Counts for unread DMs and friend requests, unread styling and timestamps in the conversation list, day dividers in chats, and the total in the browser tab title |
 | Message interactions | Long-press/context menus with Reply, Copy, React, Edit and Delete across server channels and DMs |
 | Rozaki and shop | MIZAKI's own currency. Earn it by chatting, unlocking achievements, verifying Roblox and checking in daily; spend it in the Shop on avatar decorations. |
 | Avatar decorations | 30 hand-drawn decorations (10 still, 20 animated) that sit around your avatar in chat, member lists and profiles. The profile card picks up a glow in the decoration's colour. |
 | Roblox profile showcase | Two badge rows on a linked profile (Roblox's own badges, and game badges with a "See all" sheet) and a last played game. |
 | Mobile and desktop | Drawers for servers, channels and members on small screens; a three-column layout on large ones; four themes (dark, midnight, AMOLED, light) |
 
-Not built yet: group DMs, voice channels, chat file uploads, typing indicators, read receipts, friend presence and in-app notifications.
+Not built yet: group DMs, voice channels, typing indicators, read receipts, friend presence and in-app notifications.
 
 ## Rozaki and avatar decorations
 
