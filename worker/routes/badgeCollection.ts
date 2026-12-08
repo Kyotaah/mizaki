@@ -213,7 +213,8 @@ export async function scanRobloxBadges(request: Request, env: Env): Promise<Resp
   }
 
   if (inventoryRows.length > 0) {
-    const ids = [...new Set(inventoryRows.map((row) => row.badge_id))];
+    const uniqueInventoryRows = [...new Map(inventoryRows.map((row) => [row.badge_id, row])).values()];
+    const ids = uniqueInventoryRows.map((row) => row.badge_id);
     const existingResponse = await supabaseRequest(
       env,
       `roblox_game_badges?select=badge_id&user_id=eq.${encodeURIComponent(memberId)}&roblox_user_id=eq.${robloxUserId}&badge_id=in.(${ids.join(",")})`,
@@ -224,7 +225,7 @@ export async function scanRobloxBadges(request: Request, env: Env): Promise<Resp
     );
     if (!existingResponse.ok) throw new HttpError(500, "Could not check the saved Roblox badge collection.");
     const existing = new Set(((await existingResponse.json()) as { badge_id: number }[]).map((row) => Number(row.badge_id)));
-    const newRows = inventoryRows.filter((row) => !existing.has(row.badge_id));
+    const newRows = uniqueInventoryRows.filter((row) => !existing.has(row.badge_id));
     if (newRows.length > 0) {
       const insert = await supabaseRequest(
         env,
