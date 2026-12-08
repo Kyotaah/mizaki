@@ -15,9 +15,11 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 
 class MainActivity : Activity() {
@@ -27,6 +29,9 @@ class MainActivity : Activity() {
     private lateinit var trackArtist: TextView
     private lateinit var detailLabel: TextView
     private lateinit var toggleButton: Button
+    private lateinit var pairingCodeInput: EditText
+    private lateinit var pairingButton: Button
+    private lateinit var pairingStatus: TextView
     private var receiverRegistered = false
 
     private val stateReceiver = object : BroadcastReceiver() {
@@ -114,6 +119,49 @@ class MainActivity : Activity() {
         nowPlayingCard.addView(trackArtist)
         content.addView(nowPlayingCard, spaced())
 
+        val pairingCard = card()
+        pairingCard.addView(text("LINK TO YOUR MIZAKI ACCOUNT", 11f, 0xFF9CA3B8.toInt(), true))
+        pairingCard.addView(text(
+            "In MIZAKI, open Settings → Connections and generate a one-time pairing code. Enter it here to link this phone.",
+            13f,
+            0xFFB7BAC8.toInt()
+        ).apply { setPadding(0, dp(8), 0, dp(12)) })
+        pairingCodeInput = EditText(this).apply {
+            hint = "12-character pairing code"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            isSingleLine = true
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xFF777D90.toInt())
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(0xFF10131D.toInt())
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFF34394A.toInt())
+            }
+        }
+        pairingCard.addView(pairingCodeInput, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(52)
+        ))
+        pairingButton = Button(this).apply {
+            text = "Link MIZAKI account"
+            isAllCaps = false
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF7557D9.toInt()))
+            setOnClickListener { linkMizakiAccount() }
+        }
+        pairingCard.addView(pairingButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(50)
+        ).apply { topMargin = dp(10) })
+        pairingStatus = text("MIZAKI account not linked.", 12f, 0xFFB7BAC8.toInt()).apply {
+            setPadding(0, dp(9), 0, 0)
+        }
+        pairingCard.addView(pairingStatus)
+        content.addView(pairingCard, spaced())
+
         toggleButton = Button(this).apply {
             text = "Start background connection"
             isAllCaps = false
@@ -130,9 +178,9 @@ class MainActivity : Activity() {
         val privacyCard = card().apply {
             setPadding(dp(17), dp(16), dp(17), dp(16))
         }
-        privacyCard.addView(text("Privacy in this alpha", 15f, Color.WHITE, true))
+        privacyCard.addView(text("Privacy", 15f, Color.WHITE, true))
         privacyCard.addView(text(
-            "This prototype reads playback details from Mochy's Media3 session on this phone. It does not read your Mochy login, Discord token, or private library, and it does not send track data to MIZAKI yet.",
+            "Track details are sent only after you enable sharing in MIZAKI Settings. The bridge token is encrypted with Android Keystore. Your Supabase session, Mochy login and Discord token are never copied here.",
             13f,
             0xFFB7BAC8.toInt()
         ).apply { setPadding(0, dp(8), 0, 0) })
@@ -143,6 +191,49 @@ class MainActivity : Activity() {
             12f,
             0xFF81879A.toInt()
         ).apply { setPadding(dp(2), dp(4), dp(2), 0) })
+    }
+
+    private fun linkMizakiAccount() {
+        val code = pairingCodeInput.text?.toString()?.trim()?.uppercase()?.filter { it.isLetterOrDigit() }.orEmpty()
+        if (code.length != 12) {
+            pairingStatus.text = "Enter the 12-character code from MIZAKI Settings → Connections."
+            return
+        }
+        pairingButton.isEnabled = false
+        pairingStatus.text = "Linking this device securely…"
+        MochyBridgeApi.exchangePairingCode(this, code, Build.MODEL ?: "Android device") { result ->
+            pairingButton.isEnabled = true
+            result.fold(
+                onSuccess = {
+                    pairingCodeInput.setText("")
+                    pairingStatus.text = "MIZAKI account linked. Control sharing and visibility in MIZAKI Settings."
+                    Toast.makeText(this, "MIZAKI account linked", Toast.LENGTH_SHORT).show()
+                    val enabled = getSharedPreferences(MochyConnectionService.PREFS_NAME, MODE_PRIVATE)
+                        .getBoolean(MochyConnectionService.KEY_ENABLED, false)
+                    if (enabled) {
+                        ContextCompat.startForegroundService(
+                            this,
+                            Intent(this, MochyConnectionService::class.java)
+                                .setAction(MochyConnectionService.ACTION_REFRESH_PRESENCE)
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    pairingStatus.text = error.message ?: "Could not link this account. Generate a new code and try again."
+                }
+            )
+            refreshPairingStatus()
+        }
+    }
+
+    private fun refreshPairingStatus() {
+        if (!::pairingStatus.isInitialized) return
+        if (SecureTokenStore.isLinked(this)) {
+            pairingStatus.text = "MIZAKI account linked. Sharing is controlled from MIZAKI Settings."
+        } else if (pairingStatus.text.isNullOrBlank() ||
+            pairingStatus.text.toString().startsWith("MIZAKI account linked")) {
+            pairingStatus.text = "MIZAKI account not linked."
+        }
     }
 
     private fun onToggleConnection() {
@@ -200,6 +291,7 @@ class MainActivity : Activity() {
             ?: "Start the connection to look for Mochy Music."
         detailLabel.text = detail
         toggleButton.text = if (enabled) "Stop background connection" else "Start background connection"
+        refreshPairingStatus()
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
