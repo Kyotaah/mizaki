@@ -349,9 +349,9 @@ export function GameBadgesRow({
               ))}
             </div>
           ) : (
-            <ShelfNote title="No badges found" text="Try a different badge name or rarity filter." />
+            <ShelfNote title="No badges found" text="Try another badge name or change the sort order." />
           )}
-          <p className="group-footer">Roblox supplies a percentage, not official named rarity tiers. Sort by the lowest rate to find the least commonly earned badges.</p>
+          <p className="group-footer">Roblox's response supplies a percentage rather than a named tier. Sort by the lowest rate to find the least commonly earned badges.</p>
         </Sheet>
       )}
 
