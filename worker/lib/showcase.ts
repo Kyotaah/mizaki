@@ -18,7 +18,7 @@ import { isRecord } from "./validation.ts";
  * The same shape is read by the app in src/lib/showcase.ts. Change them together.
  */
 
-export const SHOWCASE_VERSION = 1;
+export const SHOWCASE_VERSION = 2;
 
 /** Open Cloud returns 100 per page, so this reads up to 1,000 badges. */
 export const SHOWCASE_PAGES = 10;
@@ -45,6 +45,9 @@ export type GameBadge = {
   universeId: number | null;
   gameName: string | null;
   placeId: number | null;
+  gameIconUrl: string | null;
+  /** Roblox's win-rate percentage among players who joined the awarding experience. */
+  winRatePercentage: number | null;
 };
 
 export type GameBadges = {
@@ -244,11 +247,18 @@ export async function readBadgeInventory(
 // Badge and game details
 // ---------------------------------------------------------------------------
 
-type BadgeDetail = Pick<GameBadge, "name" | "description" | "universeId" | "gameName" | "placeId">;
+type BadgeDetail = Pick<GameBadge, "name" | "description" | "universeId" | "gameName" | "placeId" | "winRatePercentage">;
 
 export function parseBadgeDetail(raw: unknown): BadgeDetail | null {
   if (!isRecord(raw)) return null;
   const universe = isRecord(raw.awardingUniverse) ? raw.awardingUniverse : null;
+  const statistics = isRecord(raw.statistics) ? raw.statistics : null;
+  const rawWinRate = typeof statistics?.winRatePercentage === "string" && statistics.winRatePercentage.trim()
+    ? Number(statistics.winRatePercentage)
+    : statistics?.winRatePercentage;
+  const winRatePercentage = typeof rawWinRate === "number" && Number.isFinite(rawWinRate) && rawWinRate >= 0 && rawWinRate <= 100
+    ? rawWinRate
+    : null;
   const name = cleanText(raw.displayName, 100) ?? cleanText(raw.name, 100);
   if (!name) return null;
   return {
@@ -257,6 +267,7 @@ export function parseBadgeDetail(raw: unknown): BadgeDetail | null {
     universeId: positiveInt(universe?.id),
     gameName: cleanText(universe?.name, 100),
     placeId: positiveInt(universe?.rootPlaceId),
+    winRatePercentage,
   };
 }
 
@@ -291,7 +302,18 @@ async function readIcons(kind: "badges" | "games", ids: number[], budget?: Budge
 // ---------------------------------------------------------------------------
 
 function emptyBadge(id: number): GameBadge {
-  return { id, name: null, description: null, iconUrl: null, awardedAt: null, universeId: null, gameName: null, placeId: null };
+  return {
+    id,
+    name: null,
+    description: null,
+    iconUrl: null,
+    awardedAt: null,
+    universeId: null,
+    gameName: null,
+    placeId: null,
+    gameIconUrl: null,
+    winRatePercentage: null,
+  };
 }
 
 async function buildGames(
@@ -321,19 +343,26 @@ async function buildGames(
   const icons = await readIcons("badges", noIcon, budget);
   for (const badge of recent) badge.iconUrl = badge.iconUrl ?? icons.get(badge.id) ?? null;
 
+  // One batched thumbnail request supplies folder artwork for every game represented in this selection.
+  const gameIds = [...new Set(recent
+    .filter((badge) => badge.universeId && !badge.gameIconUrl)
+    .map((badge) => badge.universeId as number))].slice(0, 100);
+  const gameIcons = await readIcons("games", gameIds, budget);
+  for (const badge of recent) {
+    if (badge.universeId) badge.gameIconUrl = badge.gameIconUrl ?? gameIcons.get(badge.universeId) ?? null;
+  }
+
   // "Last game" is only claimed when every badge was read and the newest one has a date and a game.
   let lastGame: LastGame | null = null;
   const latest = recent[0];
 
   if (inventory.complete && latest?.awardedAt && latest.universeId) {
     const carried = previous?.lastGame?.universeId === latest.universeId ? previous.lastGame.iconUrl : null;
-    const gameIcons = carried ? new Map<number, string>() : await readIcons("games", [latest.universeId], budget);
-
     lastGame = {
       universeId: latest.universeId,
       placeId: latest.placeId,
       name: latest.gameName,
-      iconUrl: carried ?? gameIcons.get(latest.universeId) ?? null,
+      iconUrl: latest.gameIconUrl ?? carried ?? null,
       badgeName: latest.name,
       awardedAt: latest.awardedAt,
     };
