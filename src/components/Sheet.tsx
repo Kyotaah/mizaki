@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 
 type SheetProps = {
   title: string;
   onClose: () => void;
+  /** Return to the previous screen; defaults to closing back to the underlying page. */
+  onBack?: () => void;
   children: ReactNode;
   /** Extra class on the sheet, for page-specific tweaks. */
   className?: string;
@@ -16,7 +18,7 @@ const CLOSE_MS = 260;
  * modal on larger screens. Closes with Escape or a tap outside, and returns
  * focus to whatever opened it.
  */
-export function Sheet({ title, onClose, children, className = "" }: SheetProps) {
+export function Sheet({ title, onClose, onBack, children, className = "" }: SheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
   const drag = useRef<{ startY: number; lastY: number; lastT: number; velocity: number } | null>(null);
@@ -26,6 +28,8 @@ export function Sheet({ title, onClose, children, className = "" }: SheetProps) 
   // means the effect below runs once, so focus is never pulled back into the sheet.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const onBackRef = useRef(onBack ?? onClose);
+  onBackRef.current = onBack ?? onClose;
 
   const requestClose = useCallback(() => {
     if (closingRef.current) return;
@@ -114,7 +118,13 @@ export function Sheet({ title, onClose, children, className = "" }: SheetProps) 
           aria-hidden="true"
         />
         <div className="sheet-head">
-          <h2>{title}</h2>
+          <div className="sheet-head-main">
+            <button type="button" className="sheet-back" onClick={() => onBackRef.current()} aria-label="Back">
+              <ChevronLeft size={18} aria-hidden="true" />
+              <span>Back</span>
+            </button>
+            <h2>{title}</h2>
+          </div>
           <button type="button" className="icon-button" onClick={requestClose} aria-label="Close">
             <X size={18} />
           </button>
