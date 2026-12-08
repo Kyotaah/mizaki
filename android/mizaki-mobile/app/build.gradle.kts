@@ -4,12 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val supabaseUrl = providers.gradleProperty("MIZAKI_SUPABASE_URL")
+// GitHub Actions can expose an unset secret as an empty environment variable.
+// Normalize blank values before applying the project URL fallback.
+val configuredSupabaseUrl = providers.gradleProperty("MIZAKI_SUPABASE_URL")
     .orElse(providers.environmentVariable("MIZAKI_SUPABASE_URL"))
-    .orElse("https://fzlxobdhqhiujpzxzsdw.supabase.co")
+    .orElse("")
+    .get()
+val supabaseUrl = configuredSupabaseUrl.ifBlank { "https://fzlxobdhqhiujpzxzsdw.supabase.co" }
 val supabaseAnonKey = providers.gradleProperty("MIZAKI_SUPABASE_ANON_KEY")
     .orElse(providers.environmentVariable("MIZAKI_SUPABASE_ANON_KEY"))
     .orElse("")
+    .get()
 
 android {
     namespace = "com.mizaki.mobile"
@@ -21,8 +26,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0-alpha01"
-        buildConfigField("String", "SUPABASE_URL", "\"" + supabaseUrl.get() + "\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"" + supabaseAnonKey.get() + "\"")
+        buildConfigField("String", "SUPABASE_URL", "\"" + supabaseUrl + "\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"" + supabaseAnonKey + "\"")
         buildConfigField("String", "MIZAKI_WEB_URL", "\"https://mizaki.mizaki.workers.dev\"")
     }
 
