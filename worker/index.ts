@@ -7,6 +7,7 @@ import { handleAchievements } from "./routes/achievements.ts";
 import { handleAdmin } from "./routes/admin.ts";
 import { handleRoblox } from "./routes/roblox.ts";
 import { handleLinkPreview } from "./routes/linkPreview.ts";
+import { handleProfile } from "./routes/profile.ts";
 
 interface ScheduledEventLike {
   cron?: string;
@@ -52,7 +53,8 @@ async function handleApi(request: Request, env: Env, ctx: Ctx, url: URL): Promis
   const response =
     (await handleAdmin(request, env, url)) ??
     (await handleRoblox(request, env, url, ctx)) ??
-    (await handleAchievements(request, env, url));
+    (await handleAchievements(request, env, url)) ??
+    (await handleProfile(request, env, url));
 
   return response ?? jsonError("API endpoint not found.", 404);
 }
