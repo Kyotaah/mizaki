@@ -29,26 +29,6 @@ import {
   type MizakiProfile,
 } from "../lib/profile";
 
-function readableTextColor(background: string, gradient: string): { primary: string; muted: string } {
-  const luminance = (hex: string) => {
-    const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "172033";
-    const channels = [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255)
-      .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
-    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-  };
-  const backgrounds = [luminance(background), luminance(gradient)];
-  const contrast = (foreground: number, backdrop: number) =>
-    (Math.max(foreground, backdrop) + 0.05) / (Math.min(foreground, backdrop) + 0.05);
-  const minimumContrast = (foreground: number) =>
-    Math.min(...backgrounds.map((backdrop) => contrast(foreground, backdrop)));
-  const useDarkText = minimumContrast(0) >= minimumContrast(1);
-
-  // Opaque muted colors keep secondary labels readable on both mouse and touch devices.
-  return useDarkText
-    ? { primary: "#171923", muted: "#343746" }
-    : { primary: "#f8f9ff", muted: "#e3e5f0" };
-}
-
 function hexToHsl(hex: string): [number, number, number] {
   const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "172033";
   const r = parseInt(value.slice(0, 2), 16) / 255;
@@ -271,7 +251,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
       {!embedded && <PageHeader title="Profile" subtitle="This is how other players see you across MIZAKI." />}
 
       <div className="profile-layout">
-        <section className="profile-preview-card profile-studio-preview" style={{ ...profileAppearanceStyle(profile.profile_appearance), ...profileTone(decoration), "--profile-text": readableTextColor(profile.profile_appearance.background, profile.profile_appearance.gradient).primary, "--profile-muted-text": readableTextColor(profile.profile_appearance.background, profile.profile_appearance.gradient).muted } as React.CSSProperties} data-profile-effect={profile.profile_appearance.effect} data-profile-layout={profile.profile_appearance.layout} aria-label="Live profile preview">
+        <section className="profile-preview-card profile-studio-preview" style={{ ...profileAppearanceStyle(profile.profile_appearance), ...profileTone(decoration) } as React.CSSProperties} data-profile-effect={profile.profile_appearance.effect} data-profile-layout={profile.profile_appearance.layout} aria-label="Live profile preview">
           <div
             className="profile-cover"
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
@@ -406,8 +386,21 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
           <section className="profile-appearance-editor" aria-label="Free-form profile appearance editor">
             <div className="profile-editor-intro">
               <span className="tile tile-purple"><Sparkles size={17} /></span>
-              <div><b>Make it yours</b><small>Free-form colors, layout, decoration effects and shape. Preview updates instantly.</small></div>
+              <div><b>Make it yours</b><small>Customize your profile while keeping it safe and readable.</small></div>
             </div>
+            <div className="profile-colors-toggle-row">
+              <span><b>Colors & gradients</b><small>Use your own colors instead of your selected MIZAKI theme.</small></span>
+              <button type="button" role="switch" aria-label="Custom profile colors and gradients"
+                aria-checked={profile.profile_appearance.colorsEnabled}
+                className={`switch ${profile.profile_appearance.colorsEnabled ? "on" : ""}`}
+                onClick={() => setProfile({ ...profile, profile_appearance: {
+                  ...profile.profile_appearance,
+                  colorsEnabled: !profile.profile_appearance.colorsEnabled,
+                } })}>
+                <i />
+              </button>
+            </div>
+            {profile.profile_appearance.colorsEnabled ? (
             <section className="profile-editor-disclosure">
               <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.colors}
                 onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, colors: !current.colors }))}>
@@ -505,6 +498,12 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
                 </div>
               )}
             </section>
+            ) : (
+              <div className="profile-colors-theme-note">
+                <span className="tile tile-gray"><Sparkles size={16} /></span>
+                <div><b>Following your MIZAKI theme</b><small>Your profile automatically uses the theme you selected in Settings. Turn on Colors & gradients to create a custom look.</small></div>
+              </div>
+            )}
             <section className="profile-editor-disclosure">
               <button type="button" className="profile-editor-disclosure-trigger" aria-expanded={appearanceSectionsOpen.effects}
                 onClick={() => setAppearanceSectionsOpen((current) => ({ ...current, effects: !current.effects }))}>
