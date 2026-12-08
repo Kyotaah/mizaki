@@ -685,9 +685,22 @@
     box-shadow: none;
   }
   .settings-hub-layout:not(.has-selection) .settings-nav-item.active .settings-nav-icon {
-    background: color-mix(in srgb, var(--fill) 78%, transparent);
-    color: var(--muted);
+    background: var(--fill);
+    color: var(--tint-text);
     transform: none;
+  }
+  /* Keep the resting row neutral, but show a clear highlight while a finger
+     is held down or the row receives keyboard focus. */
+  .settings-hub-layout:not(.has-selection) .settings-nav-item:active,
+  .settings-hub-layout:not(.has-selection) .settings-nav-item:focus-visible {
+    background: color-mix(in srgb, var(--accent) 12%, var(--fill));
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .settings-hub-layout:not(.has-selection) .settings-nav-item:active .settings-nav-icon,
+  .settings-hub-layout:not(.has-selection) .settings-nav-item:focus-visible .settings-nav-icon {
+    background: color-mix(in srgb, var(--accent) 20%, var(--fill));
+    color: var(--tint-text);
   }
   .settings-hub-layout:not(.has-selection) .settings-nav-item.active > svg:last-child {
     animation: none;
@@ -767,7 +780,8 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .settings-nav-item:hover {
-    background: color-mix(in srgb, var(--accent) 7%, var(--fill));
+    background: color-mix(in srgb, var(--accent) 9%, var(--fill));
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
   }
   .settings-mobile-back:hover {
     background: color-mix(in srgb, var(--accent) 15%, var(--fill));
