@@ -45,6 +45,122 @@ export type Showcase = {
   lastGame: LastGame | null;
 };
 
+export type BadgeScanProgress = {
+  complete: boolean;
+  inventoryComplete: boolean;
+  detailsComplete: boolean;
+  scannedCount: number;
+};
+
+type BadgeCollectionRow = {
+  badge_id: number;
+  awarded_at: string | null;
+  name: string | null;
+  description: string | null;
+  icon_url: string | null;
+  universe_id: number | null;
+  game_name: string | null;
+  place_id: number | null;
+  game_icon_url: string | null;
+  win_rate_percentage: number | null;
+};
+
+function mapBadgeRow(row: BadgeCollectionRow): GameBadge {
+  return {
+    id: Number(row.badge_id),
+    name: row.name,
+    description: row.description,
+    iconUrl: row.icon_url,
+    awardedAt: row.awarded_at,
+    universeId: row.universe_id === null ? null : Number(row.universe_id),
+    gameName: row.game_name,
+    placeId: row.place_id === null ? null : Number(row.place_id),
+    gameIconUrl: row.game_icon_url,
+    winRatePercentage: row.win_rate_percentage === null ? null : Number(row.win_rate_percentage),
+  };
+}
+
+export type BadgeCollectionSnapshot = {
+  badges: GameBadge[];
+  scan: BadgeScanProgress | null;
+};
+
+/** Reads every saved badge in bounded pages so large collections do not hit PostgREST's row cap. */
+export async function readBadgeCollection(userId: string): Promise<BadgeCollectionSnapshot> {
+  if (!supabase) return { badges: [], scan: null };
+
+  try {
+    const badges: GameBadge[] = [];
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase
+        .from("roblox_game_badges")
+        .select("badge_id,awarded_at,name,description,icon_url,universe_id,game_name,place_id,game_icon_url,win_rate_percentage")
+        .eq("user_id", userId)
+        .in("detail_status", ["ready", "unavailable"])
+        .order("awarded_at", { ascending: false, nullsFirst: false })
+        .range(offset, offset + pageSize - 1);
+      if (error) return { badges: [], scan: null };
+      const rows = (data ?? []) as unknown as BadgeCollectionRow[];
+      badges.push(...rows.map(mapBadgeRow));
+      if (rows.length < pageSize) break;
+    }
+
+    const { data: scanData, error: scanError } = await supabase
+      .from("roblox_badge_scans")
+      .select("inventory_complete,details_complete,scanned_count")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const scan = !scanError && scanData
+      ? {
+          inventoryComplete: scanData.inventory_complete === true,
+          detailsComplete: scanData.details_complete === true,
+          complete: scanData.inventory_complete === true && scanData.details_complete === true,
+          scannedCount: Number(scanData.scanned_count) || 0,
+        }
+      : null;
+
+    return { badges, scan };
+  } catch {
+    return { badges: [], scan: null };
+  }
+}
+
+/** Runs one bounded scan batch. Repeated calls resume from the saved Roblox page cursor. */
+export async function requestBadgeScan(): Promise<{
+  complete: boolean;
+  inventoryComplete: boolean;
+  detailsComplete: boolean;
+  scannedCount: number;
+  processedBadges: GameBadge[];
+}> {
+  if (!supabase) throw new Error("Sign in to scan Roblox badges.");
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error("Sign in to scan Roblox badges.");
+
+  const response = await fetch("/api/roblox/badges/scan", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${session.access_token}` },
+  });
+  const body = (await response.json().catch(() => ({}))) as {
+    error?: string;
+    complete?: boolean;
+    inventoryComplete?: boolean;
+    detailsComplete?: boolean;
+    scannedCount?: number;
+    processedBadges?: GameBadge[];
+  };
+  if (!response.ok) throw new Error(body.error || "Roblox badge scan could not continue.");
+  return {
+    complete: body.complete === true,
+    inventoryComplete: body.inventoryComplete === true,
+    detailsComplete: body.detailsComplete === true,
+    scannedCount: Number(body.scannedCount) || 0,
+    processedBadges: Array.isArray(body.processedBadges) ? body.processedBadges : [],
+  };
+}
+
 /** A saved copy older than this is refreshed when someone opens the profile. */
 export const STALE_MS = 6 * 60 * 60 * 1000;
 
@@ -105,6 +221,12 @@ export async function requestShowcaseRefresh(userId: string): Promise<RefreshRes
 export type ShowcaseState = {
   showcase: Showcase | null;
   fetchedAt: string | null;
+  gameBadges: GameBadge[];
+  badgeScan: BadgeScanProgress | null;
+  scanningBadges: boolean;
+  canScanBadges: boolean;
+  badgeScanError: string | null;
+  scanBadges: () => Promise<void>;
   /** True until the first read finishes. */
   loading: boolean;
   /** True while the Worker is asking Roblox. */
@@ -120,6 +242,12 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
   const [saved, setSaved] = useState<Saved>({ showcase: null, fetchedAt: null });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [gameBadges, setGameBadges] = useState<GameBadge[]>([]);
+  const [badgeScan, setBadgeScan] = useState<BadgeScanProgress | null>(null);
+  const [scanningBadges, setScanningBadges] = useState(false);
+  const [canScanBadges, setCanScanBadges] = useState(false);
+  const [badgeScanError, setBadgeScanError] = useState<string | null>(null);
+  const scanBusy = useRef(false);
   const alive = useRef(true);
 
   useEffect(() => {
@@ -128,6 +256,42 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
       alive.current = false;
     };
   }, []);
+
+  const scanBadges = useCallback(async (batches = 8) => {
+    if (!userId || scanBusy.current) return;
+    scanBusy.current = true;
+    setScanningBadges(true);
+    setBadgeScanError(null);
+    try {
+      for (let index = 0; index < batches; index += 1) {
+        const result = await requestBadgeScan();
+        if (!alive.current) return;
+        setBadgeScan({
+          complete: result.complete,
+          inventoryComplete: result.inventoryComplete,
+          detailsComplete: result.detailsComplete,
+          scannedCount: result.scannedCount,
+        });
+        if (result.processedBadges.length > 0) {
+          setGameBadges((current) => {
+            const byId = new Map(current.map((badge) => [badge.id, badge]));
+            for (const badge of result.processedBadges) byId.set(badge.id, badge);
+            return [...byId.values()].sort((a, b) => {
+              const left = a.awardedAt ? Date.parse(a.awardedAt) : 0;
+              const right = b.awardedAt ? Date.parse(b.awardedAt) : 0;
+              return right - left;
+            });
+          });
+        }
+        if (result.complete) break;
+      }
+    } catch (error) {
+      if (alive.current) setBadgeScanError(error instanceof Error ? error.message : "Roblox badge scan could not continue.");
+    } finally {
+      scanBusy.current = false;
+      if (alive.current) setScanningBadges(false);
+    }
+  }, [userId]);
 
   const refresh = useCallback(async () => {
     if (!userId) throw new Error("No profile to refresh.");
@@ -144,6 +308,10 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
   useEffect(() => {
     if (!userId || !robloxUserId) {
       setSaved({ showcase: null, fetchedAt: null });
+      setGameBadges([]);
+      setBadgeScan(null);
+      setCanScanBadges(false);
+      setBadgeScanError(null);
       setLoading(false);
       return;
     }
@@ -151,10 +319,20 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
     let cancelled = false;
     setLoading(true);
 
-    readShowcase(userId).then(async (copy) => {
+    Promise.all([readShowcase(userId), readBadgeCollection(userId)]).then(async ([copy, collection]) => {
       if (cancelled) return;
       setSaved(copy);
+      setGameBadges(collection.badges);
+      setBadgeScan(collection.scan);
       setLoading(false);
+
+      // Only the linked profile owner can start/resume a scan. Visitors read the public saved copy.
+      const { data: { session } } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+      const ownsProfile = session?.user.id === userId;
+      setCanScanBadges(ownsProfile);
+      if (!cancelled && ownsProfile && !collection.scan?.complete) {
+        void scanBadges(2);
+      }
 
       const age = copy.fetchedAt ? Date.now() - Date.parse(copy.fetchedAt) : Infinity;
       if (age < STALE_MS) return;
@@ -171,9 +349,9 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
     return () => {
       cancelled = true;
     };
-  }, [userId, robloxUserId]);
+  }, [userId, robloxUserId, scanBadges]);
 
-  return { showcase: saved.showcase, fetchedAt: saved.fetchedAt, loading, refreshing, refresh };
+  return { showcase: saved.showcase, fetchedAt: saved.fetchedAt, gameBadges, badgeScan, scanningBadges, canScanBadges, badgeScanError, scanBadges: () => scanBadges(8), loading, refreshing, refresh };
 }
 
 const stamp = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });

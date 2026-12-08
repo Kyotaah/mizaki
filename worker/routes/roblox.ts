@@ -5,6 +5,7 @@ import { findRobloxUser, getRobloxProfile } from "../lib/roblox.ts";
 import { authenticate, supabaseRequest } from "../lib/supabase.ts";
 import { VERIFICATION_CODE_REGEX, validUsername } from "../lib/validation.ts";
 import { refreshShowcase } from "./showcase.ts";
+import { scanRobloxBadges } from "./badgeCollection.ts";
 
 const FETCH_TIMEOUT_MS = 8_000;
 const VERIFICATION_MINUTES = 5;
@@ -457,6 +458,11 @@ export async function handleRoblox(
   if (pathname === "/api/roblox/accounts/main") {
     if (request.method !== "POST") return methodNotAllowed();
     return promoteAltAccount(request, env);
+  }
+
+  if (pathname === "/api/roblox/badges/scan") {
+    if (request.method !== "POST") return methodNotAllowed();
+    return scanRobloxBadges(request, env);
   }
 
   if (pathname === "/api/roblox/showcase/refresh") {

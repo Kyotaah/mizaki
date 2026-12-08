@@ -11,6 +11,7 @@ Ordered, timestamped SQL files. Together they describe the whole MIZAKI database
 | `20261207100000_roblox_alt_accounts.sql` | Adds verified Roblox alternative accounts, public alt visibility, and transactional main-account switching | **Run this one** before deploying alt-account UI |
 | `20261207120000_roblox_showcase.sql` | Adds the saved Roblox badges table (and a Plus switch column that the next file removes) | **Run this one** (optional, `SETUP.md` step 1i) |
 | `20261208120000_remove_roblox_plus.sql` | Removes the Plus switch column | **Run this one** after the file above |
+| `20261208140000_roblox_complete_badge_collection.sql` | Adds indexed badge rows and resumable scan state for the full Roblox game-badge gallery | **Run this one** before using the complete gallery |
 
 ## Rules
 

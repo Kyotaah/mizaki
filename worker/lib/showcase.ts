@@ -276,7 +276,7 @@ async function readBadgeDetail(badgeId: number, budget?: Budget): Promise<BadgeD
 }
 
 /** Icon links for a batch of badges or games, by id. Missing or still-processing icons are left out. */
-async function readIcons(kind: "badges" | "games", ids: number[], budget?: Budget): Promise<Map<number, string>> {
+export async function readIcons(kind: "badges" | "games", ids: number[], budget?: Budget): Promise<Map<number, string>> {
   const icons = new Map<number, string>();
   if (ids.length === 0) return icons;
 
