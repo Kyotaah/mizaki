@@ -141,11 +141,6 @@ function groupGameBadges(badges: GameBadge[]): GameFolder[] {
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function BadgeTier({ value }: { value: number | null }) {
-  const tier = rarityTier(value);
-  return <span className={"badge-tier badge-tier-" + tier.key}>{tier.label}</span>;
-}
-
 type GameBadgesRowProps = RowProps & {
   badges?: GameBadge[];
   badgeScan?: BadgeScanProgress | null;
