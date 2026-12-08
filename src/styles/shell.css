@@ -347,3 +347,9 @@ html.has-sheet { overflow: hidden; }
 
 .page-loader { display: grid; place-items: center; min-height: 40dvh; }
 .page-loader .boot-spinner { width: 26px; height: 26px; }
+
+/* Keep the Rozaki balance out of the compact phone top bar/notch area.
+   The wallet remains available in the Shop and desktop sidebar. */
+@media (max-width: 1023.98px) {
+  .navbar-right > .wallet-pill { display: none !important; }
+}
