@@ -115,6 +115,14 @@ This creates the private `chat-media` Storage bucket, upload/read policies, and 
 
 This adds the private pairing, linked-device and sharing-settings tables plus the short-lived listening-presence table. Device credentials are stored only as hashes. Row Level Security enforces Everyone/Friends/Nobody visibility on public profiles; the default is sharing off and Friends visibility. Make sure you have already run **1c (Enable Friends)** before this migration, because Friends visibility checks accepted friendships. Apply this migration before deploying the Rich Presence Worker code.
 
+### 1m. Grant the Worker access to Mochy tables (required fix)
+
+1. **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261208230000_mochy_service_role_grants.sql`, copy the full file, paste it in, and press **Run**.
+3. Confirm it reports success. It is safe to run again.
+
+This grants the server-only Mochy tables to the Worker's `service_role`. It does not expose pairing hashes, device tokens or sharing settings to browser users; Row Level Security and the existing public presence-read policy remain in place.
+
 ---
 
 ## 2. Cloudflare (about 5 minutes)
