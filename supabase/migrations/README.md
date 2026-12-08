@@ -14,6 +14,7 @@ Ordered, timestamped SQL files. Together they describe the whole MIZAKI database
 | `20261208140000_roblox_complete_badge_collection.sql` | Adds indexed badge rows and resumable scan state for the full Roblox game-badge gallery | **Run this one** before using the complete gallery |
 | `20261208160000_chat_media_attachments.sql` | Adds private media attachments to server messages and DMs, with chat-membership Storage access | **Run this one** before using chat attachments |
 | `20261208160000_chat_media_attachments.sql` | Adds private chat-media storage for DMs and server channels, attachment metadata, validation limits, and storage access policies | **Run this one** before sending chat attachments |
+| `20261208140000_unread_messages.sql` | Adds `mark_dm_read` and `dm_unread_counts`, marks existing DMs as read, enables friend-request Realtime | **Run this one** (optional, `SETUP.md` step 1j) |
 
 ## Rules
 
