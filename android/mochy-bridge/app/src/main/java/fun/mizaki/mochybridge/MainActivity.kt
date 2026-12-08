@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     private lateinit var playbackLabel: TextView
     private lateinit var trackTitle: TextView
     private lateinit var trackArtist: TextView
+    private lateinit var uploadLabel: TextView
     private lateinit var detailLabel: TextView
     private lateinit var toggleButton: Button
     private lateinit var pairingCodeInput: EditText
@@ -117,6 +118,10 @@ class MainActivity : Activity() {
         nowPlayingCard.addView(trackTitle)
         trackArtist = text("Open Mochy and start a song.", 14f, 0xFFB7BAC8.toInt())
         nowPlayingCard.addView(trackArtist)
+        uploadLabel = text("MIZAKI sync: waiting for the first track update.", 12f, 0xFF9CA3B8.toInt()).apply {
+            setPadding(0, dp(12), 0, 0)
+        }
+        nowPlayingCard.addView(uploadLabel)
         content.addView(nowPlayingCard, spaced())
 
         val pairingCard = card()
@@ -287,6 +292,8 @@ class MainActivity : Activity() {
         playbackLabel.text = prefs.getString(MochyConnectionService.KEY_PLAYBACK, null) ?: "Waiting for Mochy"
         trackTitle.text = prefs.getString(MochyConnectionService.KEY_TITLE, null) ?: "Nothing playing yet"
         trackArtist.text = prefs.getString(MochyConnectionService.KEY_ARTIST, null) ?: "Open Mochy and start a song."
+        uploadLabel.text = prefs.getString(MochyConnectionService.KEY_PUBLISH_STATUS, null)
+            ?: "MIZAKI sync: waiting for the first track update."
         val detail = prefs.getString(MochyConnectionService.KEY_DETAIL, null)
             ?: "Start the connection to look for Mochy Music."
         detailLabel.text = detail
