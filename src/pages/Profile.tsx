@@ -116,7 +116,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
     setBusy(true);
     setNotice("");
     try {
-      const updatedProfile = await saveProfile(profile);
+      const updatedProfile = await saveProfile(currentProfile);
       setProfile(updatedProfile);
       setSavedUsername(updatedProfile.username);
       setNotice("Profile saved successfully.");
