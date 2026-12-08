@@ -86,23 +86,13 @@ beforeEach(() => {
         return new Response(null, { status: 204 });
       }
       if (method === "POST") {
-        pairings.push(body as unknown as Pairing);
+        pairings.push({ ...(body as unknown as Pairing), consumed_at: null });
         return new Response(null, { status: 201 });
       }
       if (method === "PATCH") {
-        const requestedHash = eq("code_hash");
-        const row = pairings.find((item) => item.code_hash === requestedHash &&
+        const row = pairings.find((item) => item.code_hash === eq("code_hash") &&
           item.consumed_at === null && new Date(item.expires_at).getTime() > Date.now());
-        if (!row) {
-          console.error("[test] Mochy pairing PATCH did not match", {
-            requestedHash,
-            storedHashes: pairings.map((item) => item.code_hash),
-            requestedExpiry: url.searchParams.get("expires_at"),
-            storedExpiry: pairings.map((item) => item.expires_at),
-            consumed: pairings.map((item) => item.consumed_at),
-          });
-          return reply([]);
-        }
+        if (!row) return reply([]);
         row.consumed_at = String(body.consumed_at);
         return reply([{ user_id: row.user_id }]);
       }
