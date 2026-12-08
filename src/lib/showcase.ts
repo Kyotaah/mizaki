@@ -357,6 +357,7 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
       if (cancelled) return;
       setGameBadges(snapshot.badges);
       setBadgeScan(snapshot.scan);
+      setLoading(false);
     });
 
     Promise.all([copyPromise, collectionPromise]).then(async ([, collection]) => {
