@@ -407,7 +407,7 @@ export function GameBadgesRow({
           {filteredFolders.length > 0 ? (
             <div className="game-folder-grid">
               {filteredFolders.map((folder) => (
-                <button key={folder.key} type="button" className="game-folder-card" onClick={() => openFolder(folder)}>
+                <button key={folder.key} type="button" className="game-folder-card" onClick={() => openFolder(folder, true)}>
                   <Art src={folder.iconUrl} size="lg">
                     <Folder size={24} />
                   </Art>
