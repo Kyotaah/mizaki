@@ -257,10 +257,10 @@ async function writePresence(request: Request, env: Env): Promise<Response> {
   const positionMs = typeof body.positionMs === "number" && Number.isFinite(body.positionMs)
     ? Math.max(0, Math.min(durationMs || 86_400_000, Math.floor(body.positionMs)))
     : 0;
-  const artworkUrl = typeof body.artworkUrl === "string" &&
-    body.artworkUrl.length <= 2048 &&
-    (() => { try { return new URL(body.artworkUrl).protocol === "https:"; } catch { return false; } })()
-    ? body.artworkUrl
+  const rawArtworkUrl = typeof body.artworkUrl === "string" ? body.artworkUrl : "";
+  const artworkUrl = rawArtworkUrl.length <= 2048 &&
+    (() => { try { return new URL(rawArtworkUrl).protocol === "https:"; } catch { return false; } })()
+    ? rawArtworkUrl
     : null;
   const now = Date.now();
   const updatedAt = new Date(now).toISOString();
