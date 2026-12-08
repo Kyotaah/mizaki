@@ -6,7 +6,8 @@ import { hasSupabaseConfig } from "../lib/supabase";
 import {
   deleteDMMessage, editDMMessage, friendlyError, listDMThreads, loadDMMessages, loadDMReactions,
   sendDMMessage, startDirectMessage, subscribeToDM, subscribeToDMReactions, toggleDMMessageReaction,
-  type DMMessageRow, type DMReactionRow, type DMThread,
+  uploadChatAttachments, removeChatAttachments, mergeChatFiles, clipboardChatFiles,
+  type ChatAttachment, type DMMessageRow, type DMReactionRow, type DMThread,
 } from "../lib/chat";
 import { Avatar } from "../components/Avatar";
 import { PageHeader } from "../components/PageHeader";
@@ -14,6 +15,8 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmojiPicker } from "../components/EmojiPicker";
 import { MessageInteractions, type MessageAction } from "../components/MessageInteractions";
 import { SmartMessageContent } from "../components/SmartMessageContent";
+import { ChatAttachmentPicker } from "../components/ChatAttachmentPicker";
+import { MessageAttachments } from "../components/MessageAttachments";
 import "./messages.css";
 
 export function Messages({ session }: { session: AppSession }) {
@@ -31,6 +34,7 @@ export function Messages({ session }: { session: AppSession }) {
   const [messageBusy, setMessageBusy] = useState(false);
   const [username, setUsername] = useState("");
   const [draft, setDraft] = useState("");
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -68,6 +72,7 @@ export function Messages({ session }: { session: AppSession }) {
       setMessages([]);
       setReactions([]);
       setReplyTarget(null);
+      setPendingFiles([]);
       setEditingId(null);
       setDeleteTarget(null);
       setReactionPickerMessageId(null);
@@ -89,7 +94,8 @@ export function Messages({ session }: { session: AppSession }) {
               return item.id === next?.id
                 && item.content === next.content
                 && item.edited_at === next.edited_at
-                && item.reply_to === next.reply_to;
+                && item.reply_to === next.reply_to
+                && JSON.stringify(item.attachments ?? []) === JSON.stringify(next.attachments ?? []);
             });
           return unchanged ? current : rows;
         });
@@ -201,15 +207,20 @@ export function Messages({ session }: { session: AppSession }) {
   async function send(event: FormEvent) {
     event.preventDefault();
     const content = draft.trim();
-    if (!content || !conversationId || busy || content.length > 2000) return;
+    const files = pendingFiles;
+    if ((!content && files.length === 0) || !conversationId || busy || content.length > 2000) return;
     setBusy(true);
     setDraft("");
+    let uploaded: ChatAttachment[] = [];
     try {
-      const message = await sendDMMessage(conversationId, me, content, replyTarget?.id ?? null);
+      uploaded = await uploadChatAttachments(me, { kind: "dm", id: conversationId }, files);
+      const message = await sendDMMessage(conversationId, me, content, replyTarget?.id ?? null, uploaded);
       setMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
+      setPendingFiles([]);
       setReplyTarget(null);
       void refreshThreads();
     } catch (failure) {
+      if (uploaded.length > 0) await removeChatAttachments(uploaded).catch(() => undefined);
       setDraft(content);
       setError(friendlyError(failure));
     } finally {
@@ -304,7 +315,7 @@ export function Messages({ session }: { session: AppSession }) {
                   </Link>
                   <Link className="dm-thread-conversation" to={"/messages/" + thread.id}>
                     <b>{thread.person.display_name || thread.person.username}</b>
-                    <small>{thread.latest_message?.content ?? "Start a conversation"}</small>
+                    <small>{thread.latest_message?.content || (thread.latest_message?.attachments?.length ? `${thread.latest_message.attachments.length} attachment${thread.latest_message.attachments.length === 1 ? "" : "s"}` : "Start a conversation")}</small>
                   </Link>
                 </div>
               ))}
@@ -392,7 +403,7 @@ export function Messages({ session }: { session: AppSession }) {
                             ?.scrollIntoView({ behavior: "smooth", block: "center" })}
                         >
                           <strong>{repliedTo ? (repliedTo.author_id === me ? "You" : active.person.display_name || active.person.username) : "Original message"}</strong>
-                          <span>{repliedTo?.content ?? "This message is outside the loaded history."}</span>
+                          <span>{repliedTo?.content || (repliedTo?.attachments?.length ? "Attachment" : "This message is outside the loaded history.")}</span>
                         </button>
                       )}
 
@@ -423,7 +434,12 @@ export function Messages({ session }: { session: AppSession }) {
                           </div>
                         </form>
                       ) : (
-                        <div className="dm-message-text"><SmartMessageContent content={message.content} />{message.edited_at && <small className="msg-edited"> (edited)</small>}</div>
+                        <>
+                          {message.content.trim() && (
+                            <div className="dm-message-text"><SmartMessageContent content={message.content} />{message.edited_at && <small className="msg-edited"> (edited)</small>}</div>
+                          )}
+                          <MessageAttachments attachments={message.attachments} />
+                        </>
                       )}
 
                       {!editing && (
@@ -461,8 +477,37 @@ export function Messages({ session }: { session: AppSession }) {
                     <button type="button" aria-label="Cancel reply" onClick={() => setReplyTarget(null)}><X size={16} /></button>
                   </div>
                 )}
-                <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={"Message @" + active.person.username} maxLength={2000} aria-label="Direct message" enterKeyHint="send" autoComplete="off" />
-                <button type="submit" className="btn btn-primary dm-send-button" disabled={busy || !draft.trim()} aria-label="Send message" title="Send message"><Send size={19} strokeWidth={2.4} aria-hidden="true" /></button>
+                <ChatAttachmentPicker
+                  files={pendingFiles}
+                  onChange={setPendingFiles}
+                  onError={setError}
+                  disabled={busy}
+                />
+                <div className="dm-composer-row">
+                  <input
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onPaste={(event) => {
+                      const files = clipboardChatFiles(event.clipboardData);
+                      if (files.length === 0) return;
+                      event.preventDefault();
+                      try {
+                        setPendingFiles(mergeChatFiles(pendingFiles, files));
+                        setError("");
+                      } catch (failure) {
+                        setError(friendlyError(failure));
+                      }
+                    }}
+                    placeholder={"Message @" + active.person.username}
+                    maxLength={2000}
+                    aria-label="Direct message"
+                    enterKeyHint="send"
+                    autoComplete="off"
+                  />
+                  <button type="submit" className="btn btn-primary dm-send-button" disabled={busy || (!draft.trim() && pendingFiles.length === 0)} aria-label="Send message" title="Send message">
+                    <Send size={19} strokeWidth={2.4} aria-hidden="true" />
+                  </button>
+                </div>
               </form>
             </>
           )}
