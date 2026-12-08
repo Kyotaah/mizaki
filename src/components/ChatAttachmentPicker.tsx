@@ -139,7 +139,10 @@ export function ChatAttachmentPicker({ files, onChange, onError, disabled = fals
 
   useEffect(() => () => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
-    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    if (recorderRef.current?.state === "recording") {
+      recorderRef.current.onstop = null;
+      recorderRef.current.stop();
+    }
     streamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
 
@@ -199,7 +202,7 @@ export function ChatAttachmentPicker({ files, onChange, onError, disabled = fals
             <PendingFile
               key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
               file={file}
-              disabled={disabled}
+              disabled={disabled || recording}
               onRemove={() => onChange(files.filter((_, current) => current !== index))}
             />
           ))}
