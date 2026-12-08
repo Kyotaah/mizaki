@@ -113,7 +113,7 @@ This creates the private `chat-media` Storage bucket, upload/read policies, and 
 2. Open `supabase/migrations/20261208210000_mochy_rich_presence.sql`, copy **all** of it, paste it in, and press **Run**.
 3. Confirm it reports *Success. No rows returned.* It is safe to run again.
 
-This adds the private pairing, linked-device and sharing-settings tables plus the short-lived listening-presence table. Device credentials are stored only as hashes. Row Level Security enforces Everyone/Friends/Nobody visibility on public profiles; the default is sharing off and Friends visibility. Apply this migration before deploying the Rich Presence Worker code.
+This adds the private pairing, linked-device and sharing-settings tables plus the short-lived listening-presence table. Device credentials are stored only as hashes. Row Level Security enforces Everyone/Friends/Nobody visibility on public profiles; the default is sharing off and Friends visibility. Make sure you have already run **1c (Enable Friends)** before this migration, because Friends visibility checks accepted friendships. Apply this migration before deploying the Rich Presence Worker code.
 
 ---
 
