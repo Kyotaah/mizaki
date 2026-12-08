@@ -11,6 +11,7 @@ type Stats = {
   servers: number | null;
   achievements: number | null;
   robloxName: string | null | undefined;
+  username: string | null;
 };
 
 function greeting(date: Date): string {
@@ -23,9 +24,9 @@ function greeting(date: Date): string {
 
 export function Dashboard({ session }: { session: AppSession }) {
   const now = new Date();
-  const name = session.user.email?.split("@")[0] || "player";
+  const [username, setUsername] = useState<string | null>(session.demo ? "player" : null);
   const caption = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(now);
-  const [stats, setStats] = useState<Stats>({ servers: null, achievements: null, robloxName: undefined });
+  const [stats, setStats] = useState<Stats>({ servers: null, achievements: null, robloxName: undefined, username: null });
   const { status: economy, wallet } = useEconomy();
   const showRozaki = economy === "ready" && wallet !== null;
 
@@ -39,7 +40,7 @@ export function Dashboard({ session }: { session: AppSession }) {
       const [servers, achievements, profile] = await Promise.allSettled([
         listMyServers(userId),
         db.from("user_achievements").select("achievement_id", { count: "exact", head: true }).eq("user_id", userId),
-        db.from("profiles").select("roblox_username").eq("id", userId).maybeSingle(),
+        db.from("profiles").select("username, roblox_username").eq("id", userId).maybeSingle(),
       ]);
       if (!alive) return;
       setStats({
@@ -49,7 +50,16 @@ export function Dashboard({ session }: { session: AppSession }) {
           profile.status === "fulfilled" && !profile.value.error
             ? ((profile.value.data as { roblox_username?: string | null } | null)?.roblox_username ?? null)
             : undefined,
+        username:
+          profile.status === "fulfilled" && !profile.value.error
+            ? ((profile.value.data as { username?: string | null } | null)?.username ?? null)
+            : null,
       });
+      setUsername(
+        profile.status === "fulfilled" && !profile.value.error
+          ? ((profile.value.data as { username?: string | null } | null)?.username ?? null)
+          : null,
+      );
     }
 
     void load();
@@ -62,7 +72,7 @@ export function Dashboard({ session }: { session: AppSession }) {
 
   return (
     <div className="home">
-      <PageHeader title={`${greeting(now)}, ${name}`} caption={caption} />
+      <PageHeader title={`${greeting(now)}, ${username || "player"}`} caption={caption} />
 
       {session.demo && (
         <div className="banner home-banner">
