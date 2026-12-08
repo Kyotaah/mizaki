@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Archive, ChevronLeft, ChevronRight, Download, FileAudio, FileImage, FileText, FileVideo, X } from "lucide-react";
 import type { ChatAttachment } from "../lib/chat";
@@ -28,6 +28,7 @@ export function MessageAttachments({ attachments = [] }: Props) {
   const pathsKey = useMemo(() => items.map((item) => item.path).join("|"), [items]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [selectedImagePath, setSelectedImagePath] = useState<string | null>(null);
+  const touchStartX = useRef<number | null>(null);
   const imageAttachments = items.filter((item) => isImage(item));
   const selectedIndex = imageAttachments.findIndex((item) => item.path === selectedImagePath);
   const selectedImage = selectedIndex >= 0 ? imageAttachments[selectedIndex] : undefined;
@@ -150,6 +151,21 @@ export function MessageAttachments({ attachments = [] }: Props) {
           aria-modal="true"
           aria-label={selectedImage.name}
           onClick={() => setSelectedImagePath(null)}
+          onTouchStart={(event) => {
+            touchStartX.current = event.changedTouches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(event) => {
+            const startX = touchStartX.current;
+            const endX = event.changedTouches[0]?.clientX;
+            touchStartX.current = null;
+            if (startX === null || endX === undefined || imageAttachments.length < 2) return;
+            const delta = endX - startX;
+            if (Math.abs(delta) < 45) return;
+            const nextIndex = delta < 0
+              ? (selectedIndex + 1) % imageAttachments.length
+              : (selectedIndex - 1 + imageAttachments.length) % imageAttachments.length;
+            setSelectedImagePath(imageAttachments[nextIndex].path);
+          }}
         >
           <button type="button" className="chat-media-viewer-close" onClick={() => setSelectedImagePath(null)} aria-label="Close image viewer">
             <X size={22} />
