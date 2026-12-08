@@ -27,8 +27,8 @@
   text-transform: uppercase;
 }
 .dm-new { display: flex; gap: 8px; }
-.dm-new input,
-.dm-composer input {
+ .dm-new input,
+.dm-composer-row input {
   min-width: 0;
   flex: 1;
   min-height: 44px;
@@ -41,13 +41,13 @@
   font: inherit;
   font-size: 14px;
 }
-.dm-new input:focus,
-.dm-composer input:focus {
+ .dm-new input:focus,
+.dm-composer-row input:focus {
   border-color: color-mix(in srgb, var(--accent) 58%, var(--line));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
-.dm-new input::placeholder,
-.dm-composer input::placeholder { color: var(--faint); }
+ .dm-new input::placeholder,
+.dm-composer-row input::placeholder { color: var(--faint); }
 .dm-thread-list { display: grid; gap: 4px; }
 .dm-thread {
   min-width: 0;
@@ -142,6 +142,7 @@
 .dm-message time { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; text-align: right; }
 .dm-composer {
   display: flex;
+  flex-direction: column;
   gap: 9px;
   padding: 12px;
   border-top: 1px solid var(--line);
@@ -149,6 +150,9 @@
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
 }
+.dm-composer-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.dm-composer-row input { width: 100%; }
+
 .dm-composer .dm-send-button {
   width: 48px;
   height: 48px;
@@ -201,7 +205,7 @@
   .dm-head { min-height: 64px; padding: 10px 12px; flex: none; }
   .dm-message-list { min-height: 0; padding: 14px 12px; }
   .dm-composer { padding: 10px; flex: none; }
-  .dm-composer input { min-height: 48px; font-size: 16px; }
+  .dm-composer-row input { min-height: 48px; font-size: 16px; }
   .dm-message { max-width: 88%; }
 }
 
@@ -287,3 +291,10 @@
 .dm-message-text { min-width: 0; width: 100%; margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
 .dm-message-text .smart-message-content { gap: 8px; }
 .dm-message-text .smart-message-text { white-space: pre-wrap; }
+
+
+/* Direct-message media: keep the attachment tray above the input, even on short phones. */
+.dm-composer .chat-attachment-composer { width: 100%; }
+.dm-composer .chat-pending-files { max-height: 86px; }
+.dm-message .chat-message-attachments { width: min(100%, 420px); }
+.dm-message-text:empty { display: none; }

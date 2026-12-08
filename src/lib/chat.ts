@@ -40,6 +40,18 @@ export type MemberRow = {
   joined_at: string;
 };
 
+export type ChatAttachment = {
+  id: string;
+  path: string;
+  name: string;
+  mimeType: string;
+  size: number;
+};
+
+export type ChatAttachmentScope =
+  | { kind: "server"; id: string }
+  | { kind: "dm"; id: string };
+
 export type MessageRow = {
   id: number;
   channel_id: string;
@@ -47,6 +59,7 @@ export type MessageRow = {
   author_id: string;
   content: string;
   reply_to: number | null;
+  attachments: ChatAttachment[];
   created_at: string;
   edited_at: string | null;
 };
@@ -70,11 +83,123 @@ export type PersonRow = {
 
 export const MESSAGE_MAX_LENGTH = 2000;
 export const PAGE_SIZE = 50;
+export const CHAT_ATTACHMENT_MAX_FILES = 8;
+export const CHAT_ATTACHMENT_MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const CHAT_ATTACHMENT_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+
+const CHAT_MIME_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
+  "audio/mpeg": "mp3",
+  "audio/mp4": "m4a",
+  "audio/ogg": "ogg",
+  "audio/wav": "wav",
+  "audio/webm": "weba",
+  "application/pdf": "pdf",
+  "text/plain": "txt",
+  "text/markdown": "md",
+  "application/zip": "zip",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+};
+
+const CHAT_EXTENSION_TYPES: Record<string, string> = Object.fromEntries(
+  Object.entries(CHAT_MIME_EXTENSIONS).map(([mime, extension]) => [extension, mime])
+);
+
+export const CHAT_ATTACHMENT_ACCEPT = Object.entries(CHAT_MIME_EXTENSIONS)
+  .flatMap(([mime, extension]) => [mime, "." + extension])
+  .join(",");
+
+export function chatAttachmentMimeType(file: File): string {
+  if (file.type && CHAT_MIME_EXTENSIONS[file.type]) return file.type;
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return CHAT_EXTENSION_TYPES[extension] ?? "";
+}
+
+export function mergeChatFiles(current: File[], incoming: File[]): File[] {
+  const combined = [...current, ...incoming];
+  if (combined.length > CHAT_ATTACHMENT_MAX_FILES) {
+    throw new Error("You can attach up to 8 files per message.");
+  }
+
+  let totalBytes = 0;
+  for (const file of combined) {
+    if (!chatAttachmentMimeType(file)) {
+      throw new Error("That file type isn't supported. Use images, GIFs, video, audio, PDF, or common documents.");
+    }
+    if (file.size < 1 || file.size > CHAT_ATTACHMENT_MAX_FILE_BYTES) {
+      throw new Error("Each attachment must be 25 MB or smaller.");
+    }
+    totalBytes += file.size;
+  }
+  if (totalBytes > CHAT_ATTACHMENT_MAX_TOTAL_BYTES) {
+    throw new Error("Attachments must total 50 MB or less per message.");
+  }
+  return combined;
+}
+
+export async function uploadChatAttachments(
+  userId: string,
+  scope: ChatAttachmentScope,
+  files: File[]
+): Promise<ChatAttachment[]> {
+  if (files.length === 0) return [];
+  if (!supabase) throw new Error("Chat media storage is unavailable.");
+  mergeChatFiles([], files);
+
+  const uploadedPaths: string[] = [];
+  const attachments: ChatAttachment[] = [];
+  const storage = supabase.storage.from("chat-media");
+  const folder = scope.kind === "server" ? "servers" : "dms";
+
+  try {
+    for (const file of files) {
+      const mimeType = chatAttachmentMimeType(file);
+      const id = crypto.randomUUID();
+      const path = `${userId}/${folder}/${scope.id}/${id}.${CHAT_MIME_EXTENSIONS[mimeType]}`;
+      const { error } = await storage.upload(path, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: mimeType,
+      });
+      if (error) throw error;
+      uploadedPaths.push(path);
+      attachments.push({ id, path, name: file.name, mimeType, size: file.size });
+    }
+    return attachments;
+  } catch (error) {
+    if (uploadedPaths.length > 0) {
+      await storage.remove(uploadedPaths).catch(() => undefined);
+    }
+    throw error;
+  }
+}
+
+export async function removeChatAttachments(attachments: ChatAttachment[]): Promise<void> {
+  if (!supabase || attachments.length === 0) return;
+  const paths = attachments.map((attachment) => attachment.path);
+  const { error } = await supabase.storage.from("chat-media").remove(paths);
+  if (error) throw error;
+}
+
+export function clipboardChatFiles(data: DataTransfer): File[] {
+  return Array.from(data.items)
+    .filter((item) => item.kind === "file")
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null);
+}
 
 const SERVER_FIELDS = "id, name, description, icon_url, owner_id, is_public, invite_code, created_at";
 const ROLE_FIELDS =
   "id, server_id, name, color, position, is_default, can_manage_channels, can_manage_members, can_manage_roles, can_delete_messages, can_manage_server";
-const MESSAGE_FIELDS = "id, channel_id, server_id, author_id, content, reply_to, created_at, edited_at";
+const MESSAGE_FIELDS = "id, channel_id, server_id, author_id, content, reply_to, attachments, created_at, edited_at";
 
 function client() {
   if (!supabase) {
@@ -289,11 +414,16 @@ export async function sendMessage(
   channelId: string,
   authorId: string,
   content: string,
-  replyTo: number | null = null
+  replyTo: number | null = null,
+  attachments: ChatAttachment[] = []
 ): Promise<MessageRow> {
+  const trimmed = content.trim();
+  if ((!trimmed && attachments.length === 0) || trimmed.length > MESSAGE_MAX_LENGTH) {
+    throw new Error("Write a message or attach a file. Messages can be up to 2000 characters.");
+  }
   const { data, error } = await client()
     .from("messages")
-    .insert({ channel_id: channelId, author_id: authorId, content, reply_to: replyTo })
+    .insert({ channel_id: channelId, author_id: authorId, content: trimmed, reply_to: replyTo, attachments })
     .select(MESSAGE_FIELDS)
     .single();
 
@@ -314,8 +444,21 @@ export async function editMessage(id: number, content: string): Promise<MessageR
 }
 
 export async function deleteMessage(id: number): Promise<void> {
-  const { error } = await client().from("messages").delete().eq("id", id);
+  const db = client();
+  const { data: row, error: readError } = await db
+    .from("messages")
+    .select("attachments")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) throw readError;
+
+  const attachments = ((row as { attachments?: ChatAttachment[] } | null)?.attachments ?? []);
+  const { error } = await db.from("messages").delete().eq("id", id);
   if (error) throw error;
+
+  // The sender can remove their own private uploads. A moderator deleting another
+  // member's message may not own those objects; that cleanup is intentionally best-effort.
+  if (attachments.length) await removeChatAttachments(attachments).catch(() => undefined);
 }
 
 export async function loadReactions(serverId: string): Promise<ReactionRow[]> {
@@ -503,6 +646,7 @@ export type DMMessageRow = {
   author_id: string;
   content: string;
   reply_to: number | null;
+  attachments: ChatAttachment[];
   created_at: string;
   edited_at: string | null;
 };
@@ -522,7 +666,7 @@ export type DMThread = {
   latest_message: DMMessageRow | null;
 };
 
-const DM_MESSAGE_FIELDS = "id, conversation_id, author_id, content, reply_to, created_at, edited_at";
+const DM_MESSAGE_FIELDS = "id, conversation_id, author_id, content, reply_to, attachments, created_at, edited_at";
 
 /** Lists the signed-in member's one-to-one conversations and their latest message. */
 export async function listDMThreads(userId: string): Promise<DMThread[]> {
@@ -633,16 +777,17 @@ export async function sendDMMessage(
   conversationId: string,
   authorId: string,
   content: string,
-  replyTo: number | null = null
+  replyTo: number | null = null,
+  attachments: ChatAttachment[] = []
 ): Promise<DMMessageRow> {
   const trimmed = content.trim();
-  if (!trimmed || trimmed.length > MESSAGE_MAX_LENGTH) {
-    throw new Error("Messages must be between 1 and 2000 characters.");
+  if ((!trimmed && attachments.length === 0) || trimmed.length > MESSAGE_MAX_LENGTH) {
+    throw new Error("Write a message or attach a file. Messages can be up to 2000 characters.");
   }
 
   const { data, error } = await client()
     .from("dm_messages")
-    .insert({ conversation_id: conversationId, author_id: authorId, content: trimmed, reply_to: replyTo })
+    .insert({ conversation_id: conversationId, author_id: authorId, content: trimmed, reply_to: replyTo, attachments })
     .select(DM_MESSAGE_FIELDS)
     .single();
 
@@ -668,8 +813,19 @@ export async function editDMMessage(id: number, content: string): Promise<DMMess
 
 /** Deletes a private message. RLS verifies authorship and conversation membership. */
 export async function deleteDMMessage(id: number): Promise<void> {
-  const { error } = await client().from("dm_messages").delete().eq("id", id);
+  const db = client();
+  const { data: row, error: readError } = await db
+    .from("dm_messages")
+    .select("attachments")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) throw readError;
+
+  const attachments = ((row as { attachments?: ChatAttachment[] } | null)?.attachments ?? []);
+  const { error } = await db.from("dm_messages").delete().eq("id", id);
   if (error) throw error;
+
+  if (attachments.length) await removeChatAttachments(attachments).catch(() => undefined);
 }
 
 /** Loads reactions visible to members of the specified private conversation. */
