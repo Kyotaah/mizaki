@@ -178,7 +178,16 @@ export async function uploadChatAttachments(
     if (uploadedPaths.length > 0) {
       await storage.remove(uploadedPaths).catch(() => undefined);
     }
-    throw error;
+    const message = typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message: unknown }).message)
+      : "Unknown Storage error.";
+    if (/bucket.*not found|not found.*bucket/i.test(message)) {
+      throw new Error(`CHAT_MEDIA_UPLOAD_BUCKET:${message}`);
+    }
+    if (/row-level security|permission denied/i.test(message)) {
+      throw new Error(`CHAT_MEDIA_UPLOAD_PERMISSION:${message}`);
+    }
+    throw new Error(`CHAT_MEDIA_UPLOAD:${message}`);
   }
 }
 
@@ -215,6 +224,15 @@ export function friendlyError(error: unknown): string {
       ? String((error as { message: unknown }).message)
       : "";
 
+  if (/^CHAT_MEDIA_UPLOAD_PERMISSION:/i.test(message)) {
+    return "MIZAKI couldn't upload this media. Run supabase/migrations/20261208160000_chat_media_attachments.sql in Supabase → SQL Editor; it creates the private chat-media bucket and its upload policies.";
+  }
+  if (/^CHAT_MEDIA_UPLOAD_BUCKET:/i.test(message)) {
+    return "The chat-media Storage bucket is missing. Run supabase/migrations/20261208160000_chat_media_attachments.sql in Supabase → SQL Editor, then try again.";
+  }
+  if (/^CHAT_MEDIA_UPLOAD:/i.test(message)) {
+    return "MIZAKI couldn't upload this media: " + message.replace(/^CHAT_MEDIA_UPLOAD:\s*/i, "");
+  }
   if (/row-level security|permission denied/i.test(message)) {
     return "You do not have permission to do that.";
   }

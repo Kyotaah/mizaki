@@ -54,6 +54,7 @@ import { MessageInteractions, type MessageAction } from "../components/MessageIn
 import { SmartMessageContent } from "../components/SmartMessageContent";
 import { ChatAttachmentPicker } from "../components/ChatAttachmentPicker";
 import { MessageAttachments } from "../components/MessageAttachments";
+import { QuickProfilePreview } from "../components/QuickProfilePreview";
 
 type Permission =
   | "can_manage_channels"
@@ -112,6 +113,7 @@ export function ServerView({ session }: { session: AppSession }) {
   const [membersOpen, setMembersOpen] = useState(false);
   const [panelsScrimMounted, setPanelsScrimMounted] = useState(false);
   const [expandedMember, setExpandedMember] = useState<string | null>(null);
+  const [profilePreview, setProfilePreview] = useState<PersonRow | null>(null);
   const [showJump, setShowJump] = useState(false);
 
   useEffect(() => {
@@ -727,19 +729,19 @@ export function ServerView({ session }: { session: AppSession }) {
                 )}
 
                 <article className={`msg-group ${group.authorId === me ? "mine" : ""}`}>
-                  {authorProfileUrl ? (
-                    <Link className="msg-profile-avatar" to={authorProfileUrl} aria-label={`View ${nameOf(group.authorId)}'s profile`}>
-                      <Avatar name={nameOf(group.authorId)} src={person?.avatar_url} size={38} decoration={person?.decoration_id} />
-                    </Link>
+                  {authorProfileUrl && person ? (
+                    <button type="button" className="msg-profile-avatar" onClick={() => setProfilePreview(person)} aria-label={`Preview ${nameOf(group.authorId)}'s profile`}>
+                      <Avatar name={nameOf(group.authorId)} src={person.avatar_url} size={38} decoration={person.decoration_id} />
+                    </button>
                   ) : (
                     <Avatar name={nameOf(group.authorId)} src={person?.avatar_url} size={38} decoration={person?.decoration_id} />
                   )}
                   <div className="msg-body">
                     <header className="msg-meta">
-                      {authorProfileUrl ? (
-                        <Link className="msg-author-link" to={authorProfileUrl}>
+                      {authorProfileUrl && person ? (
+                        <button type="button" className="msg-author-link" onClick={() => setProfilePreview(person)}>
                           <strong style={color ? { color } : undefined}>{nameOf(group.authorId)}</strong>
-                        </Link>
+                        </button>
                       ) : (
                         <strong style={color ? { color } : undefined}>{nameOf(group.authorId)}</strong>
                       )}
@@ -979,7 +981,6 @@ export function ServerView({ session }: { session: AppSession }) {
             const canKick = can("can_manage_members") && reachable;
             const expandable = canAssign || canKick;
             const expanded = expandedMember === member.user_id;
-            const profileUrl = person?.username ? `/u/${encodeURIComponent(person.username)}` : null;
             const rowContent = (
               <>
                 <Avatar name={nameOf(member.user_id)} src={person?.avatar_url} size={32} decoration={person?.decoration_id} />
@@ -993,10 +994,10 @@ export function ServerView({ session }: { session: AppSession }) {
             return (
               <li key={member.user_id} className="member-item">
                 <div className={`member-row ${expanded ? "expanded" : ""}`}>
-                  {profileUrl ? (
-                    <Link className="member-profile-link" to={profileUrl} aria-label={`View ${nameOf(member.user_id)}'s profile`}>
+                  {person ? (
+                    <button type="button" className="member-profile-link" onClick={() => setProfilePreview(person)} aria-label={`Preview ${nameOf(member.user_id)}'s profile`}>
                       {rowContent}
-                    </Link>
+                    </button>
                   ) : (
                     <div className="member-profile-link">{rowContent}</div>
                   )}
@@ -1034,6 +1035,8 @@ export function ServerView({ session }: { session: AppSession }) {
           })}
         </ul>
       </aside>
+
+      <QuickProfilePreview person={profilePreview} onClose={() => setProfilePreview(null)} />
 
       {reactionPickerMessageId !== null && (
         <EmojiPicker onClose={() => setReactionPickerMessageId(null)} onSelect={selectReaction} />

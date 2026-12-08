@@ -18,11 +18,15 @@ describe("chat reactions and social navigation", () => {
     assert.match(picker, /type="search"/);
     assert.match(picker, /emoji-picker-categories/);
   });
-  it("links chat and member identities to their public profiles", () => {
+  it("opens server chat identities in a preview with a full-profile action", () => {
     const server = read("../../src/pages/ServerView.tsx");
+    const preview = read("../../src/components/QuickProfilePreview.tsx");
     assert.match(server, /msg-profile-avatar/);
     assert.match(server, /member-profile-link/);
-    assert.match(server, /encodeURIComponent\(person\.username\)/);
+    assert.match(server, /setProfilePreview\(person\)/);
+    assert.match(server, /<QuickProfilePreview person=\{profilePreview\}/);
+    assert.match(preview, /Public Profile/);
+    assert.match(preview, /encodeURIComponent\(person\.username\)/);
   });
   it("allows a signed-in member to start a DM from a public profile", () => {
     const profile = read("../../src/pages/PublicProfile.tsx");
@@ -31,10 +35,13 @@ describe("chat reactions and social navigation", () => {
     assert.match(profile, /className="profile-contact-actions"/);
     assert.match(app, /<PublicProfile session=\{session\}\s*\/>/);
   });
-  it("links DM conversation identities to public profiles", () => {
+  it("opens DM identities in a preview with a full-profile action", () => {
     const messages = read("../../src/pages/Messages.tsx");
-    assert.match(messages, /dm-thread-avatar/);
-    assert.match(messages, /dm-head-profile/);
-    assert.match(messages, /encodeURIComponent\(active\.person\.username\)/);
+    const preview = read("../../src/components/QuickProfilePreview.tsx");
+    assert.match(messages, /className="dm-thread-avatar" onClick=\{\(\) => setProfilePreview\(thread\.person\)\}/);
+    assert.match(messages, /className="dm-head-profile" onClick=\{\(\) => setProfilePreview\(active\.person\)\}/);
+    assert.match(messages, /<QuickProfilePreview person=\{profilePreview\}/);
+    assert.match(preview, /Public Profile/);
+    assert.match(preview, /encodeURIComponent\(person\.username\)/);
   });
 });

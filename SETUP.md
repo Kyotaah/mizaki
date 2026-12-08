@@ -99,6 +99,14 @@ Then run `supabase/migrations/20261208120000_remove_roblox_plus.sql` the same wa
 
 It adds functions to mark conversations as read and count waiting messages. Existing messages count as already read. Until you run it, the app works as before, but unread badges will not appear.
 
+### 1k. Enable chat media and voice messages (required for attachments)
+
+1. **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261208160000_chat_media_attachments.sql`, copy **all** of it, paste it in, and press **Run**.
+3. Confirm it reports *Success. No rows returned.* It is safe to run again.
+
+This creates the private `chat-media` Storage bucket, upload/read policies, and the attachment metadata columns used by server chat, DMs, and recorded voice messages. The server owner is included in the server-membership checks. Without this migration, uploads can fail with a Storage permission error even when the account owns the server.
+
 ---
 
 ## 2. Cloudflare (about 5 minutes)

@@ -58,6 +58,10 @@ Decorations cost 150 to 500 (still) and 600 to 2,500 (animated). A purchase is o
 - **Add a decoration:** draw it in `src/components/decorations/art-static.tsx` or `art-animated.tsx`, add it to `catalog.ts` and to the seed in the migration. A test (`worker/tests/rozaki-catalog.test.ts`) fails if the three disagree.
 - Rozaki has no real-money value and cannot be bought.
 
+## Mochy Music Rich Presence
+
+The researched background integration plan is documented in [`docs/mochy-rich-presence.md`](./docs/mochy-rich-presence.md). A live connection requires a native Android companion to read Mochy's Media3 session; the current Mochy module API does not yet expose a general playback-event hook. This is a design note, not an implemented integration.
+
 ## Roblox profile showcase
 
 - **Where the data comes from:** the Worker (`POST /api/roblox/showcase/refresh`) asks Roblox, saves the answer in `roblox_showcase`, and profiles only read the saved copy. A copy older than 6 hours is refreshed when a signed-in member opens the profile; members can refresh their own every 5 minutes.

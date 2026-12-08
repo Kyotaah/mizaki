@@ -7,7 +7,7 @@ import {
   deleteDMMessage, editDMMessage, friendlyError, listDMThreads, loadDMMessages, loadDMReactions,
   sendDMMessage, startDirectMessage, subscribeToDM, subscribeToDMReactions, toggleDMMessageReaction,
   uploadChatAttachments, removeChatAttachments, mergeChatFiles, clipboardChatFiles,
-  type ChatAttachment, type DMMessageRow, type DMReactionRow, type DMThread,
+  type ChatAttachment, type DMMessageRow, type DMReactionRow, type DMThread, type PersonRow,
 } from "../lib/chat";
 import { Avatar } from "../components/Avatar";
 import { PageHeader } from "../components/PageHeader";
@@ -17,6 +17,7 @@ import { MessageInteractions, type MessageAction } from "../components/MessageIn
 import { SmartMessageContent } from "../components/SmartMessageContent";
 import { ChatAttachmentPicker } from "../components/ChatAttachmentPicker";
 import { MessageAttachments } from "../components/MessageAttachments";
+import { QuickProfilePreview } from "../components/QuickProfilePreview";
 import { useUnread } from "../lib/unread";
 import { badgeLabel, dayLabel, startsNewDay, threadPreview, threadTime, unreadSpeech } from "../lib/inbox";
 import "./messages.css";
@@ -39,6 +40,7 @@ export function Messages({ session }: { session: AppSession }) {
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [profilePreview, setProfilePreview] = useState<PersonRow | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const loadedConversationRef = useRef<string | null>(null);
   const stickToBottomRef = useRef(true);
@@ -322,11 +324,11 @@ export function Messages({ session }: { session: AppSession }) {
             <div className="dm-thread-list">
               {threads.map((thread) => (
                 <div key={thread.id} className={"dm-thread " + (thread.id === conversationId ? "active" : "")}>
-                  <Link className="dm-thread-avatar" to={`/u/${encodeURIComponent(thread.person.username)}`}
-                    aria-label={`View ${thread.person.display_name || thread.person.username}'s profile`}>
+                  <button type="button" className="dm-thread-avatar" onClick={() => setProfilePreview(thread.person)}
+                    aria-label={`Preview ${thread.person.display_name || thread.person.username}'s profile`}>
                     <Avatar name={thread.person.display_name || thread.person.username} src={thread.person.avatar_url}
                       size={42} decoration={thread.person.decoration_id} />
-                  </Link>
+                  </button>
                   <Link className={"dm-thread-conversation " + (unreadByThread[thread.id] ? "unread" : "")} to={"/messages/" + thread.id}
                     aria-label={unreadByThread[thread.id] ? `${thread.person.display_name || thread.person.username}, ${unreadSpeech(unreadByThread[thread.id])}` : undefined}>
                     <span className="dm-thread-top"><b>{thread.person.display_name || thread.person.username}</b><time dateTime={thread.latest_message?.created_at}>{threadTime(thread.latest_message?.created_at)}</time></span>
@@ -346,11 +348,12 @@ export function Messages({ session }: { session: AppSession }) {
             <>
               <header className="dm-head">
                 <Link to="/messages" className="dm-back" aria-label="Back to conversations"><ArrowLeft size={19} /></Link>
-                <Link className="dm-head-profile" to={`/u/${encodeURIComponent(active.person.username)}`}>
+                <button type="button" className="dm-head-profile" onClick={() => setProfilePreview(active.person)}
+                  aria-label={`Preview ${active.person.display_name || active.person.username}'s profile`}>
                   <Avatar name={active.person.display_name || active.person.username} src={active.person.avatar_url}
                     size={38} decoration={active.person.decoration_id} />
                   <span><b>{active.person.display_name || active.person.username}</b><small>@{active.person.username}</small></span>
-                </Link>
+                </button>
               </header>
               <div
                 className="dm-message-list"
@@ -533,6 +536,8 @@ export function Messages({ session }: { session: AppSession }) {
           )}
         </section>
       </div>
+      <QuickProfilePreview person={profilePreview} onClose={() => setProfilePreview(null)} />
+
       {reactionPickerMessageId !== null && (
         <EmojiPicker
           onClose={() => setReactionPickerMessageId(null)}

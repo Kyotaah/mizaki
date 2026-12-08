@@ -1,6 +1,6 @@
 import { useId, useRef, useState, useEffect, type DragEvent } from "react";
-import { FileArchive, FileAudio, FileImage, FileText, FileVideo, Mic, Paperclip, Square, X } from "lucide-react";
-import { CHAT_ATTACHMENT_ACCEPT, CHAT_ATTACHMENT_MAX_FILE_BYTES, CHAT_ATTACHMENT_MAX_FILES, chatAttachmentMimeType, mergeChatFiles } from "../lib/chat";
+import { FileArchive, FileAudio, FileImage, FileText, FileVideo, ImagePlus, Mic, Plus, Square, X } from "lucide-react";
+import { CHAT_ATTACHMENT_ACCEPT, CHAT_ATTACHMENT_MAX_FILES, chatAttachmentMimeType, mergeChatFiles } from "../lib/chat";
 
 type Props = {
   files: File[];
@@ -50,13 +50,16 @@ function PendingFile({ file, onRemove, disabled }: { file: File; onRemove: () =>
   );
 }
 
+/** A single + control for adding media or recording a voice message. */
 export function ChatAttachmentPicker({ files, onChange, onError, disabled = false }: Props) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const timerRef = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const inputId = useId();
@@ -105,9 +108,9 @@ export function ChatAttachmentPicker({ files, onChange, onError, disabled = fals
         const extension = actualType === "audio/mp4" ? "m4a" : actualType === "audio/ogg" ? "ogg" : "webm";
         const blob = new Blob(chunksRef.current, { type: actualType });
         if (blob.size > 0) {
-          addFiles([new File([blob], `Voice note.${extension}`, { type: actualType, lastModified: Date.now() })]);
+          addFiles([new File([blob], `Voice message.${extension}`, { type: actualType, lastModified: Date.now() })]);
         } else {
-          onError("The voice note was empty. Try recording again.");
+          onError("The voice message was empty. Try recording again.");
         }
         stream.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
@@ -137,6 +140,21 @@ export function ChatAttachmentPicker({ files, onChange, onError, disabled = fals
     }
   }
 
+  useEffect(() => {
+    const closeOnOutsideTap = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideTap);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideTap);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
+
   useEffect(() => () => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
     if (recorderRef.current?.state === "recording") {
@@ -146,9 +164,12 @@ export function ChatAttachmentPicker({ files, onChange, onError, disabled = fals
     streamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
 
+  const timeLabel = `${Math.floor(recordingSeconds / 60)}:${String(recordingSeconds % 60).padStart(2, "0")}`;
+
   return (
     <div
-      className={`chat-attachment-composer ${dragging ? "is-dragging" : ""}`}
+      ref={rootRef}
+      className={`chat-attachment-composer chat-attachment-composer-compact ${dragging ? "is-dragging" : ""}`}
       onDragOver={(event) => {
         event.preventDefault();
         if (!disabled) setDragging(true);
@@ -171,32 +192,40 @@ export function ChatAttachmentPicker({ files, onChange, onError, disabled = fals
           event.currentTarget.value = "";
         }}
       />
-      <div className="chat-attachment-actions">
-        <button
-          type="button"
-          className="chat-attach-trigger"
-          disabled={disabled || files.length >= CHAT_ATTACHMENT_MAX_FILES}
-          onClick={() => inputRef.current?.click()}
-          aria-label="Attach photos, videos, audio, or files"
-        >
-          <Paperclip size={17} />
-          <span>Add media</span>
-          {files.length > 0 && <small>{files.length}/{CHAT_ATTACHMENT_MAX_FILES}</small>}
-        </button>
-        <button
-          type="button"
-          className={`chat-attach-trigger chat-record-trigger ${recording ? "is-recording" : ""}`}
-          disabled={disabled || (!recording && files.length >= CHAT_ATTACHMENT_MAX_FILES)}
-          onClick={() => recording ? stopRecording() : void startRecording()}
-          aria-label={recording ? "Stop voice recording" : "Record a voice note"}
-        >
-          {recording ? <Square size={14} fill="currentColor" /> : <Mic size={16} />}
-          <span>{recording ? "Stop voice note" : "Voice note"}</span>
-          {recording && <small>{Math.floor(recordingSeconds / 60)}:{String(recordingSeconds % 60).padStart(2, "0")}</small>}
-        </button>
-      </div>
+      <button
+        type="button"
+        className={`chat-attach-trigger chat-attach-trigger-plus ${recording ? "is-recording" : ""}`}
+        disabled={disabled}
+        onClick={() => setMenuOpen((open) => !open)}
+        aria-label={recording ? `Voice message recording, ${timeLabel}. Open voice controls` : "Add media or record a voice message"}
+        aria-expanded={menuOpen}
+        aria-haspopup="menu"
+      >
+        {recording ? <Square size={15} fill="currentColor" /> : <Plus size={21} strokeWidth={2.5} />}
+      </button>
+      {recording && <span className="chat-recording-timer"><i />{timeLabel}</span>}
 
-      {files.length > 0 && (
+      {menuOpen && (
+        <div className="chat-attachment-menu" role="menu" aria-label="Add to message">
+          <button type="button" role="menuitem" disabled={disabled || files.length >= CHAT_ATTACHMENT_MAX_FILES}
+            onClick={() => { setMenuOpen(false); inputRef.current?.click(); }}>
+            <ImagePlus size={18} />
+            <span><strong>Add media</strong><small>Photos, videos and files</small></span>
+          </button>
+          <button type="button" role="menuitem" disabled={disabled || (!recording && files.length >= CHAT_ATTACHMENT_MAX_FILES)}
+            className={recording ? "is-recording" : ""}
+            onClick={() => {
+              setMenuOpen(false);
+              if (recording) stopRecording();
+              else void startRecording();
+            }}>
+            {recording ? <Square size={17} fill="currentColor" /> : <Mic size={18} />}
+            <span><strong>{recording ? "Stop voice message" : "Send voice message"}</strong><small>{recording ? `Recording · ${timeLabel}` : "Record up to 2 minutes"}</small></span>
+          </button>
+        </div>
+      )}
+
+      {files.length > 0 && !menuOpen && (
         <div className="chat-pending-files" aria-label="Attachments ready to send">
           {files.map((file, index) => (
             <PendingFile
@@ -208,11 +237,7 @@ export function ChatAttachmentPicker({ files, onChange, onError, disabled = fals
           ))}
         </div>
       )}
-
       {dragging && <div className="chat-drop-hint">Drop files to attach</div>}
-      <span className="chat-attachment-hint">
-        Up to {CHAT_ATTACHMENT_MAX_FILES} files · {Math.round(CHAT_ATTACHMENT_MAX_FILE_BYTES / 1024 / 1024)} MB each · 50 MB per message
-      </span>
     </div>
   );
 }
