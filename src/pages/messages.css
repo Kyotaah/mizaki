@@ -298,3 +298,6 @@
 .dm-composer .chat-pending-files { max-height: 86px; }
 .dm-message .chat-message-attachments { width: min(100%, 420px); }
 .dm-message-text:empty { display: none; }
+
+/* Unread conversation rows and day dividers. */
+.dm-thread-top,.dm-thread-bottom{min-width:0;display:flex;align-items:baseline;gap:8px}.dm-thread-top b,.dm-thread-bottom small{min-width:0;flex:1}.dm-thread-top time{flex:none;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}.dm-thread-bottom{align-items:center}.dm-thread-conversation.unread small{color:var(--label);font-weight:600}.dm-thread-conversation.unread .dm-thread-top time{color:var(--tint-text);font-weight:600}.dm-unread{flex:none;display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--accent);color:#0b0b0f;font-size:12px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.dm-day{align-self:center;margin:6px 0 2px}.dm-day span{display:block;padding:3px 11px;border-radius:999px;background:var(--fill);color:var(--muted);font-size:12px;font-weight:600}
