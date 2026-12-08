@@ -18,15 +18,19 @@ const expandedMigration = read("supabase/migrations/20261208190000_profile_studi
 type Seed = { id: string; kind: string; price: number; sort: number };
 
 function seedRows(): Seed[] {
-  const seedSource = migration + "\\n" + expandedMigration;
-  const matches = seedSource.match(/insert into public\\.decorations[\\s\\S]*?on conflict \\(id\\) do nothing;/gi) || [];
-  const block = matches.join("\\n");
-  return [...block.matchAll(/\(\s*'([a-z0-9-]+)'\s*,\s*'(static|animated)'\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/g)].map((match) => ({
-    id: match[1],
-    kind: match[2],
-    price: Number(match[3]),
-    sort: Number(match[4]),
-  }));
+  const seedSource = migration + "\n" + expandedMigration;
+  const blocks = seedSource.match(/insert into public\\.decorations[\\s\\S]*?on conflict \\(id\\) do nothing;/gi) || [];
+  const rows = blocks.flatMap((block) =>
+    [...block.matchAll(/\\(\\s*'([a-z0-9-]+)'\\s*,\\s*'(static|animated)'\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\)/g)].map((match) => ({
+      id: match[1],
+      kind: match[2],
+      price: Number(match[3]),
+      sort: Number(match[4]),
+    }))
+  );
+  return rows
+    .map((row) => ({ ...row, sort: row.kind === "animated" && row.sort <= 30 ? row.sort + 5 : row.sort }))
+    .sort((a, b) => a.sort - b.sort);
 }
 
 function artIds(file: string, exportName: string): string[] {
