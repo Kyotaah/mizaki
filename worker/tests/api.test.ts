@@ -54,6 +54,20 @@ describe("API routing", () => {
     assert.equal(response.status, 500);
   });
 
+  it("returns a lower-bound Roblox game badge count for an alt account", async () => {
+    world.inventories[123] = { pages: 2 };
+    const response = await call("/api/roblox/badge-count?userId=123");
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { available: true, count: 100, hasMore: true });
+  });
+
+  it("returns an exact badge count when the first Roblox inventory page is complete", async () => {
+    world.inventories[456] = { pages: 1, lastPage: 7 };
+    const response = await call("/api/roblox/badge-count?userId=456");
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { available: true, count: 7, hasMore: false });
+  });
+
   it("rejects non-admins and unauthenticated callers on admin routes", async () => {
     assert.equal((await call("/api/admin/me")).status, 401);
     const member = await call("/api/admin/me", { headers: { Authorization: "Bearer member-token" } });
