@@ -385,7 +385,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   return (
     <PublicFrame>
       <div className="profile-layout">
-        <section className={`profile-preview-card ${decoration ? "has-deco" : ""}`} style={{ ...profileAppearanceStyle(profile.profile_appearance), ...profileTone(decoration) }} aria-label={`${profile.display_name}'s profile`}>
+        <section className={`profile-preview-card profile-studio-preview ${decoration ? "has-deco" : ""}`} style={{ ...profileAppearanceStyle(profile.profile_appearance), ...profileTone(decoration) }} data-profile-effect={profile.profile_appearance.effect} data-profile-layout={profile.profile_appearance.layout} aria-label={`${profile.display_name}'s profile`}>
           <div
             className="profile-cover"
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
