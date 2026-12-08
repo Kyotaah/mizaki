@@ -11,7 +11,6 @@ import { PENDING_INVITE_KEY } from "./lib/invite";
 const AuthPage = lazy(() => import("./pages/AuthPage").then((m) => ({ default: m.AuthPage })));
 const VerificationPage = lazy(() => import("./pages/VerificationPage").then((m) => ({ default: m.VerificationPage })));
 const Dashboard = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })));
-const Profile = lazy(() => import("./pages/Profile").then((m) => ({ default: m.Profile })));
 const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
 const RobloxConnect = lazy(() => import("./pages/RobloxConnect").then((m) => ({ default: m.RobloxConnect })));
 const Achievements = lazy(() => import("./pages/Achievements").then((m) => ({ default: m.Achievements })));
@@ -100,7 +99,7 @@ export default function App() {
           element={session ? <Shell session={session} /> : <GuestRedirect />}
         >
           <Route index element={<Dashboard session={session!} />} />
-          <Route path="profile" element={<Profile session={session!} />} />
+          <Route path="profile" element={<Navigate to="/settings?section=profile" replace />} />
           <Route path="settings" element={<Settings session={session!} />} />
           <Route path="roblox" element={<RobloxConnect />} />
           <Route path="achievements" element={<Achievements />} />
