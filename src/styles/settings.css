@@ -628,3 +628,55 @@
     margin-top: 18px;
   }
 }
+
+.settings-mobile-back {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  margin: -4px 0 14px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent) 9%, var(--fill));
+  color: var(--tint-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+@media (max-width: 767.98px) {
+  .settings-hub-layout { display: block; }
+  .settings-hub-layout:not(.has-selection) .settings-panel { display: none; }
+  .settings-hub-layout.has-selection .settings-nav { display: none; }
+  .settings-hub-layout:not(.has-selection) .settings-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    overflow: visible;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+  }
+  .settings-hub-layout:not(.has-selection) .settings-nav-item {
+    display: flex;
+    width: 100%;
+    min-height: 58px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+  }
+  .settings-hub-layout:not(.has-selection) .settings-nav-item + .settings-nav-item {
+    border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  }
+  .settings-hub-layout:not(.has-selection) .settings-nav-item.active {
+    background: var(--tint-soft);
+  }
+  .settings-hub-layout.has-selection .settings-panel {
+    display: block;
+    padding: 16px;
+  }
+  .settings-hub-layout.has-selection .settings-mobile-back { display: inline-flex; }
+}
