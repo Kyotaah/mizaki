@@ -1,0 +1,49 @@
+name: MIZAKI Mobile Android
+
+on:
+  pull_request:
+    paths:
+      - "android/mizaki-mobile/**"
+      - ".github/workflows/mizaki-mobile-android.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/mizaki-mobile/**"
+      - ".github/workflows/mizaki-mobile-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build native MIZAKI APK
+        env:
+          MIZAKI_SUPABASE_URL: ${{ secrets.MIZAKI_SUPABASE_URL }}
+          MIZAKI_SUPABASE_ANON_KEY: ${{ secrets.MIZAKI_SUPABASE_ANON_KEY }}
+        run: gradle -p android/mizaki-mobile :app:assembleDebug
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mizaki-mobile-debug
+          path: android/mizaki-mobile/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
