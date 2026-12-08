@@ -306,6 +306,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
         </section>
 
         <form className="profile-form" onSubmit={submit}>
+          <div className="profile-details-fields">
           <h2 className="group-title">Your details</h2>
           <div className="group form-group">
             <label className="form-row" htmlFor="pf-name">
@@ -351,6 +352,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
           </div>
           <p className="group-footer char-count" aria-live="polite">{profile.bio.length} of 160</p>
 
+          </div>
           <h2 className="group-title profile-form-gap">Profile appearance</h2>
           <section className="profile-appearance-editor" aria-label="Free-form profile appearance editor">
             <div className="profile-editor-intro">
