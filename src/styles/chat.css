@@ -797,9 +797,16 @@ button.member-row[aria-expanded="true"] { background: var(--fill); }
   transition: background var(--t-fast), transform var(--t-fast);
 }
 
+.chat-attachment-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .chat-attach-trigger:active { transform: scale(.97); }
 .chat-attach-trigger:disabled { opacity: .45; cursor: not-allowed; }
 .chat-attach-trigger small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.chat-record-trigger { color: var(--soft); }
+.chat-record-trigger.is-recording {
+  border-color: color-mix(in srgb, var(--red) 50%, var(--line));
+  background: color-mix(in srgb, var(--red) 12%, var(--fill));
+  color: var(--red);
+}
 
 .chat-attachment-composer.is-dragging {
   outline: 2px dashed var(--accent);
