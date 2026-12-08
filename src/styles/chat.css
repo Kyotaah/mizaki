@@ -1520,3 +1520,229 @@ button.member-row[aria-expanded="true"] { background: var(--fill); }
 :root[data-reduced-motion="true"] .server-settings-main { animation: none; }
 :root[data-reduced-motion="true"] .server-settings-category,
 :root[data-reduced-motion="true"] .server-settings-back { transition: none; }
+
+
+/* The add menu lives in the composer as a single circular + control. */
+.composer,
+.dm-composer { position: relative; }
+.chat-attachment-composer-compact {
+  position: absolute;
+  z-index: 12;
+  display: block;
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+  pointer-events: none;
+}
+.composer .chat-attachment-composer-compact {
+  left: 28px;
+  bottom: calc(10px + var(--safe-bottom));
+}
+.dm-composer .chat-attachment-composer-compact {
+  left: 12px;
+  bottom: 15px;
+}
+.chat-attachment-composer-compact > .chat-attach-trigger-plus {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--tint-text);
+  box-shadow: var(--highlight);
+  pointer-events: auto;
+}
+.chat-attachment-composer-compact > .chat-attach-trigger-plus:active {
+  transform: rotate(90deg) scale(.94);
+}
+.chat-attachment-composer-compact > .chat-attach-trigger-plus.is-recording {
+  border-color: color-mix(in srgb, var(--red) 55%, var(--line));
+  background: color-mix(in srgb, var(--red) 15%, var(--panel));
+  color: var(--red);
+  animation: voice-record-pulse 1.6s ease-in-out infinite;
+}
+@keyframes voice-record-pulse {
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--red) 12%, transparent), var(--highlight); }
+}
+.composer-row { padding-left: 56px; }
+.dm-composer-row { position: relative; }
+.dm-composer-row input { padding-left: 52px; }
+.chat-attachment-menu {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  bottom: calc(100% + 11px);
+  display: grid;
+  gap: 3px;
+  width: 226px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--material-thick);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
+  box-shadow: var(--shadow-float), var(--highlight);
+  animation: menu-pop-in 160ms var(--ease-out) both;
+  pointer-events: auto;
+}
+.chat-attachment-menu button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--label);
+  text-align: left;
+  cursor: pointer;
+}
+.chat-attachment-menu button:active { background: var(--fill); transform: scale(.985); }
+.chat-attachment-menu button:disabled { opacity: .42; cursor: not-allowed; }
+.chat-attachment-menu button > svg { flex: none; color: var(--tint-text); }
+.chat-attachment-menu button > span { min-width: 0; display: grid; gap: 2px; }
+.chat-attachment-menu strong { font-size: 13px; font-weight: 650; }
+.chat-attachment-menu small { color: var(--muted); font-size: 11px; }
+.chat-attachment-menu button.is-recording,
+.chat-attachment-menu button.is-recording > svg { color: var(--red); }
+.chat-recording-timer {
+  position: absolute;
+  z-index: 3;
+  top: -10px;
+  left: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--material-thick);
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.chat-recording-timer i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 15%, transparent);
+}
+.chat-attachment-composer-compact .chat-pending-files {
+  position: absolute;
+  z-index: 18;
+  left: 0;
+  bottom: calc(100% + 10px);
+  width: min(calc(100vw - 54px), 460px);
+  max-width: none;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--material-thick);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: var(--shadow-float), var(--highlight);
+  pointer-events: auto;
+}
+.chat-attachment-composer-compact .chat-pending-file { flex-basis: min(210px, 72vw); }
+.chat-attachment-composer-compact .chat-drop-hint {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: 220px;
+  padding: 12px;
+  border: 1px dashed var(--accent);
+  border-radius: 13px;
+  background: var(--panel);
+  color: var(--label);
+  font-size: 12px;
+  pointer-events: none;
+}
+.dm-composer .chat-attachment-composer-compact .chat-pending-files {
+  left: 0;
+  width: min(calc(100vw - 40px), 460px);
+}
+@media (max-width: 560px) {
+  .composer-row { padding-left: 54px; }
+  .chat-attachment-menu { width: min(226px, calc(100vw - 54px)); }
+}
+
+/* Recorded voice messages use a touch-friendly playback bubble, not the browser's audio chrome. */
+.chat-voice-message {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: min(100%, 300px);
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel) 88%, var(--fill));
+  box-shadow: var(--highlight);
+}
+.chat-voice-message > audio { display: none; }
+.chat-voice-play {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: transform var(--t-fast), filter var(--t-fast);
+}
+.chat-voice-play:active { transform: scale(.92); filter: brightness(.96); }
+.chat-voice-track { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.chat-voice-waveform {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  overflow: hidden;
+}
+.chat-voice-waveform span {
+  width: 3px;
+  min-height: 4px;
+  flex: 1 1 3px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  transition: background var(--t-fast);
+}
+.chat-voice-waveform span.heard { background: var(--accent); }
+.chat-voice-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chat-voice-error { color: var(--red); font-size: 11px; }
+
+/* Mini profile previews share the same compact card on phones and desktop. */
+.quick-profile-preview { display: grid; gap: 14px; }
+.quick-profile-banner {
+  width: 100%;
+  height: 104px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(125deg, var(--profile-gradient, var(--panel2)), var(--profile-background, var(--panel)));
+}
+.quick-profile-banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.quick-profile-identity { display: flex; align-items: center; gap: 13px; margin-top: -36px; padding: 0 12px; }
+.quick-profile-identity .chat-avatar,
+.quick-profile-identity .deco-avatar { flex: none; box-shadow: 0 0 0 4px var(--panel); }
+.quick-profile-copy { min-width: 0; display: grid; gap: 3px; padding-top: 24px; }
+.quick-profile-copy strong { overflow: hidden; color: var(--label); font-size: 18px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.quick-profile-copy span { color: var(--muted); font-size: 13px; }
+.quick-profile-bio { padding: 0 12px; color: var(--soft); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.quick-profile-actions { display: flex; gap: 8px; padding: 0 12px 8px; }
+.quick-profile-actions > a { flex: 1; justify-content: center; }
