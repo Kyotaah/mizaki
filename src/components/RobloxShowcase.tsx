@@ -101,25 +101,16 @@ type SheetView =
   | { kind: "folder"; folderKey: string }
   | { kind: "badge"; badge: GameBadge; folderKey: string };
 
-type RarityTier = {
-  key: "ultra" | "very" | "rare" | "uncommon" | "common" | "unknown";
-  label: string;
-};
-
-function rarityTier(value: number | null): RarityTier {
+function winRateLabel(value: number | null): string {
   if (value === null || !Number.isFinite(value) || value < 0 || value > 100) {
-    return { key: "unknown", label: "Rarity unavailable" };
+    return "Roblox win rate unavailable";
   }
-  if (value < 1) return { key: "ultra", label: "Ultra Rare" };
-  if (value < 5) return { key: "very", label: "Very Rare" };
-  if (value < 10) return { key: "rare", label: "Rare" };
-  if (value < 25) return { key: "uncommon", label: "Uncommon" };
-  return { key: "common", label: "Common" };
+  const formatted = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 }).format(value);
+  return formatted + "% win rate";
 }
 
-function winRateLabel(value: number | null): string {
-  if (value === null) return "Roblox game win rate unavailable";
-  return "Roblox game win rate · " + new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value) + "%";
+function WinRate({ value }: { value: number | null }) {
+  return <span className="badge-rate-chip">{winRateLabel(value)}</span>;
 }
 
 function subtitle(badge: GameBadge): string {
@@ -150,11 +141,6 @@ function groupGameBadges(badges: GameBadge[]): GameFolder[] {
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function BadgeTier({ value }: { value: number | null }) {
-  const tier = rarityTier(value);
-  return <span className={"badge-tier badge-tier-" + tier.key}>{tier.label}</span>;
-}
-
 type GameBadgesRowProps = RowProps & {
   badges?: GameBadge[];
   badgeScan?: BadgeScanProgress | null;
@@ -177,7 +163,7 @@ export function GameBadgesRow({
   const [view, setView] = useState<SheetView | null>(null);
   const [gameQuery, setGameQuery] = useState("");
   const [badgeQuery, setBadgeQuery] = useState("");
-  const [rarityFilter, setRarityFilter] = useState("all");
+  const [badgeSort, setBadgeSort] = useState("recent");
   const games = showcase?.games ?? null;
   const recent = badges.length > 0 ? badges : games?.recent ?? [];
   const folders = groupGameBadges(recent);
@@ -185,11 +171,22 @@ export function GameBadgesRow({
   const count = totalRead.toLocaleString() + (badgeScan?.complete || (!badgeScan && games?.complete) ? "" : "+");
   const selectedFolder = view?.kind === "folder" ? folders.find((folder) => folder.key === view.folderKey) ?? null : null;
   const filteredFolders = folders.filter((folder) => folder.name.toLocaleLowerCase().includes(gameQuery.trim().toLocaleLowerCase()));
-  const filteredBadges = selectedFolder?.badges.filter((badge) => {
-    const queryMatches = (badge.name ?? "Game badge").toLocaleLowerCase().includes(badgeQuery.trim().toLocaleLowerCase());
-    const tier = rarityTier(badge.winRatePercentage);
-    return queryMatches && (rarityFilter === "all" || tier.key === rarityFilter);
-  }) ?? [];
+  const filteredBadges = (selectedFolder?.badges ?? [])
+    .filter((badge) => (badge.name ?? "Game badge").toLocaleLowerCase().includes(badgeQuery.trim().toLocaleLowerCase()))
+    .sort((a, b) => {
+      const leftRate = a.winRatePercentage;
+      const rightRate = b.winRatePercentage;
+      if (badgeSort === "lowest" || badgeSort === "highest") {
+        if (leftRate === null && rightRate !== null) return 1;
+        if (leftRate !== null && rightRate === null) return -1;
+        if (leftRate !== null && rightRate !== null && leftRate !== rightRate) {
+          return badgeSort === "lowest" ? leftRate - rightRate : rightRate - leftRate;
+        }
+      }
+      const leftDate = a.awardedAt ? Date.parse(a.awardedAt) : 0;
+      const rightDate = b.awardedAt ? Date.parse(b.awardedAt) : 0;
+      return rightDate - leftDate;
+    });
 
   const open = (next: SheetView) => {
     haptic(8);
@@ -198,7 +195,7 @@ export function GameBadgesRow({
 
   const openFolder = (folder: GameFolder) => {
     setBadgeQuery("");
-    setRarityFilter("all");
+    setBadgeSort("recent");
     open({ kind: "folder", folderKey: folder.key });
   };
 
@@ -328,15 +325,11 @@ export function GameBadgesRow({
             />
           </label>
           <label className="badge-library-filter-label">
-            <span>Rarity</span>
-            <select className="badge-library-filter" value={rarityFilter} onChange={(event) => setRarityFilter(event.target.value)}>
-              <option value="all">All tiers</option>
-              <option value="ultra">Ultra Rare</option>
-              <option value="very">Very Rare</option>
-              <option value="rare">Rare</option>
-              <option value="uncommon">Uncommon</option>
-              <option value="common">Common</option>
-              <option value="unknown">Unavailable</option>
+            <span>Sort by</span>
+            <select className="badge-library-filter" value={badgeSort} onChange={(event) => setBadgeSort(event.target.value)}>
+              <option value="recent">Recently earned</option>
+              <option value="lowest">Lowest Roblox win rate</option>
+              <option value="highest">Highest Roblox win rate</option>
             </select>
           </label>
           {filteredBadges.length > 0 ? (
@@ -348,7 +341,7 @@ export function GameBadgesRow({
                     <span className="row-title">{badge.name ?? "Game badge"}</span>
                     <span className="badge-row-meta">
                       <span className="row-sub">{formatDay(badge.awardedAt) || "Earned date unavailable"}</span>
-                      <BadgeTier value={badge.winRatePercentage} />
+                      <WinRate value={badge.winRatePercentage} />
                     </span>
                   </span>
                   <ChevronRight size={16} className="row-chevron" />
@@ -356,9 +349,9 @@ export function GameBadgesRow({
               ))}
             </div>
           ) : (
-            <ShelfNote title="No badges found" text="Try a different badge name or rarity filter." />
+            <ShelfNote title="No badges found" text="Try another badge name or change the sort order." />
           )}
-          <p className="group-footer">Rarity labels use Roblox's win-rate percentage for players who joined this game. The badge list includes every indexed badge with available details.</p>
+          <p className="group-footer">Roblox's response supplies a percentage rather than a named tier. Sort by the lowest rate to find the least commonly earned badges.</p>
         </Sheet>
       )}
 
@@ -370,8 +363,8 @@ export function GameBadgesRow({
             {subtitle(view.badge) && <span className="badge-when">{subtitle(view.badge)}</span>}
             {view.badge.description && <p>{view.badge.description}</p>}
             <div className="badge-rarity-card">
-              <BadgeTier value={view.badge.winRatePercentage} />
-              <span className="badge-rarity-rate">{winRateLabel(view.badge.winRatePercentage)}</span>
+              <WinRate value={view.badge.winRatePercentage} />
+              <span className="badge-rarity-rate">Exact percentage returned by Roblox. Lower rates indicate fewer players earned the badge.</span>
             </div>
             <div className="badge-actions">
               <a className="btn btn-tinted" href={"https://www.roblox.com/badges/" + view.badge.id} target="_blank" rel="noreferrer">
