@@ -1,5 +1,5 @@
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronRight, ExternalLink } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronRight, ExternalLink, Folder, Gamepad2, Search } from "lucide-react";
 import { Glyph } from "./Glyph";
 import { Sheet } from "./Sheet";
 import { haptic } from "../lib/haptics";
@@ -120,6 +120,10 @@ function rarityTier(value: number | null): RarityTier {
 function winRateLabel(value: number | null): string {
   if (value === null) return "Roblox game win rate unavailable";
   return "Roblox game win rate · " + new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value) + "%";
+}
+
+function subtitle(badge: GameBadge): string {
+  return [badge.gameName ? "in " + badge.gameName : "", formatDay(badge.awardedAt)].filter(Boolean).join(" · ");
 }
 
 function groupGameBadges(badges: GameBadge[]): GameFolder[] {
