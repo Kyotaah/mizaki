@@ -273,7 +273,7 @@ export function GameBadgesRow({
         </div>
       )}
 
-      {view?.kind === "folders" && games && (
+      {view?.kind === "folders" && (
         <Sheet title="Game badge gallery" onClose={() => setView(null)}>
           <label className="badge-library-search">
             <Search size={17} aria-hidden="true" />
