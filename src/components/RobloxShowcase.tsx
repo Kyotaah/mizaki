@@ -3,7 +3,7 @@ import { ChevronRight, ExternalLink, Folder, Gamepad2, Search } from "lucide-rea
 import { Glyph } from "./Glyph";
 import { Sheet } from "./Sheet";
 import { haptic } from "../lib/haptics";
-import { formatDay, type GameBadge, type LastGame, type Showcase } from "../lib/showcase";
+import { formatDay, type BadgeScanProgress, type GameBadge, type LastGame, type Showcase } from "../lib/showcase";
 
 /* ==========================================================================
    Marks drawn for MIZAKI
@@ -155,15 +155,34 @@ function BadgeTier({ value }: { value: number | null }) {
   return <span className={"badge-tier badge-tier-" + tier.key}>{tier.label}</span>;
 }
 
-export function GameBadgesRow({ showcase, waiting }: RowProps) {
+type GameBadgesRowProps = RowProps & {
+  badges?: GameBadge[];
+  badgeScan?: BadgeScanProgress | null;
+  scanningBadges?: boolean;
+  canScanBadges?: boolean;
+  badgeScanError?: string | null;
+  onScanBadges?: () => void;
+};
+
+export function GameBadgesRow({
+  showcase,
+  waiting,
+  badges = [],
+  badgeScan = null,
+  scanningBadges = false,
+  canScanBadges = false,
+  badgeScanError = null,
+  onScanBadges,
+}: GameBadgesRowProps) {
   const [view, setView] = useState<SheetView | null>(null);
   const [gameQuery, setGameQuery] = useState("");
   const [badgeQuery, setBadgeQuery] = useState("");
   const [rarityFilter, setRarityFilter] = useState("all");
   const games = showcase?.games ?? null;
-  const recent = games?.recent ?? [];
+  const recent = badges.length > 0 ? badges : games?.recent ?? [];
   const folders = groupGameBadges(recent);
-  const count = games ? games.total.toLocaleString() + (games.complete ? "" : "+") : "";
+  const totalRead = badgeScan?.scannedCount ?? games?.total ?? recent.length;
+  const count = totalRead.toLocaleString() + (badgeScan?.complete || (!badgeScan && games?.complete) ? "" : "+");
   const selectedFolder = view?.kind === "folder" ? folders.find((folder) => folder.key === view.folderKey) ?? null : null;
   const filteredFolders = folders.filter((folder) => folder.name.toLocaleLowerCase().includes(gameQuery.trim().toLocaleLowerCase()));
   const filteredBadges = selectedFolder?.badges.filter((badge) => {
@@ -189,11 +208,18 @@ export function GameBadgesRow({ showcase, waiting }: RowProps) {
         <h2 className="group-title">
           Game badge gallery {games && games.total > 0 && <span className="shelf-count">{count}</span>}
         </h2>
-        {folders.length > 0 && (
-          <button type="button" className="shelf-more" onClick={() => open({ kind: "folders" })}>
-            All games
-          </button>
-        )}
+        <div className="shelf-actions">
+          {canScanBadges && badgeScan && !badgeScan.complete && onScanBadges && (
+            <button type="button" className="shelf-more" onClick={onScanBadges} disabled={scanningBadges}>
+              {scanningBadges ? "Scanning…" : "Continue scan"}
+            </button>
+          )}
+          {folders.length > 0 && (
+            <button type="button" className="shelf-more" onClick={() => open({ kind: "folders" })}>
+              All games
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="group shelf">
@@ -210,8 +236,8 @@ export function GameBadgesRow({ showcase, waiting }: RowProps) {
           />
         ) : folders.length === 0 ? (
           <ShelfNote
-            title={games.total === 0 ? "No game badges yet" : count + " game badges earned"}
-            text={games.total === 0 ? "Badges earned in Roblox games will show up here." : "Their details aren't available right now."}
+            title={badgeScan && !badgeScan.complete ? "Building the badge gallery…" : games.total === 0 ? "No game badges yet" : count + " game badges earned"}
+            text={badgeScan && !badgeScan.complete ? "MIZAKI is reading the Roblox inventory in safe batches. Your progress is saved automatically." : games.total === 0 ? "Badges earned in Roblox games will show up here." : "Their details aren't available right now."}
           />
         ) : (
           <div className="game-folder-grid game-folder-grid-preview">
@@ -230,6 +256,27 @@ export function GameBadgesRow({ showcase, waiting }: RowProps) {
           </div>
         )}
       </div>
+      {badgeScan && (
+        <div className="badge-scan-status" aria-live="polite">
+          <span>
+            {badgeScan.complete
+              ? "Complete collection indexed · " + recent.length.toLocaleString() + " badges"
+              : "Indexed " + badgeScan.scannedCount.toLocaleString() + " badges so far" + (badgeScan.inventoryComplete ? " · loading badge details" : " · reading inventory")}
+          </span>
+          {badgeScanError && <span role="alert">{badgeScanError}</span>}
+          {canScanBadges && !badgeScan.complete && onScanBadges && (
+            <button type="button" className="btn btn-tinted btn-sm" onClick={onScanBadges} disabled={scanningBadges}>
+              {scanningBadges ? "Scanning…" : "Continue scanning"}
+            </button>
+          )}
+        </div>
+      )}
+      {canScanBadges && badgeScanError && !badgeScan && onScanBadges && (
+        <div className="badge-scan-status" role="alert">
+          <span>{badgeScanError}</span>
+          <button type="button" className="btn btn-tinted btn-sm" onClick={onScanBadges} disabled={scanningBadges}>Retry scan</button>
+        </div>
+      )}
 
       {view?.kind === "folders" && games && (
         <Sheet title="Game badge gallery" onClose={() => setView(null)}>
@@ -262,9 +309,9 @@ export function GameBadgesRow({ showcase, waiting }: RowProps) {
             <ShelfNote title="No games found" text="Try another game name." />
           )}
           <p className="group-footer">
-            {games.complete
-              ? "Showing badges from the " + recent.length + " most recent of " + games.total.toLocaleString() + " earned."
-              : "Roblox lists more badges than MIZAKI reads, so this gallery is a recent selection."}
+            {badgeScan?.complete
+              ? "This is the complete badge collection returned by Roblox. A badge whose details Roblox doesn't provide is kept under Unknown game."
+              : "This gallery updates in batches as Roblox returns more badge inventory and details."}
           </p>
         </Sheet>
       )}
@@ -273,7 +320,7 @@ export function GameBadgesRow({ showcase, waiting }: RowProps) {
         <Sheet title={selectedFolder.name} onClose={() => setView(null)}>
           <div className="game-folder-summary">
             <Art src={selectedFolder.iconUrl} size="lg"><Gamepad2 size={24} /></Art>
-            <span>{selectedFolder.badges.length} badges in this selection</span>
+            <span>{selectedFolder.badges.length} badges</span>
           </div>
           <label className="badge-library-search">
             <Search size={17} aria-hidden="true" />
@@ -316,7 +363,7 @@ export function GameBadgesRow({ showcase, waiting }: RowProps) {
           ) : (
             <ShelfNote title="No badges found" text="Try a different badge name or rarity filter." />
           )}
-          <p className="group-footer">Rarity labels are based on Roblox's win-rate percentage for players who joined this game.</p>
+          <p className="group-footer">Rarity labels use Roblox's win-rate percentage for players who joined this game. The badge list includes every indexed badge with available details.</p>
         </Sheet>
       )}
 
