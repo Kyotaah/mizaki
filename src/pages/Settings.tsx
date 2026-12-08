@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  Accessibility, Bell, Check, ChevronRight, Database, Globe, Image, KeyRound, Lock,
+  Accessibility, Bell, Check, ChevronLeft, ChevronRight, Database, Globe, Image, KeyRound, Lock,
   MessageCircle, MonitorSmartphone, Palette, ShieldCheck, Volume2,
 } from "lucide-react";
 import type { AppSession } from "../lib/auth";
@@ -139,9 +139,8 @@ function SettingGroup({ children }: { children: ReactNode }) {
 
 export function Settings({ session }: { session: AppSession }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const selected = (sections.some((item) => item.id === searchParams.get("section"))
-    ? searchParams.get("section")
-    : "account") as Section;
+  const hasExplicitSection = sections.some((item) => item.id === searchParams.get("section"));
+  const selected = (hasExplicitSection ? searchParams.get("section") : "account") as Section;
   const activeSection = sections.find((item) => item.id === selected) ?? sections[0];
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = read("mizaki-theme");
@@ -575,7 +574,7 @@ export function Settings({ session }: { session: AppSession }) {
   return (
     <div className="settings-page settings-hub">
       <PageHeader title="Settings" />
-      <div className="settings-hub-layout">
+      <div className={hasExplicitSection ? "settings-hub-layout has-selection" : "settings-hub-layout"}>
         <nav className="settings-nav" aria-label="Settings categories">
           {sections.filter((item) => item.id !== "moderation" || isAdmin).map((item) => {
             const Icon = item.icon;
@@ -590,6 +589,7 @@ export function Settings({ session }: { session: AppSession }) {
           })}
         </nav>
         <main className="settings-panel">
+          <button type="button" className="settings-mobile-back" onClick={() => setSearchParams({})}><ChevronLeft size={18} /> All settings</button>
           <div className="settings-panel-heading">
             <div><h2>{selected === "moderation" && !isAdmin ? "Media review" : activeSection.label}</h2><p>{selected === "moderation" && !isAdmin ? "Moderator permissions are required" : activeSection.description}</p></div>
             <span className="settings-panel-mark">{(() => { const Icon = selected === "moderation" ? ShieldCheck : activeSection.icon; return <Icon size={21} />; })()}</span>
