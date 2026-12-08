@@ -204,8 +204,9 @@ export function ServerSettings({
       return;
     }
     void run(async () => {
-      const values: RoleInput = { ...roleDraft, name };
-      if (roleDraft.id) await updateRole(roleDraft.id, values);
+      const { id, ...draft } = roleDraft;
+      const values: RoleInput = { ...draft, name };
+      if (id) await updateRole(id, values);
       else await createRole(server.id, values);
       setRoleDraft(null);
       onRolesChanged();
