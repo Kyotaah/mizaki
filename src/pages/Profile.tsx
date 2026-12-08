@@ -29,7 +29,6 @@ import {
   type MizakiProfile,
 } from "../lib/profile";
 
-type ProfileColorKey = "background" | "gradient" | "accent";
 function readableTextColor(background: string, gradient: string): { primary: string; muted: string } {
   const luminance = (hex: string) => {
     const value = /^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "172033";
