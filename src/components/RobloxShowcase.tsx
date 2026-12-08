@@ -27,34 +27,6 @@ export function VerifiedMark({ size = 24 }: { size?: number }) {
   );
 }
 
-/** The Plus sign: a warm squircle with a plus and the MIZAKI glint. */
-export function PlusMark({ size = 24 }: { size?: number }) {
-  const id = useId().replace(/:/g, "");
-  return (
-    <svg className="mark" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={`${id}p`} x1="3" y1="2" x2="21" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#ffe27a" />
-          <stop offset="1" stopColor="#f08a14" />
-        </linearGradient>
-      </defs>
-      <rect x="2.6" y="2.6" width="18.8" height="18.8" rx="6.2" fill={`url(#${id}p)`} />
-      <path d="M12 7.4v9.2M7.4 12h9.2" fill="none" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" />
-      <path d="M18.6 3.2l.55 1.45 1.45.55-1.45.55-.55 1.45-.55-1.45-1.45-.55 1.45-.55z" fill="#fff" />
-    </svg>
-  );
-}
-
-/** A small "Plus" pill that sits next to a Roblox name. */
-export function PlusPill() {
-  return (
-    <span className="plus-pill" title="Roblox Plus, set by the member">
-      <PlusMark size={15} />
-      Plus
-    </span>
-  );
-}
-
 /* ==========================================================================
    Shared pieces
    ========================================================================== */

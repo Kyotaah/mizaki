@@ -98,30 +98,6 @@ export async function requestShowcaseRefresh(userId: string): Promise<RefreshRes
   };
 }
 
-/** Whether a member says they have Roblox Plus. Quietly false if the column does not exist yet. */
-export async function loadRobloxPlus(userId: string): Promise<boolean> {
-  if (!supabase) return false;
-  try {
-    const { data, error } = await supabase.from("profiles").select("roblox_plus").eq("id", userId).maybeSingle();
-    if (error) return false;
-    return (data as { roblox_plus: boolean } | null)?.roblox_plus === true;
-  } catch {
-    return false;
-  }
-}
-
-export async function saveRobloxPlus(userId: string, value: boolean): Promise<void> {
-  if (!supabase) throw new Error("Sign in to change this.");
-  const { error } = await supabase.from("profiles").update({ roblox_plus: value }).eq("id", userId);
-  if (error) {
-    throw new Error(
-      /roblox_plus|permission|column/i.test(error.message)
-        ? "This needs the latest database update. See SETUP.md, step 1f."
-        : error.message
-    );
-  }
-}
-
 export type ShowcaseState = {
   showcase: Showcase | null;
   fetchedAt: string | null;

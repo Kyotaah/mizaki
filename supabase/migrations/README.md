@@ -9,7 +9,8 @@ Ordered, timestamped SQL files. Together they describe the whole MIZAKI database
 | `20261130150000_signup_profile_rules.sql` | Username and display-name rules | Earlier change, not part of this update |
 | `20261204100000_security_and_chat_core.sql` | Locks down Roblox-link columns; adds servers, roles, members, channels, messages, invites, Realtime | **Run this one** (see `SETUP.md`) |
 | `20261207100000_roblox_alt_accounts.sql` | Adds verified Roblox alternative accounts, public alt visibility, and transactional main-account switching | **Run this one** before deploying alt-account UI |
-| `20261207120000_roblox_showcase.sql` | Adds the saved Roblox badges table and the Roblox Plus switch on profiles | **Run this one** (optional, `SETUP.md` step 1i) |
+| `20261207120000_roblox_showcase.sql` | Adds the saved Roblox badges table (and a Plus switch column that the next file removes) | **Run this one** (optional, `SETUP.md` step 1i) |
+| `20261208120000_remove_roblox_plus.sql` | Removes the Plus switch column | **Run this one** after the file above |
 
 ## Rules
 

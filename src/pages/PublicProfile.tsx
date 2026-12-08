@@ -10,8 +10,8 @@ import { AchievementIcon } from "../components/Glyph";
 import { DecoratedAvatar, ProfileAura, profileTone } from "../components/decorations";
 import { loadDecorationFor } from "../lib/rozaki";
 import { friendlyError, startDirectMessage } from "../lib/chat";
-import { loadRobloxPlus, useShowcase } from "../lib/showcase";
-import { GameBadgesRow, LastGameCard, PlusPill, RobloxBadgesRow } from "../components/RobloxShowcase";
+import { useShowcase } from "../lib/showcase";
+import { GameBadgesRow, LastGameCard, RobloxBadgesRow } from "../components/RobloxShowcase";
 
 type PublicProfileData = MizakiProfile & {
   roblox_user_id: number | null;
@@ -76,20 +76,10 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const [decoration, setDecoration] = useState<string | null>(null);
   const [dmBusy, setDmBusy] = useState(false);
   const [dmError, setDmError] = useState("");
-  const [plus, setPlus] = useState(false);
 
   const profileId = profile?.id;
   const showcase = useShowcase(profileId, profile?.roblox_user_id);
   const showcaseWaiting = (showcase.loading || showcase.refreshing) && !showcase.showcase;
-
-  useEffect(() => {
-    if (!profileId) return;
-    let current = true;
-    loadRobloxPlus(profileId).then((value) => current && setPlus(value));
-    return () => {
-      current = false;
-    };
-  }, [profileId]);
 
   useEffect(() => {
     if (!profileId) return;
@@ -449,7 +439,6 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
                     <b>
                       {robloxPlayer?.displayName || profile.roblox_username}
                       {robloxPlayer?.hasVerifiedBadge && <BadgeCheck size={16} className="roblox-badge" aria-label="Verified on Roblox" />}
-                      {plus && <PlusPill />}
                     </b>
                     <span>@{profile.roblox_username} · ID {profile.roblox_user_id}</span>
                   </div>
@@ -485,8 +474,6 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
                   )}
                 </div>
               )}
-
-              {plus && <p className="group-footer">Roblox Plus is set by the member. Roblox doesn't let apps check it.</p>}
             </section>
           )}
 

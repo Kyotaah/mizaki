@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Roblox showcase: Roblox badges, game badges, last played, and the Plus sign
+   Roblox showcase: Roblox badges, game badges, and last played
    ========================================================================== */
 
 /* The global rule makes svgs blocks. Marks sit inline beside text. */
@@ -166,30 +166,3 @@
 
 .last-game .row-title { overflow-wrap: anywhere; }
 .last-game .row-sub { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-
-/* ---------- Plus sign ---------- */
-
-.plus-pill {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: 4px;
-  height: 22px;
-  padding: 0 9px 0 3px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--yellow) 20%, transparent);
-  color: var(--yellow);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: -0.005em;
-  line-height: 1;
-}
-
-/* Beats ".roblox-linked span", which greys out secondary text in that card. */
-.roblox-linked b span.plus-pill { font-size: 12.5px; color: var(--yellow); }
-
-:root[data-theme="light"] .plus-pill,
-:root[data-theme="light"] .roblox-linked b span.plus-pill { color: #8a5a00; }
-
-/* A tile that only frames a mark that already has its own colour. */
-.tile.tile-clear { background: none; box-shadow: none; }
