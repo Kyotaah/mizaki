@@ -127,6 +127,7 @@ function install(world: Scenario): () => void {
         name: `Badge ${id}`,
         description: `Earned in game ${id % 3}.`,
         awardingUniverse: { id: 5000 + (id % 3), name: `Game ${id % 3}`, rootPlaceId: 9000 + (id % 3) },
+        statistics: { winRatePercentage: id % 3 === 0 ? 0.5 : id % 3 === 1 ? 3.5 : 26 },
       });
     }
 
@@ -212,16 +213,18 @@ describe("showcase readers", () => {
 
   it("reads a badge's game from its details", () => {
     assert.deepEqual(
-      parseBadgeDetail({ name: "Welcome", description: "Hi", awardingUniverse: { id: 5, name: "Tower", rootPlaceId: 6 } }),
-      { name: "Welcome", description: "Hi", universeId: 5, gameName: "Tower", placeId: 6 }
+      parseBadgeDetail({ name: "Welcome", description: "Hi", awardingUniverse: { id: 5, name: "Tower", rootPlaceId: 6 }, statistics: { winRatePercentage: 2.75 } }),
+      { name: "Welcome", description: "Hi", universeId: 5, gameName: "Tower", placeId: 6, winRatePercentage: 2.75 }
     );
     assert.equal(parseBadgeDetail({ description: "no name" }), null);
+    assert.equal(parseBadgeDetail({ name: "No stats", statistics: { winRatePercentage: -1 } })?.winRatePercentage, null);
+    assert.equal(parseBadgeDetail({ name: "Bad stats", statistics: { winRatePercentage: 101 } })?.winRatePercentage, null);
   });
 });
 
 describe("mergeShowcase", () => {
   const before: Showcase = {
-    version: 1,
+    version: 2,
     created: "2019-01-01T00:00:00.000Z",
     verified: true,
     official: [{ id: 1, name: "Administrator", description: "", imageUrl: null }],
@@ -230,13 +233,13 @@ describe("mergeShowcase", () => {
   };
 
   it("keeps what Roblox did not answer this time", () => {
-    const merged = mergeShowcase(before, { version: 1, created: null, verified: null, official: null, games: null, lastGame: null });
+    const merged = mergeShowcase(before, { version: 2, created: null, verified: null, official: null, games: null, lastGame: null });
     assert.deepEqual(merged, before);
   });
 
   it("takes new answers, including an empty badge list", () => {
     const merged = mergeShowcase(before, {
-      version: 1,
+      version: 2,
       created: "2019-01-01T00:00:00.000Z",
       verified: false,
       official: [],
@@ -306,7 +309,7 @@ describe("POST /api/roblox/showcase/refresh", () => {
     assert.equal(body.refreshed, true);
 
     const { showcase } = body;
-    assert.equal(showcase.version, 1);
+    assert.equal(showcase.version, 2);
     assert.equal(showcase.created, "2019-03-02T10:00:00.000Z");
     assert.equal(showcase.verified, true);
     assert.deepEqual(showcase.official?.map((badge) => badge.name), ["Administrator"]);
@@ -317,6 +320,8 @@ describe("POST /api/roblox/showcase/refresh", () => {
     assert.deepEqual(showcase.games?.recent.map((badge) => badge.id), [1002, 1001, 1000]);
     assert.equal(showcase.games?.recent[0].name, "Badge 1002");
     assert.equal(showcase.games?.recent[0].iconUrl, "https://tr.rbxcdn.com/badges-1002.png");
+    assert.equal(showcase.games?.recent[0].winRatePercentage, 0.5);
+    assert.equal(showcase.games?.recent[0].gameIconUrl, "https://tr.rbxcdn.com/games-5000.png");
     assert.equal(showcase.games?.recent[0].awardedAt, new Date(BASE_TIME + 2 * 3_600_000).toISOString());
 
     // The fake awards badge N in game (N % 3), so the newest badge, 1002, was earned in game 0.
@@ -371,6 +376,15 @@ describe("POST /api/roblox/showcase/refresh", () => {
     world.saved[FRIEND].fetched_at = new Date(Date.now() - OTHER_COOLDOWN_MS - 1000).toISOString();
     const stale = (await (await refresh("me", { userId: FRIEND })).json()) as { refreshed: boolean };
     assert.equal(stale.refreshed, true);
+  });
+
+  it("immediately rebuilds an older showcase data version", async () => {
+    start();
+    world.saved[ME] = { roblox_user_id: 555, fetched_at: new Date().toISOString(), data: { version: 1 } };
+    const body = (await (await refresh("me")).json()) as { refreshed: boolean; showcase: Showcase };
+    assert.equal(body.refreshed, true);
+    assert.equal(body.showcase.version, 2);
+    assert.equal(world.writes.length, 1);
   });
 
   it("treats a showcase saved for a previous Roblox account as missing", async () => {

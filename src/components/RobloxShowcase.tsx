@@ -1,5 +1,5 @@
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronRight, ExternalLink } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronRight, ExternalLink, Folder, Gamepad2, Search } from "lucide-react";
 import { Glyph } from "./Glyph";
 import { Sheet } from "./Sheet";
 import { haptic } from "../lib/haptics";
@@ -58,118 +58,140 @@ type RowProps = {
    Row one: Roblox's own badges
    ========================================================================== */
 
-type OfficialTile = { key: string; name: string; description: string; imageUrl: string | null; verified?: boolean };
-
-function officialTiles(showcase: Showcase): OfficialTile[] {
-  const tiles: OfficialTile[] = [];
-  if (showcase.verified) {
-    tiles.push({
-      key: "verified",
-      name: "Verified",
-      description: "Roblox has verified this account.",
-      imageUrl: null,
-      verified: true,
-    });
-  }
-  for (const badge of showcase.official ?? []) {
-    tiles.push({ key: `official-${badge.id}`, name: badge.name, description: badge.description, imageUrl: badge.imageUrl });
-  }
-  return tiles;
-}
-
-export function RobloxBadgesRow({ showcase, waiting }: RowProps) {
-  const [open, setOpen] = useState<OfficialTile | null>(null);
-  const tiles = showcase ? officialTiles(showcase) : [];
-
+export function RobloxBadgesRow({ waiting }: RowProps) {
   return (
     <section aria-label="Roblox badges">
       <div className="shelf-head">
-        <h2 className="group-title">Roblox badges</h2>
+        <h2 className="group-title">Roblox Badges</h2>
+        <span className="showcase-unavailable">Temporary unavailable.</span>
       </div>
-
       <div className="group shelf">
         {waiting ? (
           <div className="shelf-skeleton" aria-busy="true" aria-label="Loading Roblox badges">
             <i className="skeleton" /><i className="skeleton" /><i className="skeleton" />
           </div>
-        ) : !showcase ? (
-          <ShelfNote title="Not loaded yet" text="Roblox badges load when a signed-in member opens this profile." />
-        ) : tiles.length === 0 ? (
-          <ShelfNote
-            title={showcase.official === null ? "Roblox didn't share badges right now" : "No Roblox badges"}
-            text={showcase.official === null ? "They'll show up here after the next refresh." : "Roblox only hands out a few official badges these days."}
-          />
         ) : (
-          <ul className="shelf-list">
-            {tiles.map((tile, index) => (
-              <li key={tile.key} style={{ "--i": index } as CSSProperties}>
-                <button
-                  type="button"
-                  className="badge-tile"
-                  onClick={() => {
-                    haptic(8);
-                    setOpen(tile);
-                  }}
-                >
-                  <Art src={tile.imageUrl}>
-                    {tile.verified ? <VerifiedMark size={40} /> : <Glyph name="shield" size={32} />}
-                  </Art>
-                  <span className="badge-label">{tile.name}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <ShelfNote
+            title="Temporary unavailable"
+            text="Roblox's official profile badges are temporarily unavailable in MIZAKI. Game badges are separate and remain available below."
+          />
         )}
       </div>
-
-      {open && (
-        <Sheet title={open.name} onClose={() => setOpen(null)}>
-          <div className="badge-detail">
-            <Art src={open.imageUrl} size="xl">
-              {open.verified ? <VerifiedMark size={64} /> : <Glyph name="shield" size={52} />}
-            </Art>
-            <h3>{open.name}</h3>
-            <p>{open.description || "An official Roblox badge."}</p>
-          </div>
-        </Sheet>
-      )}
     </section>
   );
 }
 
 /* ==========================================================================
-   Row two: game badges
+   Row two: game badge folders
    ========================================================================== */
 
-const SHELF_COUNT = 10;
+const SHELF_COUNT = 4;
 
-type SheetView = { kind: "list" } | { kind: "badge"; badge: GameBadge; fromList: boolean };
+type GameFolder = {
+  key: string;
+  name: string;
+  universeId: number | null;
+  placeId: number | null;
+  iconUrl: string | null;
+  badges: GameBadge[];
+};
+
+type SheetView =
+  | { kind: "folders" }
+  | { kind: "folder"; folderKey: string }
+  | { kind: "badge"; badge: GameBadge; folderKey: string };
+
+type RarityTier = {
+  key: "ultra" | "very" | "rare" | "uncommon" | "common" | "unknown";
+  label: string;
+};
+
+function rarityTier(value: number | null): RarityTier {
+  if (value === null || !Number.isFinite(value) || value < 0 || value > 100) {
+    return { key: "unknown", label: "Rarity unavailable" };
+  }
+  if (value < 1) return { key: "ultra", label: "Ultra Rare" };
+  if (value < 5) return { key: "very", label: "Very Rare" };
+  if (value < 10) return { key: "rare", label: "Rare" };
+  if (value < 25) return { key: "uncommon", label: "Uncommon" };
+  return { key: "common", label: "Common" };
+}
+
+function winRateLabel(value: number | null): string {
+  if (value === null) return "Roblox game win rate unavailable";
+  return "Roblox game win rate · " + new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value) + "%";
+}
 
 function subtitle(badge: GameBadge): string {
-  return [badge.gameName ? `in ${badge.gameName}` : "", formatDay(badge.awardedAt)].filter(Boolean).join(" · ");
+  return [badge.gameName ? "in " + badge.gameName : "", formatDay(badge.awardedAt)].filter(Boolean).join(" · ");
+}
+
+function groupGameBadges(badges: GameBadge[]): GameFolder[] {
+  const groups = new Map<string, GameFolder>();
+  for (const badge of badges) {
+    const name = badge.gameName?.trim() || "Unknown game";
+    const key = badge.universeId ? "universe:" + badge.universeId : "name:" + name.toLocaleLowerCase();
+    let folder = groups.get(key);
+    if (!folder) {
+      folder = {
+        key,
+        name,
+        universeId: badge.universeId,
+        placeId: badge.placeId,
+        iconUrl: badge.gameIconUrl,
+        badges: [],
+      };
+      groups.set(key, folder);
+    }
+    folder.iconUrl = folder.iconUrl ?? badge.gameIconUrl;
+    folder.placeId = folder.placeId ?? badge.placeId;
+    folder.badges.push(badge);
+  }
+  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function BadgeTier({ value }: { value: number | null }) {
+  const tier = rarityTier(value);
+  return <span className={"badge-tier badge-tier-" + tier.key}>{tier.label}</span>;
 }
 
 export function GameBadgesRow({ showcase, waiting }: RowProps) {
   const [view, setView] = useState<SheetView | null>(null);
+  const [gameQuery, setGameQuery] = useState("");
+  const [badgeQuery, setBadgeQuery] = useState("");
+  const [rarityFilter, setRarityFilter] = useState("all");
   const games = showcase?.games ?? null;
   const recent = games?.recent ?? [];
-
-  const count = games ? `${games.total.toLocaleString()}${games.complete ? "" : "+"}` : "";
+  const folders = groupGameBadges(recent);
+  const count = games ? games.total.toLocaleString() + (games.complete ? "" : "+") : "";
+  const selectedFolder = view?.kind === "folder" ? folders.find((folder) => folder.key === view.folderKey) ?? null : null;
+  const filteredFolders = folders.filter((folder) => folder.name.toLocaleLowerCase().includes(gameQuery.trim().toLocaleLowerCase()));
+  const filteredBadges = selectedFolder?.badges.filter((badge) => {
+    const queryMatches = (badge.name ?? "Game badge").toLocaleLowerCase().includes(badgeQuery.trim().toLocaleLowerCase());
+    const tier = rarityTier(badge.winRatePercentage);
+    return queryMatches && (rarityFilter === "all" || tier.key === rarityFilter);
+  }) ?? [];
 
   const open = (next: SheetView) => {
     haptic(8);
     setView(next);
   };
 
+  const openFolder = (folder: GameFolder) => {
+    setBadgeQuery("");
+    setRarityFilter("all");
+    open({ kind: "folder", folderKey: folder.key });
+  };
+
   return (
     <section aria-label="Game badges">
       <div className="shelf-head">
         <h2 className="group-title">
-          Game badges {games && games.total > 0 && <span className="shelf-count">{count}</span>}
+          Game badge gallery {games && games.total > 0 && <span className="shelf-count">{count}</span>}
         </h2>
-        {recent.length > 0 && (
-          <button type="button" className="shelf-more" onClick={() => open({ kind: "list" })}>
-            See all
+        {folders.length > 0 && (
+          <button type="button" className="shelf-more" onClick={() => open({ kind: "folders" })}>
+            All games
           </button>
         )}
       </div>
@@ -186,84 +208,141 @@ export function GameBadgesRow({ showcase, waiting }: RowProps) {
             title="Couldn't read game badges"
             text="Roblox doesn't share them when a player keeps their inventory private, or it didn't answer."
           />
-        ) : recent.length === 0 ? (
+        ) : folders.length === 0 ? (
           <ShelfNote
-            title={games.total === 0 ? "No game badges yet" : `${count} game badges earned`}
+            title={games.total === 0 ? "No game badges yet" : count + " game badges earned"}
             text={games.total === 0 ? "Badges earned in Roblox games will show up here." : "Their details aren't available right now."}
           />
         ) : (
-          <ul className="shelf-list">
-            {recent.slice(0, SHELF_COUNT).map((badge, index) => (
-              <li key={badge.id} style={{ "--i": index } as CSSProperties}>
-                <button type="button" className="badge-tile" onClick={() => open({ kind: "badge", badge, fromList: false })}>
-                  <Art src={badge.iconUrl}>
-                    <Glyph name="medal" size={30} />
-                  </Art>
-                  <span className="badge-label">{badge.name ?? "Game badge"}</span>
-                </button>
-              </li>
-            ))}
-            {recent.length > SHELF_COUNT && (
-              <li>
-                <button type="button" className="badge-tile badge-more" onClick={() => open({ kind: "list" })}>
-                  <span className="badge-art md">
-                    <ChevronRight size={22} />
-                  </span>
-                  <span className="badge-label">See all</span>
-                </button>
-              </li>
-            )}
-          </ul>
-        )}
-      </div>
-
-      {view?.kind === "list" && games && (
-        <Sheet title="Game badges" onClose={() => setView(null)}>
-          <div className="group">
-            {recent.map((badge) => (
-              <button key={badge.id} type="button" className="row has-tile badge-row" onClick={() => open({ kind: "badge", badge, fromList: true })}>
-                <Art src={badge.iconUrl} size="sm">
-                  <Glyph name="medal" size={22} />
+          <div className="game-folder-grid game-folder-grid-preview">
+            {folders.slice(0, SHELF_COUNT).map((folder) => (
+              <button key={folder.key} type="button" className="game-folder-card" onClick={() => openFolder(folder)}>
+                <Art src={folder.iconUrl} size="lg">
+                  <Folder size={24} />
                 </Art>
-                <span className="row-body">
-                  <span className="row-title">{badge.name ?? "Game badge"}</span>
-                  {subtitle(badge) && <span className="row-sub">{subtitle(badge)}</span>}
+                <span className="game-folder-copy">
+                  <strong>{folder.name}</strong>
+                  <small>{folder.badges.length} {folder.badges.length === 1 ? "badge" : "badges"}</small>
                 </span>
                 <ChevronRight size={16} className="row-chevron" />
               </button>
             ))}
           </div>
+        )}
+      </div>
+
+      {view?.kind === "folders" && games && (
+        <Sheet title="Game badge gallery" onClose={() => setView(null)}>
+          <label className="badge-library-search">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              value={gameQuery}
+              onChange={(event) => setGameQuery(event.target.value)}
+              placeholder="Search games by name"
+              aria-label="Search games by name"
+            />
+          </label>
+          {filteredFolders.length > 0 ? (
+            <div className="game-folder-grid">
+              {filteredFolders.map((folder) => (
+                <button key={folder.key} type="button" className="game-folder-card" onClick={() => openFolder(folder)}>
+                  <Art src={folder.iconUrl} size="lg">
+                    <Folder size={24} />
+                  </Art>
+                  <span className="game-folder-copy">
+                    <strong>{folder.name}</strong>
+                    <small>{folder.badges.length} {folder.badges.length === 1 ? "badge" : "badges"}</small>
+                  </span>
+                  <ChevronRight size={16} className="row-chevron" />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <ShelfNote title="No games found" text="Try another game name." />
+          )}
           <p className="group-footer">
             {games.complete
-              ? `The ${recent.length} most recent of ${games.total.toLocaleString()}.`
-              : "Roblox lists more badges than MIZAKI reads, so this is a selection."}
+              ? "Showing badges from the " + recent.length + " most recent of " + games.total.toLocaleString() + " earned."
+              : "Roblox lists more badges than MIZAKI reads, so this gallery is a recent selection."}
           </p>
+        </Sheet>
+      )}
+
+      {view?.kind === "folder" && selectedFolder && (
+        <Sheet title={selectedFolder.name} onClose={() => setView(null)}>
+          <div className="game-folder-summary">
+            <Art src={selectedFolder.iconUrl} size="lg"><Gamepad2 size={24} /></Art>
+            <span>{selectedFolder.badges.length} badges in this selection</span>
+          </div>
+          <label className="badge-library-search">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              value={badgeQuery}
+              onChange={(event) => setBadgeQuery(event.target.value)}
+              placeholder="Search badges in this game"
+              aria-label="Search badges in this game"
+            />
+          </label>
+          <label className="badge-library-filter-label">
+            <span>Rarity</span>
+            <select className="badge-library-filter" value={rarityFilter} onChange={(event) => setRarityFilter(event.target.value)}>
+              <option value="all">All tiers</option>
+              <option value="ultra">Ultra Rare</option>
+              <option value="very">Very Rare</option>
+              <option value="rare">Rare</option>
+              <option value="uncommon">Uncommon</option>
+              <option value="common">Common</option>
+              <option value="unknown">Unavailable</option>
+            </select>
+          </label>
+          {filteredBadges.length > 0 ? (
+            <div className="group">
+              {filteredBadges.map((badge) => (
+                <button key={badge.id} type="button" className="row has-tile badge-row" onClick={() => open({ kind: "badge", badge, folderKey: selectedFolder.key })}>
+                  <Art src={badge.iconUrl} size="sm"><Glyph name="medal" size={22} /></Art>
+                  <span className="badge-row-content">
+                    <span className="row-title">{badge.name ?? "Game badge"}</span>
+                    <span className="badge-row-meta">
+                      <span className="row-sub">{formatDay(badge.awardedAt) || "Earned date unavailable"}</span>
+                      <BadgeTier value={badge.winRatePercentage} />
+                    </span>
+                  </span>
+                  <ChevronRight size={16} className="row-chevron" />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <ShelfNote title="No badges found" text="Try a different badge name or rarity filter." />
+          )}
+          <p className="group-footer">Rarity labels are based on Roblox's win-rate percentage for players who joined this game.</p>
         </Sheet>
       )}
 
       {view?.kind === "badge" && (
         <Sheet title={view.badge.name ?? "Game badge"} onClose={() => setView(null)}>
           <div className="badge-detail">
-            <Art src={view.badge.iconUrl} size="xl">
-              <Glyph name="medal" size={52} />
-            </Art>
+            <Art src={view.badge.iconUrl} size="xl"><Glyph name="medal" size={52} /></Art>
             <h3>{view.badge.name ?? "Game badge"}</h3>
             {subtitle(view.badge) && <span className="badge-when">{subtitle(view.badge)}</span>}
             {view.badge.description && <p>{view.badge.description}</p>}
+            <div className="badge-rarity-card">
+              <BadgeTier value={view.badge.winRatePercentage} />
+              <span className="badge-rarity-rate">{winRateLabel(view.badge.winRatePercentage)}</span>
+            </div>
             <div className="badge-actions">
-              <a className="btn btn-tinted" href={`https://www.roblox.com/badges/${view.badge.id}`} target="_blank" rel="noreferrer">
+              <a className="btn btn-tinted" href={"https://www.roblox.com/badges/" + view.badge.id} target="_blank" rel="noreferrer">
                 View badge <ExternalLink size={15} />
               </a>
               {view.badge.placeId && (
-                <a className="btn btn-gray" href={`https://www.roblox.com/games/${view.badge.placeId}`} target="_blank" rel="noreferrer">
+                <a className="btn btn-gray" href={"https://www.roblox.com/games/" + view.badge.placeId} target="_blank" rel="noreferrer">
                   View game <ExternalLink size={15} />
                 </a>
               )}
-              {view.fromList && (
-                <button type="button" className="btn btn-gray" onClick={() => setView({ kind: "list" })}>
-                  All badges
-                </button>
-              )}
+              <button type="button" className="btn btn-gray" onClick={() => setView({ kind: "folder", folderKey: view.folderKey })}>
+                Back to game
+              </button>
             </div>
           </div>
         </Sheet>

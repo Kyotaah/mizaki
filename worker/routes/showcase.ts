@@ -77,7 +77,7 @@ export async function refreshShowcase(request: Request, env: Env): Promise<Respo
   const current = saved && Number(saved.roblox_user_id) === robloxUserId ? saved : null;
   const previous = current ? readSavedShowcase(current.data) : null;
 
-  if (current) {
+  if (current && previous) {
     const age = Date.now() - Date.parse(current.fetched_at);
     const wait = (own ? OWN_COOLDOWN_MS : OTHER_COOLDOWN_MS) - age;
     if (Number.isFinite(age) && wait > 0) {

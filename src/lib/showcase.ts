@@ -22,6 +22,9 @@ export type GameBadge = {
   universeId: number | null;
   gameName: string | null;
   placeId: number | null;
+  gameIconUrl: string | null;
+  /** Roblox's win-rate percentage among players who joined the awarding experience. */
+  winRatePercentage: number | null;
 };
 
 export type LastGame = {
@@ -34,7 +37,7 @@ export type LastGame = {
 };
 
 export type Showcase = {
-  version: 1;
+  version: 2;
   created: string | null;
   verified: boolean | null;
   official: OfficialBadge[] | null;
@@ -61,7 +64,8 @@ export async function readShowcase(userId: string): Promise<Saved> {
     if (error || !data) return { showcase: null, fetchedAt: null };
 
     const row = data as { data: Showcase | null; fetched_at: string };
-    return { showcase: row.data?.version === 1 ? row.data : null, fetchedAt: row.fetched_at };
+    const compatible = row.data?.version === 2;
+    return { showcase: compatible ? row.data : null, fetchedAt: compatible ? row.fetched_at : null };
   } catch {
     return { showcase: null, fetchedAt: null };
   }
