@@ -306,7 +306,9 @@ export function GameBadgesRow({
   const recent = badges.length > 0 ? badges : games?.recent ?? [];
   const folders = groupGameBadges(recent);
   const totalRead = badgeScan?.scannedCount ?? games?.total ?? recent.length;
-  const count = totalRead.toLocaleString() + (badgeScan?.complete || (!badgeScan && games?.complete) ? "" : "+");
+  const countComplete = badgeScan?.complete || (!badgeScan && games?.complete);
+  // Keep the public shelf counter compact while retaining the full count in scan state.
+  const count = totalRead > 99 ? "99+" : totalRead.toLocaleString() + (countComplete ? "" : "+");
   const selectedFolder = view?.kind === "folder" ? folders.find((folder) => folder.key === view.folderKey) ?? null : null;
   const normalizedGameQuery = gameQuery.trim().toLocaleLowerCase();
   const normalizedBadgeQuery = badgeQuery.trim().toLocaleLowerCase();

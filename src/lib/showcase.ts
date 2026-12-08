@@ -276,6 +276,7 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
     scanBusy.current = true;
     setScanningBadges(true);
     setBadgeScanError(null);
+    let previousScannedCount: number | null = null;
     try {
       for (let index = 0; index < batches; index += 1) {
         const result = await requestBadgeScan();
@@ -298,6 +299,21 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
           });
         }
         if (result.complete) break;
+
+        // Stop rather than spin forever if Roblox or the saved cursor stops making progress.
+        if (
+          previousScannedCount !== null &&
+          result.scannedCount <= previousScannedCount &&
+          result.processedBadges.length === 0
+        ) {
+          throw new Error("Roblox hasn't returned any new badge progress. The scan is paused safely; reopen your profile to try again.");
+        }
+        previousScannedCount = result.scannedCount;
+
+        // A small pause spaces out Worker requests while the scan runs automatically.
+        if (index + 1 < batches) {
+          await new Promise((resolve) => window.setTimeout(resolve, 350));
+        }
       }
     } catch (error) {
       if (alive.current) setBadgeScanError(error instanceof Error ? error.message : "Roblox badge scan could not continue.");
@@ -372,7 +388,9 @@ export function useShowcase(userId: string | undefined, robloxUserId: number | n
       const ownsProfile = session?.user.id === userId;
       setCanScanBadges(ownsProfile);
       if (ownsProfile && !collection.scan?.complete) {
-        void scanBadges(2);
+        // Keep requesting bounded Worker batches automatically until the saved scan is complete.
+        // The server persists its cursor, so leaving the page never loses completed work.
+        void scanBadges(Number.POSITIVE_INFINITY);
       }
     }).catch(() => {
       if (!cancelled) setLoading(false);
