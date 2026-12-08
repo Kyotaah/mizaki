@@ -78,30 +78,29 @@ stable
 security definer
 set search_path = public
 as $$
-  select
-    auth.uid() = p_user_id
-    or exists (
-      select 1
-      from public.mochy_presence_settings s
-      where s.user_id = p_user_id
-        and s.enabled = true
-        and (
-          s.visibility = 'everyone'
-          or (
-            s.visibility = 'friends'
-            and auth.uid() is not null
-            and exists (
-              select 1
-              from public.friendships f
-              where f.status = 'accepted'
-                and (
-                  (f.requester_id = auth.uid() and f.addressee_id = p_user_id)
-                  or (f.addressee_id = auth.uid() and f.requester_id = p_user_id)
-                )
-            )
+  select exists (
+    select 1
+    from public.mochy_presence_settings s
+    where s.user_id = p_user_id
+      and s.enabled = true
+      and (
+        auth.uid() = p_user_id
+        or s.visibility = 'everyone'
+        or (
+          s.visibility = 'friends'
+          and auth.uid() is not null
+          and exists (
+            select 1
+            from public.friendships f
+            where f.status = 'accepted'
+              and (
+                (f.requester_id = auth.uid() and f.addressee_id = p_user_id)
+                or (f.addressee_id = auth.uid() and f.requester_id = p_user_id)
+              )
           )
         )
-    );
+      )
+  );
 $$;
 
 revoke all on function public.can_view_mochy_presence(uuid) from public;
