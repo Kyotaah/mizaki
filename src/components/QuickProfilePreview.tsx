@@ -32,20 +32,20 @@ export function QuickProfilePreview({ person, onClose }: Props) {
     setDetails({ bio: "", banner_url: null, profile_appearance: null });
     if (!supabase) return;
 
-    void supabase
-      .from("profiles")
-      .select("bio, banner_url, profile_appearance")
-      .eq("id", person.id)
-      .maybeSingle()
-      .then(({ data, error }) => {
+    void Promise.resolve(
+      supabase
+        .from("profiles")
+        .select("bio, banner_url, profile_appearance")
+        .eq("id", person.id)
+        .maybeSingle()
+    ).then(({ data, error }) => {
         if (cancelled || error || !data) return;
         setDetails({
           bio: typeof data.bio === "string" ? data.bio : "",
           banner_url: typeof data.banner_url === "string" ? data.banner_url : null,
           profile_appearance: data.profile_appearance ?? null,
         });
-      })
-      .catch(() => undefined);
+      }).catch(() => undefined);
 
     return () => { cancelled = true; };
   }, [person?.id]);
