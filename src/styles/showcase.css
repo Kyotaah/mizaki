@@ -311,6 +311,102 @@
   font-size: 13px;
 }
 
+.badge-sort-control {
+  position: relative;
+  flex: 0 1 270px;
+  min-width: 0;
+}
+
+.badge-sort-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--fill);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.badge-sort-trigger:active { transform: scale(.985); }
+.badge-sort-trigger:focus-visible,
+.badge-sort-option:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.badge-sort-trigger svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+  transition: transform 180ms ease;
+}
+
+.badge-sort-trigger svg.is-open { transform: rotate(180deg); }
+
+.badge-sort-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 7px);
+  right: 0;
+  display: grid;
+  gap: 3px;
+  width: min(270px, 76vw);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel, var(--surface));
+  box-shadow: 0 14px 36px rgb(0 0 0 / 28%);
+  animation: badge-sort-menu-in 150ms ease-out both;
+  transform-origin: top right;
+}
+
+.badge-sort-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.badge-sort-option:hover,
+.badge-sort-option.is-selected {
+  background: color-mix(in srgb, var(--tint) 13%, var(--fill));
+}
+
+.badge-sort-option.is-selected { color: var(--tint-text, var(--text)); }
+.badge-sort-check { color: var(--tint); font-weight: 800; }
+
+@keyframes badge-sort-menu-in {
+  from { opacity: 0; transform: translateY(-5px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-sort-trigger,
+  .badge-sort-trigger svg,
+  .badge-sort-option { transition: none; }
+  .badge-sort-menu { animation: none; }
+}
+
 .badge-row-content {
   display: grid;
   flex: 1;
