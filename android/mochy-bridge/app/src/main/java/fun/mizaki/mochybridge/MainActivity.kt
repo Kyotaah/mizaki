@@ -1,4 +1,4 @@
-package fun.mizaki.mochybridge
+package com.mizaki.mochybridge
 
 import android.Manifest
 import android.app.Activity
