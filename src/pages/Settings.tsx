@@ -153,6 +153,7 @@ export function Settings({ session }: { session: AppSession }) {
   const [preferences, setPreferences] = useState<Preferences>(readPreferences);
   const [notice, setNotice] = useState("");
   const [emailChangedAt, setEmailChangedAt] = useState<string | null>(null);
+  const [emailVerified, setEmailVerified] = useState(false);
   const [cooldownReady, setCooldownReady] = useState(session.demo);
   const [cooldownError, setCooldownError] = useState(false);
   const [emailSheet, setEmailSheet] = useState(false);
@@ -248,6 +249,18 @@ export function Settings({ session }: { session: AppSession }) {
     save("mizaki-glass-effects", String(glassEffects));
     save("mizaki-settings-preferences", JSON.stringify(preferences));
   }, [theme, accent, reducedMotion, glassEffects, preferences]);
+
+  useEffect(() => {
+    if (session.demo || !supabase) {
+      setEmailVerified(false);
+      return;
+    }
+    let alive = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (alive) setEmailVerified(Boolean(data.user?.email_confirmed_at));
+    }).catch(() => alive && setEmailVerified(false));
+    return () => { alive = false; };
+  }, [session.demo, session.user.id]);
 
   useEffect(() => {
     if (session.demo || !supabase) {
@@ -393,7 +406,7 @@ export function Settings({ session }: { session: AppSession }) {
               <div className="settings-info-heading"><span className="tile tile-green"><ShieldCheck size={17} /></span><div><b>Account information</b><small>Private credentials. Only you can manage these.</small></div><span className="chip chip-green">Protected</span></div>
               <div className="settings-account-line">
                 <div><b>Email address</b><span>{session.user.email ? maskEmail(session.user.email) : "Not available"}</span></div>
-                <span className="chip chip-green">Verified</span>
+                <span className={emailVerified ? "chip chip-green" : "chip"}>{session.demo ? "Preview" : emailVerified ? "Verified" : "Unverified"}</span>
               </div>
               <button type="button" className="btn btn-tinted settings-inline-action" disabled={session.demo || !cooldownReady || inEmailCooldown} onClick={openEmailSheet}>
                 Change email
