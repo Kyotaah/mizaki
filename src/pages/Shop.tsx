@@ -9,6 +9,7 @@ import { PageHeader } from "../components/PageHeader";
 import { Sheet } from "../components/Sheet";
 import { Avatar } from "../components/Avatar";
 import { DECORATIONS, DecoratedAvatar, RozakiCoin, type DecorationInfo } from "../components/decorations";
+import { ProfileEffectsShop } from "../components/profile-effects/ProfileEffectsShop";
 
 type Filter = "all" | "static" | "animated";
 type View = "shop" | "owned";
@@ -357,6 +358,8 @@ export function Shop({ session }: { session: AppSession }) {
             </div>
           )}
         </section>
+
+        <ProfileEffectsShop userId={session.user.id} demo={session.demo === true} name={me.name} avatar={me.avatar} say={say} />
       </div>
 
       {open && (
