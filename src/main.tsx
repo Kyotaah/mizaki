@@ -11,6 +11,7 @@ import "./components/interaction-overlays.css";
 import "./styles/shell.css";
 import "./styles/pages.css";
 import "./styles/chat.css";
+import "./styles/discord.css";
 import "./styles/decorations.css";
 import "./styles/browser-independence.css";
 import "./styles/shop.css";

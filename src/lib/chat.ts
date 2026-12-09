@@ -31,6 +31,8 @@ export type ChannelRow = {
   name: string;
   topic: string;
   position: number;
+  /** Seconds a member must wait between messages (0 = off). Needs the Discord features migration. */
+  slowmode_seconds?: number;
 };
 
 export type MemberRow = {
@@ -38,6 +40,10 @@ export type MemberRow = {
   user_id: string;
   role_id: string | null;
   joined_at: string;
+  /** Name shown in this server only. */
+  nickname?: string | null;
+  /** While this is in the future the member cannot send messages. */
+  timed_out_until?: string | null;
 };
 
 export type ChatAttachment = {
@@ -79,6 +85,8 @@ export type PersonRow = {
   display_name: string;
   avatar_url: string | null;
   decoration_id?: string | null;
+  status?: "online" | "idle" | "dnd" | "invisible";
+  custom_status?: string;
 };
 
 export const MESSAGE_MAX_LENGTH = 2000;
@@ -338,15 +346,17 @@ export async function updateServer(
 }
 
 export async function listChannels(serverId: string): Promise<ChannelRow[]> {
-  const { data, error } = await client()
-    .from("channels")
-    .select("id, server_id, name, topic, position")
-    .eq("server_id", serverId)
-    .order("position", { ascending: true })
-    .order("created_at", { ascending: true });
+  const db = client();
+  const run = (columns: string) =>
+    db.from("channels").select(columns).eq("server_id", serverId)
+      .order("position", { ascending: true })
+      .order("created_at", { ascending: true });
 
-  if (error) throw error;
-  return (data ?? []) as ChannelRow[];
+  // Slowmode arrives with the Discord features migration; fall back until it is applied.
+  let result = await run("id, server_id, name, topic, position, slowmode_seconds");
+  if (result.error) result = await run("id, server_id, name, topic, position");
+  if (result.error) throw result.error;
+  return (result.data ?? []) as unknown as ChannelRow[];
 }
 
 export function normalizeChannelName(value: string): string {
@@ -428,15 +438,17 @@ export async function deleteRole(roleId: string): Promise<void> {
 }
 
 export async function listMembers(serverId: string): Promise<MemberRow[]> {
-  const { data, error } = await client()
-    .from("server_members")
-    .select("server_id, user_id, role_id, joined_at")
-    .eq("server_id", serverId)
-    .order("joined_at", { ascending: true })
-    .limit(500);
+  const db = client();
+  const run = (columns: string) =>
+    db.from("server_members").select(columns).eq("server_id", serverId)
+      .order("joined_at", { ascending: true })
+      .limit(500);
 
-  if (error) throw error;
-  return (data ?? []) as MemberRow[];
+  // Nicknames and timeouts arrive with the Discord features migration.
+  let result = await run("server_id, user_id, role_id, joined_at, nickname, timed_out_until");
+  if (result.error) result = await run("server_id, user_id, role_id, joined_at");
+  if (result.error) throw result.error;
+  return (result.data ?? []) as unknown as MemberRow[];
 }
 
 export async function setMemberRole(serverId: string, userId: string, roleId: string): Promise<void> {
@@ -467,6 +479,21 @@ export async function loadMessages(channelId: string, beforeId?: number): Promis
   if (error) throw error;
 
   return ((data ?? []) as MessageRow[]).reverse();
+}
+
+/** A window of messages around one message (used when jumping to a pin or a search result). */
+export async function loadMessagesAround(channelId: string, messageId: number): Promise<MessageRow[]> {
+  const db = client();
+  const [before, after] = await Promise.all([
+    db.from("messages").select(MESSAGE_FIELDS).eq("channel_id", channelId)
+      .lte("id", messageId).order("id", { ascending: false }).limit(30),
+    db.from("messages").select(MESSAGE_FIELDS).eq("channel_id", channelId)
+      .gt("id", messageId).order("id", { ascending: true }).limit(30),
+  ]);
+  if (before.error) throw before.error;
+  if (after.error) throw after.error;
+  const rows = [...((before.data ?? []) as unknown as MessageRow[]), ...((after.data ?? []) as unknown as MessageRow[])];
+  return rows.sort((a, b) => a.id - b.id);
 }
 
 export async function sendMessage(
@@ -558,13 +585,14 @@ export async function loadPeople(ids: string[]): Promise<PersonRow[]> {
   const base = "id, username, display_name, avatar_url";
   const db = client();
 
-  // Ask for the decoration too. If the database has not been updated yet, fall back to the plain list.
-  const withDecoration = await db.from("profiles").select(`${base}, decoration_id`).in("id", unique);
-  if (!withDecoration.error) return (withDecoration.data ?? []) as PersonRow[];
-
-  const { data, error } = await db.from("profiles").select(base).in("id", unique);
-  if (error) throw error;
-  return (data ?? []) as PersonRow[];
+  // Ask for the newest columns first and fall back one step at a time, so an app that is ahead
+  // of its database keeps working.
+  for (const extra of [", decoration_id, status, custom_status", ", decoration_id", ""]) {
+    const result = await db.from("profiles").select(base + extra).in("id", unique);
+    if (!result.error) return (result.data ?? []) as unknown as PersonRow[];
+    if (extra === "") throw result.error;
+  }
+  return [];
 }
 
 export type MessageHandlers = {
