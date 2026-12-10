@@ -38,6 +38,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewCompat
+import org.json.JSONObject
 import com.mizaki.app.mochy.MochyService
 import com.mizaki.app.mochy.MochyState
 import kotlin.math.max
@@ -50,7 +52,47 @@ class MainActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
     private lateinit var webView: WebView
     private val baseUri: Uri = Uri.parse(BuildConfig.MIZAKI_WEB_URL)
+    private val baseOriginRule: String = buildString {
+        append("https://")
+        append(baseUri.host?.lowercase() ?: error("MIZAKI_WEB_URL must include a host"))
+        if (baseUri.port != -1 && baseUri.port != 443) append(":").append(baseUri.port)
+    }
     private val handler = Handler(Looper.getMainLooper())
+    private lateinit var nativeBridge: NativeBridge
+
+    // Injected only into the exact MIZAKI origin, before its page scripts run.
+    // Native commands are sent through WebMessageListener, not JavascriptInterface.
+    private val nativeBridgeScript = """
+        (() => {
+          if (window.top !== window) return;
+          const host = window.MizakiNativeHost;
+          if (!host || typeof host.postMessage !== "function") return;
+          let cachedInfo = "{}";
+          const send = (action, values = {}) => {
+            try { host.postMessage(JSON.stringify({ action, ...values })); } catch (_) {}
+          };
+          window.addEventListener("mizaki-native-info", (event) => {
+            if (typeof event.detail === "string") cachedInfo = event.detail;
+          });
+          Object.defineProperty(window, "MizakiNative", {
+            configurable: false,
+            enumerable: false,
+            value: Object.freeze({
+              getInfo: () => cachedInfo,
+              pairWithCode: (code) => send("pairWithCode", { code: String(code) }),
+              startMonitoring: () => send("startMonitoring"),
+              stopMonitoring: () => send("stopMonitoring"),
+              unlink: () => send("unlink"),
+              openListenerSettings: () => send("openListenerSettings"),
+              requestNotificationPermission: () => send("requestNotificationPermission"),
+              openMochy: () => send("openMochy"),
+              setChrome: (color, lightContent) => send("setChrome", {
+                color: String(color), lightContent: Boolean(lightContent)
+              })
+            })
+          });
+        })();
+    """.trimIndent()
 
     /** True while the MIZAKI page itself (not an error page or another site) is showing. */
     @Volatile var trustedPage: Boolean = false
@@ -88,7 +130,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -120,7 +162,15 @@ class MainActivity : ComponentActivity() {
         }
 
         configureWebView()
-        webView.addJavascriptInterface(NativeBridge(this), "MizakiNative")
+        nativeBridge = NativeBridge(this)
+        WebViewCompat.addWebMessageListener(
+            webView,
+            "MizakiNativeHost",
+            setOf(baseOriginRule),
+        ) { _, message, sourceOrigin, isMainFrame, _ ->
+            nativeBridge.handleMessage(message.data, sourceOrigin, isMainFrame)
+        }
+        WebViewCompat.addDocumentStartJavaScript(webView, nativeBridgeScript, setOf(baseOriginRule))
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -232,8 +282,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun isOurs(uri: Uri?): Boolean =
-        uri != null && uri.scheme == "https" && uri.host.equals(baseUri.host, ignoreCase = true)
+    /** Exact HTTPS origin check, including the effective port; user-info authorities are rejected. */
+    fun isTrustedOrigin(uri: Uri?): Boolean {
+        if (uri == null || !uri.scheme.equals("https", ignoreCase = true)) return false
+        if (!uri.host.equals(baseUri.host, ignoreCase = true)) return false
+        if (uri.encodedAuthority?.contains("@") == true) return false
+        val expectedPort = if (baseUri.port == -1) 443 else baseUri.port
+        val actualPort = if (uri.port == -1) 443 else uri.port
+        return actualPort == expectedPort
+    }
+
+    private fun isOurs(uri: Uri?): Boolean = isTrustedOrigin(uri)
 
     private fun startUrl(intent: Intent?): String {
         val data = intent?.data
@@ -280,7 +339,12 @@ class MainActivity : ComponentActivity() {
         eventQueued = true
         handler.postDelayed({
             eventQueued = false
-            if (trustedPage) webView.evaluateJavascript("window.dispatchEvent(new Event('mizaki-native'))", null)
+            if (trustedPage && isOurs(Uri.parse(webView.url ?: ""))) {
+                val info = JSONObject.quote(MochyState.infoJson(this))
+                val script = "window.dispatchEvent(new CustomEvent('mizaki-native-info',{detail:$info}));" +
+                    "window.dispatchEvent(new Event('mizaki-native'));"
+                webView.evaluateJavascript(script, null)
+            }
         }, 400L)
     }
 
