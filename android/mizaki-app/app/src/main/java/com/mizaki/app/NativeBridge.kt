@@ -1,9 +1,10 @@
 package com.mizaki.app
 
-import android.content.Intent
-import android.graphics.Color
+import android.net.Uri
 import android.os.Build
-import android.webkit.JavascriptInterface
+import android.graphics.Color
+import android.content.Intent
+import org.json.JSONObject
 import com.mizaki.app.mochy.MochyApi
 import com.mizaki.app.mochy.MochyDiscovery
 import com.mizaki.app.mochy.MochyService
@@ -11,21 +12,31 @@ import com.mizaki.app.mochy.MochyState
 import kotlin.concurrent.thread
 
 /**
- * The `window.MizakiNative` object the website talks to. Only the MIZAKI origin is ever loaded
- * in the main frame, and every call here is also refused unless that page is showing. The page never
- * hands native code its sign-in. It passes a one-time pairing code, and native code exchanges that
- * for a revocable device token of its own.
+ * Handles messages delivered by AndroidX WebKit's origin-restricted WebMessageListener.
+ * It accepts commands only from the top-level MIZAKI origin; no JavascriptInterface is exposed
+ * to arbitrary frames. The page sends only a one-time pairing code, never its sign-in session.
  */
 class NativeBridge(private val activity: MainActivity) {
 
-    private fun trusted(): Boolean = activity.trustedPage
+    fun handleMessage(raw: String, sourceOrigin: Uri, isMainFrame: Boolean) {
+        if (!isMainFrame || !activity.trustedPage || !activity.isTrustedOrigin(sourceOrigin)) return
+        if (raw.length > MAX_MESSAGE_LENGTH) return
+        val payload = runCatching { JSONObject(raw) }.getOrNull() ?: return
 
-    @JavascriptInterface
-    fun getInfo(): String = if (trusted()) MochyState.infoJson(activity) else "{}"
+        when (payload.optString("action")) {
+            "pairWithCode" -> pairWithCode(payload.optString("code"))
+            "startMonitoring" -> startMonitoring()
+            "stopMonitoring" -> stopMonitoring()
+            "unlink" -> unlink()
+            "openListenerSettings" -> openListenerSettings()
+            "requestNotificationPermission" -> requestNotificationPermission()
+            "openMochy" -> openMochy()
+            "setChrome" -> setChrome(payload.optString("color"), payload.optBoolean("lightContent"))
+        }
+    }
 
-    @JavascriptInterface
-    fun pairWithCode(code: String) {
-        if (!trusted()) return
+    private fun pairWithCode(code: String) {
+        if (code.isBlank() || code.length > 128) return
         val name = "MIZAKI app on ${Build.MANUFACTURER} ${Build.MODEL}".take(48)
         thread(name = "mizaki-pair") {
             MochyApi.exchange(code, name)
@@ -44,27 +55,21 @@ class NativeBridge(private val activity: MainActivity) {
         }
     }
 
-    @JavascriptInterface
-    fun startMonitoring() {
-        if (!trusted()) return
+    private fun startMonitoring() {
         activity.runOnUiThread {
             if (SecureTokenStore.isLinked(activity)) MochyService.start(activity)
             MochyState.changed()
         }
     }
 
-    @JavascriptInterface
-    fun stopMonitoring() {
-        if (!trusted()) return
+    private fun stopMonitoring() {
         activity.runOnUiThread {
             MochyService.stop(activity)
             MochyState.changed()
         }
     }
 
-    @JavascriptInterface
-    fun unlink() {
-        if (!trusted()) return
+    private fun unlink() {
         activity.runOnUiThread {
             MochyService.stop(activity)
             SecureTokenStore.clear(activity)
@@ -73,33 +78,31 @@ class NativeBridge(private val activity: MainActivity) {
         }
     }
 
-    @JavascriptInterface
-    fun openListenerSettings() {
-        if (!trusted()) return
+    private fun openListenerSettings() {
         activity.runOnUiThread {
-            val intent = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val intent = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { activity.startActivity(intent) }
         }
     }
 
-    @JavascriptInterface
-    fun requestNotificationPermission() {
-        if (!trusted()) return
+    private fun requestNotificationPermission() {
         activity.runOnUiThread { activity.askForNotifications() }
     }
 
-    @JavascriptInterface
-    fun openMochy() {
-        if (!trusted()) return
+    private fun openMochy() {
         activity.runOnUiThread {
             MochyDiscovery.launchIntent(activity)?.let { runCatching { activity.startActivity(it) } }
         }
     }
 
-    @JavascriptInterface
-    fun setChrome(color: String, lightContent: Boolean) {
-        if (!trusted()) return
+    private fun setChrome(color: String, lightContent: Boolean) {
+        if (color.length > 32) return
         val parsed = runCatching { Color.parseColor(color) }.getOrNull() ?: return
         activity.runOnUiThread { activity.applyChrome(parsed, lightContent) }
+    }
+
+    private companion object {
+        const val MAX_MESSAGE_LENGTH = 8_192
     }
 }
