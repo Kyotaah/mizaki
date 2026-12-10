@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
                 "MizakiNativeHost",
                 setOf(baseOriginRule),
             ) { _, message, sourceOrigin, isMainFrame, _ ->
-                nativeBridge.handleMessage(message.data, sourceOrigin, isMainFrame)
+                nativeBridge.handleMessage(message.data.orEmpty(), sourceOrigin, isMainFrame)
             }
             WebViewCompat.addDocumentStartJavaScript(webView, nativeBridgeScript, setOf(baseOriginRule))
         }
