@@ -39,6 +39,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 import com.mizaki.app.mochy.MochyService
 import com.mizaki.app.mochy.MochyState
@@ -162,15 +163,21 @@ class MainActivity : ComponentActivity() {
         }
 
         configureWebView()
-        nativeBridge = NativeBridge(this)
-        WebViewCompat.addWebMessageListener(
-            webView,
-            "MizakiNativeHost",
-            setOf(baseOriginRule),
-        ) { _, message, sourceOrigin, isMainFrame, _ ->
-            nativeBridge.handleMessage(message.data, sourceOrigin, isMainFrame)
+        // Never fall back to addJavascriptInterface: older WebViews simply get the web experience
+        // without native-only features rather than receiving a less-secure bridge.
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
+            WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+        ) {
+            nativeBridge = NativeBridge(this)
+            WebViewCompat.addWebMessageListener(
+                webView,
+                "MizakiNativeHost",
+                setOf(baseOriginRule),
+            ) { _, message, sourceOrigin, isMainFrame, _ ->
+                nativeBridge.handleMessage(message.data, sourceOrigin, isMainFrame)
+            }
+            WebViewCompat.addDocumentStartJavaScript(webView, nativeBridgeScript, setOf(baseOriginRule))
         }
-        WebViewCompat.addDocumentStartJavaScript(webView, nativeBridgeScript, setOf(baseOriginRule))
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -285,7 +292,7 @@ class MainActivity : ComponentActivity() {
     /** Exact HTTPS origin check, including the effective port; user-info authorities are rejected. */
     fun isTrustedOrigin(uri: Uri?): Boolean {
         if (uri == null || !uri.scheme.equals("https", ignoreCase = true)) return false
-        if (!uri.host.equals(baseUri.host, ignoreCase = true)) return false
+        if (uri.host?.equals(baseUri.host, ignoreCase = true) != true) return false
         if (uri.encodedAuthority?.contains("@") == true) return false
         val expectedPort = if (baseUri.port == -1) 443 else baseUri.port
         val actualPort = if (uri.port == -1) 443 else uri.port
