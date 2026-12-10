@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The MIZAKI mark (public/mizaki-mark.svg), scaled to sit inside the adaptive icon safe zone. -->
+    <group
+        android:scaleX="1.2"
+        android:scaleY="1.2"
+        android:pivotX="32"
+        android:pivotY="32"
+        android:translateX="22"
+        android:translateY="22">
+        <path
+            android:fillColor="#F4F4F5"
+            android:pathData="M13,45V19h8l11,14 11,-14h8v26h-9V32L32,44 22,32v13z" />
+        <path
+            android:fillColor="#A78BFA"
+            android:pathData="M47,13a4,4 0,1 0,8 0a4,4 0,1 0,-8 0z" />
+    </group>
+</vector>

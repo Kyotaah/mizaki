@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>MIZAKI is offline</title>
+<style>
+  :root { --bg:#0a0a0c; --fg:#f4f4f5; --muted:#a1a1aa; --card:#16161a; --accent:#a78bfa; --on-accent:#17102e; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f2f2f7; --fg:#111114; --muted:#6b6b76; --card:#ffffff; --accent:#7c5cf0; --on-accent:#ffffff; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; place-items: center; padding: 24px;
+    background: var(--bg); color: var(--fg);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { width: min(100%, 340px); text-align: center; }
+  .mark { width: 76px; height: 76px; margin: 0 auto 22px; border-radius: 22px; background: var(--card);
+          display: grid; place-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  svg { width: 38px; height: 38px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  h1 { margin: 0 0 8px; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+  p { margin: 0 0 26px; color: var(--muted); }
+  a.retry {
+    display: block; padding: 15px 20px; border-radius: 16px; text-decoration: none; font-weight: 600;
+    background: var(--accent); color: var(--on-accent); transition: transform .18s cubic-bezier(.2,.8,.2,1), opacity .18s;
+  }
+  a.retry:active { transform: scale(.97); opacity: .9; }
+  @media (prefers-reduced-motion: reduce) { a.retry { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M17.5 17.5H7a4 4 0 0 1-.6-7.96"/><path d="M9.2 5.3A6 6 0 0 1 18 9.5a4 4 0 0 1 2.2 6"/></svg>
+  </div>
+  <h1>You're offline</h1>
+  <p>MIZAKI can't reach the internet right now. It will reconnect on its own when your connection comes back.</p>
+  <a class="retry" href="mizaki-retry://now">Try again</a>
+</main>
+</body>
+</html>

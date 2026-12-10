@@ -27,6 +27,10 @@ The web integration adds:
 - A profile player card with album art, playback progress and a compact synced-lyrics preview. Lyrics are matched by track and artist through LRCLIB; Mochy's selected in-app provider and private lyric cache are not exposed by its external Media3 session, so the profile cannot guarantee it will show the exact translation or provider variant selected inside Mochy.
 - Automatic expiry after 90 seconds without a fresh heartbeat.
 
+## Built into the MIZAKI Android app
+
+`android/mizaki-app` makes the companion unnecessary. It runs the same detection inside the MIZAKI app, adds a second detection layer (Android media sessions, optional notification access), links with one tap from Settings and uses a tested decision engine for when to send, clear and retry. The Worker API is unchanged. The standalone `android/mochy-bridge` app still works. See `android/mizaki-app/README.md`.
+
 ## Pairing and privacy flow
 
 1. The signed-in member generates a code in MIZAKI Settings.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MIZAKI</string>
+    <string name="listener_label">MIZAKI media detection</string>
+    <string name="mochy_channel">Mochy listening</string>
+    <string name="mochy_channel_description">Shows while MIZAKI is listening to Mochy Music.</string>
+    <string name="mochy_notification_title">MIZAKI is listening to Mochy</string>
+    <string name="mochy_notification_waiting">Waiting for a song to play</string>
+    <string name="mochy_stop">Stop</string>
+</resources>
