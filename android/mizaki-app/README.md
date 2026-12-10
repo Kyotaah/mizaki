@@ -5,7 +5,7 @@ The MIZAKI Android app. It shows the live MIZAKI site full screen, so every page
 - Application ID: `com.mizaki.app`
 - Minimum Android: 8.0 (API 26)
 - Site: `https://mizaki.mizaki.workers.dev` (change with `MIZAKI_WEB_URL` at build time, HTTPS only)
-- Desktop and the website are untouched. The app adds a tiny `window.MizakiNative` bridge and a `native-android` class on `<html>`, both ignored in a normal browser.
+- Desktop and the website are untouched. The app adds a tiny `window.MizakiNative` bridge and a `native-android` class on `<html>`, both ignored in a normal browser. Native commands use AndroidX WebKit's origin-allowlisted `WebMessageListener` and document-start script; there is no `addJavascriptInterface` fallback. Messages are accepted only from the exact HTTPS MIZAKI origin and top-level frame. Older WebViews without both required features retain the web experience but do not expose native-only controls.
 
 ## What the app does
 
