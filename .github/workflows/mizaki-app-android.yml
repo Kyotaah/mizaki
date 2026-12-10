@@ -1,0 +1,51 @@
+name: MIZAKI App Android
+
+on:
+  pull_request:
+    paths:
+      - "android/mizaki-app/**"
+      - ".github/workflows/mizaki-app-android.yml"
+  push:
+    branches: [main]
+    paths:
+      - "android/mizaki-app/**"
+      - ".github/workflows/mizaki-app-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Unit tests
+        run: gradle -p android/mizaki-app :app:testDebugUnitTest
+
+      - name: Build installable APK
+        env:
+          MIZAKI_VERSION_CODE: ${{ github.run_number }}
+        run: gradle -p android/mizaki-app :app:assembleDebug
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mizaki-app-debug
+          path: android/mizaki-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

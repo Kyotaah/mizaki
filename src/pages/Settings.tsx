@@ -12,6 +12,8 @@ import { Sheet } from "../components/Sheet";
 import { Profile } from "./Profile";
 import { haptic } from "../lib/haptics";
 import { syncThemeColor } from "../lib/theme";
+import { describeNativeState, getNativeBridge, onNativeChange, readNativeInfo } from "../lib/native";
+import type { NativeInfo } from "../lib/native";
 import "./mochy-presence.css";
 
 type Theme = "dark" | "midnight" | "amoled" | "light";
@@ -185,6 +187,8 @@ export function Settings({ session }: { session: AppSession }) {
   const [mochyNotice, setMochyNotice] = useState("");
   const [mochyBusy, setMochyBusy] = useState(false);
   const [mochyPresenceDiagnostic, setMochyPresenceDiagnostic] = useState<MochyPresenceDiagnostic | null>(null);
+  const [nativeInfo, setNativeInfo] = useState<NativeInfo | null>(() => readNativeInfo());
+  const [mochyReload, setMochyReload] = useState(0);
 
   useEffect(() => {
     if (session.demo || !supabase) {
@@ -240,12 +244,23 @@ export function Settings({ session }: { session: AppSession }) {
       }
     };
     void loadMochyStatus();
-    const timer = window.setInterval(() => void loadMochyStatus(), 20_000);
+    const timer = window.setInterval(() => void loadMochyStatus(), getNativeBridge() ? 8_000 : 20_000);
     return () => {
       alive = false;
       window.clearInterval(timer);
     };
-  }, [selected, session.demo, session.user.id]);
+  }, [selected, session.demo, session.user.id, mochyReload]);
+
+  // The Android app reports changes (linked, now playing, detection source) as they happen.
+  useEffect(() => {
+    if (!getNativeBridge()) return;
+    setNativeInfo(readNativeInfo());
+    const stop = onNativeChange((info) => {
+      setNativeInfo(info);
+      setMochyReload((count) => count + 1);
+    });
+    return stop;
+  }, []);
 
   useEffect(() => {
     const client = supabase;
@@ -331,6 +346,26 @@ export function Settings({ session }: { session: AppSession }) {
     }
   }
 
+  /** One tap on Android: ask the Worker for a one-time code and hand it straight to the app. */
+  async function linkThisPhone() {
+    const bridge = getNativeBridge();
+    if (!bridge || mochyBusy) return;
+    setMochyBusy(true);
+    setMochyError("");
+    setMochyNotice("");
+    try {
+      const result = await callMochyApi("/api/mochy/pairing", "POST", {});
+      if (!result.code) throw new Error("Could not create a pairing code.");
+      bridge.pairWithCode(result.code);
+      setMochyNotice("Linking this phone…");
+      window.setTimeout(() => setMochyReload((count) => count + 1), 2_500);
+    } catch (error) {
+      setMochyError(error instanceof Error ? error.message : "Could not link this phone.");
+    } finally {
+      setMochyBusy(false);
+    }
+  }
+
   async function saveMochySettings(next: MochySettings) {
     if (mochyBusy) return;
     setMochyBusy(true);
@@ -357,6 +392,7 @@ export function Settings({ session }: { session: AppSession }) {
     setMochyNotice("");
     try {
       await callMochyApi("/api/mochy/connection", "DELETE");
+      getNativeBridge()?.unlink();
       setMochySettings((current) => ({ ...current, enabled: false, connected: false, deviceName: null, lastSeenAt: null }));
       setMochyPairingCode("");
       setMochyPairingExpiresAt(null);
@@ -732,6 +768,57 @@ export function Settings({ session }: { session: AppSession }) {
                     </span>
                   </div>
                 </SettingGroup>
+                {nativeInfo && (
+                  <SettingGroup>
+                    <div className="settings-row">
+                      <div className="settings-row-copy">
+                        <b>This phone</b>
+                        <small>{describeNativeState(nativeInfo)}</small>
+                      </div>
+                      <span className={nativeInfo.linked && nativeInfo.monitoring ? "chip chip-green" : "chip"}>
+                        {nativeInfo.linked && nativeInfo.monitoring ? "Listening" : nativeInfo.linked ? "Paused" : "Not linked"}
+                      </span>
+                    </div>
+                    {!nativeInfo.linked ? (
+                      <div className="settings-row">
+                        <div className="settings-row-copy"><b>Link this phone</b><small>One tap. No code to type and no extra app.</small></div>
+                        <button type="button" className="btn btn-primary btn-sm" disabled={mochyBusy} onClick={() => void linkThisPhone()}>
+                          {mochyBusy ? "Please wait…" : "Link"}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="settings-row">
+                        <div className="settings-row-copy"><b>Background listening</b><small>Keeps reading Mochy while the screen is off.</small></div>
+                        <button type="button" className="btn btn-tinted btn-sm"
+                          onClick={() => { const bridge = getNativeBridge(); if (!bridge) return; if (nativeInfo.monitoring) bridge.stopMonitoring(); else bridge.startMonitoring(); }}>
+                          {nativeInfo.monitoring ? "Pause" : "Start"}
+                        </button>
+                      </div>
+                    )}
+                    {nativeInfo.linked && !nativeInfo.notificationsAllowed && (
+                      <div className="settings-row">
+                        <div className="settings-row-copy"><b>Allow notifications</b><small>Android needs this to keep the listener running in the background.</small></div>
+                        <button type="button" className="btn btn-tinted btn-sm" onClick={() => getNativeBridge()?.requestNotificationPermission()}>Allow</button>
+                      </div>
+                    )}
+                    {nativeInfo.linked && !nativeInfo.listenerAccess && (
+                      <div className="settings-row">
+                        <div className="settings-row-copy"><b>Sharper detection</b><small>Optional. Notification access lets MIZAKI also find Mochy through Android's media controls if its direct connection is unavailable.</small></div>
+                        <button type="button" className="btn btn-tinted btn-sm" onClick={() => getNativeBridge()?.openListenerSettings()}>Turn on</button>
+                      </div>
+                    )}
+                    {nativeInfo.mochyInstalled && (
+                      <div className="settings-row">
+                        <div className="settings-row-copy"><b>Open Mochy</b><small>{nativeInfo.source === "none" ? "Start a song and it shows up here." : nativeInfo.source === "media-browser" ? "Connected directly to Mochy." : "Found through Android media controls."}</small></div>
+                        <button type="button" className="btn btn-tinted btn-sm" onClick={() => getNativeBridge()?.openMochy()}>Open</button>
+                      </div>
+                    )}
+                    {nativeInfo.publishStatus && (
+                      <div className="settings-row"><div className="settings-row-copy"><b>Upload status</b><small>{nativeInfo.publishStatus}</small></div></div>
+                    )}
+                  </SettingGroup>
+                )}
+                {!nativeInfo && (
                 <SettingGroup>
                   <div className="settings-row">
                     <div className="settings-row-copy">
@@ -761,14 +848,19 @@ export function Settings({ session }: { session: AppSession }) {
                       }}>Copy code</button>
                     </div>
                   )}
-                  {mochySettings.connected && (
+                </SettingGroup>
+                )}
+                {mochySettings.connected && (
+                  <SettingGroup>
                     <div className="settings-row">
-                      <div className="settings-row-copy"><b>Remove this connection</b><small>Revokes the companion token and clears the current listening status.</small></div>
+                      <div className="settings-row-copy"><b>Remove this connection</b><small>Revokes the device token and clears the current listening status.</small></div>
                       <button type="button" className="btn btn-danger btn-sm" disabled={mochyBusy} onClick={() => void disconnectMochy()}>Disconnect</button>
                     </div>
-                  )}
-                </SettingGroup>
-                <p className="settings-helper">The Android companion uses a one-time code to link. MIZAKI stores only a hash of its revocable device token; your Supabase session and Mochy/Discord login tokens are never copied into the companion.</p>
+                  </SettingGroup>
+                )}
+                <p className="settings-helper">{nativeInfo
+                  ? "This phone links with a one-time code that the app exchanges for its own revocable device token. MIZAKI stores only a hash of that token. Your MIZAKI sign-in and Mochy or Discord logins are never copied into it."
+                  : "The Android companion uses a one-time code to link. MIZAKI stores only a hash of its revocable device token; your Supabase session and Mochy/Discord login tokens are never copied into the companion."}</p>
               </>
             )}
           </div>

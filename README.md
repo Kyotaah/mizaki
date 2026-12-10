@@ -58,9 +58,12 @@ Decorations cost 150 to 500 (still) and 600 to 2,500 (animated). A purchase is o
 - **Add a decoration:** draw it in `src/components/decorations/art-static.tsx` or `art-animated.tsx`, add it to `catalog.ts` and to the seed in the migration. A test (`worker/tests/rozaki-catalog.test.ts`) fails if the three disagree.
 - Rozaki has no real-money value and cannot be bought.
 
-## Mochy Music Rich Presence
+## Android app and Mochy Music Rich Presence
 
-The researched background integration plan is documented in [`docs/mochy-rich-presence.md`](./docs/mochy-rich-presence.md). A live connection requires a native Android companion to read Mochy's Media3 session; the current Mochy module API does not yet expose a general playback-event hook. This is a design note, not an implemented integration.
+- **The app:** `android/mizaki-app` is MIZAKI for Android. It shows this site full screen (same styles and features) and adds native Mochy detection, so there is no companion app. A GitHub Actions run builds the APK: open the pull request or the **MIZAKI App Android** workflow and download `mizaki-app-debug`. Details in [`android/mizaki-app/README.md`](./android/mizaki-app/README.md).
+- **Link your phone:** in the app, open Settings, Connections, then tap **Link**. Then turn on **Share listening activity** and pick who can see it.
+- **Design notes** for the Worker side are in [`docs/mochy-rich-presence.md`](./docs/mochy-rich-presence.md). The older standalone `android/mochy-bridge` still works.
+- The app has not been run on a real phone yet. Please try link, play, lock the screen, pause and stop, and report what breaks.
 
 ## Roblox profile showcase
 
