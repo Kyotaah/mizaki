@@ -7,6 +7,8 @@ import { signOut } from "../lib/auth";
 import { haptic } from "../lib/haptics";
 import { EconomyProvider, formatRozaki, useEconomy } from "../lib/rozaki";
 import { UnreadProvider, useUnread } from "../lib/unread";
+import { PresenceProvider } from "../lib/presence";
+import { NotificationsProvider } from "../lib/notifications";
 import { badgeLabel, unreadSpeech } from "../lib/inbox";
 import { Sheet } from "./Sheet";
 import { WalletPill } from "./WalletPill";
@@ -50,7 +52,11 @@ export function Shell({ session }: { session: AppSession }) {
   return (
     <EconomyProvider session={session}>
       <UnreadProvider session={session}>
-        <ShellFrame session={session} />
+        <PresenceProvider session={session}>
+          <NotificationsProvider session={session}>
+            <ShellFrame session={session} />
+          </NotificationsProvider>
+        </PresenceProvider>
       </UnreadProvider>
     </EconomyProvider>
   );

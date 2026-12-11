@@ -18,6 +18,7 @@ Ordered, timestamped SQL files. Together they describe the whole MIZAKI database
 | `20261208210000_mochy_rich_presence.sql` | Adds one-time Mochy companion pairing, hashed device credentials, opt-in settings and visibility-aware expiring playback presence | **Run this one** before deploying Mochy Rich Presence UI and Worker routes |
 | `20261209100000_more_decorations.sql` | Adds 53 more avatar decorations and renumbers the shop order (still first, cheapest first) | **Run this one** (optional, `SETUP.md` step 1n) |
 | `20261209110000_profile_effects.sql` | Adds profile effects: catalogue, ownership, `buy_profile_effect`, `equip_profile_effect` and `profiles.profile_effect_id` | **Run this one** (optional, `SETUP.md` step 1o) |
+| `20261209120000_discord_features.sql` | Adds pins, mention/reply notifications, message search, nicknames, slowmode, timeouts, audit log, status and DM read receipts, with all limits enforced in the database | **Run this one** for the Discord features (`SETUP.md` step 1p) |
 
 ## Rules
 

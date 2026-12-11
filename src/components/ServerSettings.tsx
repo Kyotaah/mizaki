@@ -2,6 +2,10 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, ChevronRight, ClipboardList, Copy, Hash, Link2, Lock, LogOut, Pencil, Plus, RefreshCw, Settings2, Shield, ShieldCheck, Trash2, Users } from "lucide-react";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { AuditLog } from "./AuditLog";
+import { MenuSelect } from "./MenuSelect";
+import { SLOWMODE_CHOICES, formatSeconds } from "../lib/discord";
+import { saveSlowmode } from "../lib/social";
 import {
   createChannel,
   createRole,
@@ -304,7 +308,7 @@ export function ServerSettings({
     { id: "invites", label: "Invites", description: "Invite links and access", icon: <Link2 size={17} /> },
     { id: "members", label: "Members", description: "Member management tools", icon: <Users size={17} />, upcoming: true },
     { id: "safety", label: "Safety & Moderation", description: "Auto moderation and safety controls", icon: <ShieldCheck size={17} />, upcoming: true },
-    { id: "audit", label: "Audit Log", description: "Review server activity", icon: <ClipboardList size={17} />, upcoming: true },
+    { id: "audit", label: "Audit Log", description: "Review moderation activity from the last 90 days", icon: <ClipboardList size={17} />, disabled: !canManageServer },
   ];
   const requestedSection = searchParams.get("section") || "overview";
   const activeSection = sectionOptions.some((item) => item.id === requestedSection && !item.disabled && !item.upcoming)
@@ -437,6 +441,22 @@ export function ServerSettings({
                 <div key={channel.id} className="row">
                   <Hash size={17} aria-hidden="true" className="row-lead" />
                   <span className="row-body"><span className="row-title">{channel.name}</span></span>
+                  <span className="slowmode-row" title="Slowmode: how long each member waits between messages">
+                    <MenuSelect
+                      label={`Slowmode for ${channel.name}`}
+                      variant="pill"
+                      value={String(channel.slowmode_seconds ?? 0)}
+                      options={SLOWMODE_CHOICES.map((seconds) => ({
+                        value: String(seconds),
+                        label: seconds === 0 ? "No slowmode" : `Slowmode ${formatSeconds(seconds)}`,
+                        description: seconds === 0 ? "Members can send freely" : `One message every ${formatSeconds(seconds)} per member`,
+                      }))}
+                      onChange={(value) => void run(async () => {
+                        await saveSlowmode(channel.id, Number(value));
+                        onChannelsChanged();
+                      }, "Slowmode updated.")}
+                    />
+                  </span>
                   <button
                     type="button"
                     className="icon-button flat"
@@ -574,6 +594,7 @@ export function ServerSettings({
             )}
           </section>
         )}</div>}
+              {activeSection === "audit" && <AuditLog serverId={server.id} />}
               {activeSection === "invites" && <div className="stack">        <section aria-labelledby="invite-title">
           <h3 className="group-title" id="invite-title">Invite people</h3>
           <div className="group form-group">

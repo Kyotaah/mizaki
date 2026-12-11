@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowUp, ArrowDown, ChevronDown, ChevronLeft, Copy, Hash, Lock, Pencil, Plus, Reply, Settings as SettingsIcon, SmilePlus, Trash2, UserMinus, Users, X } from "lucide-react";
+import { ArrowUp, ArrowDown, Bell, ChevronDown, ChevronLeft, Clock3, Copy, Hash, Lock, Pencil, Pin, PinOff, Plus, Reply, Search, Settings as SettingsIcon, SmilePlus, Trash2, UserMinus, Users, X } from "lucide-react";
 import type { AppSession } from "../lib/auth";
 import { hasSupabaseConfig } from "../lib/supabase";
 import {
@@ -25,6 +25,7 @@ import {
   listMyServers,
   listRoles,
   loadMessages,
+  loadMessagesAround,
   loadReactions,
   loadPeople,
   removeMember,
@@ -55,6 +56,18 @@ import { SmartMessageContent } from "../components/SmartMessageContent";
 import { ChatAttachmentPicker } from "../components/ChatAttachmentPicker";
 import { MessageAttachments } from "../components/MessageAttachments";
 import { QuickProfilePreview } from "../components/QuickProfilePreview";
+import { NicknameForm, NotificationsSheet, PinsSheet, SearchSheet, StatusSheet, TimeoutControl } from "../components/ChatTools";
+import { StatusDot, WithStatus } from "../components/StatusDot";
+import {
+  applyMention, formatSeconds, mentionMatches, mentionQueryAt, pingsUser, serverName, slowmodeWait,
+  statusLabel, timeoutLabel, timeoutSecondsLeft, typingLabel, type Mentionable,
+} from "../lib/discord";
+import {
+  listPinnedIds, saveNickname, setPinned, subscribeToPins, subscribeToServerMeta, timeoutMember,
+} from "../lib/social";
+import { useTyping } from "../lib/live";
+import { usePresence } from "../lib/presence";
+import { useNotifications } from "../lib/notifications";
 
 type Permission =
   | "can_manage_channels"
@@ -236,7 +249,7 @@ export function ServerView({ session }: { session: AppSession }) {
 
     const unsubscribe = subscribeToChannel(activeChannelId, {
       onInsert: (message) => {
-        if (cancelled) return;
+        if (cancelled || historyRef.current) return;
         setMessages((current) => mergeMessages(current, [message]));
         void ensurePeople([message.author_id]);
       },
@@ -380,7 +393,10 @@ export function ServerView({ session }: { session: AppSession }) {
 
   function handleDraftChange(event: ChangeEvent<HTMLTextAreaElement>) {
     setDraft(event.target.value);
+    setCaret(event.target.selectionStart);
+    setMentionIndex(0);
     resizeComposer();
+    if (event.target.value.trim()) notifyTyping();
   }
 
   async function submit() {
@@ -392,8 +408,14 @@ export function ServerView({ session }: { session: AppSession }) {
       setSendError(`Messages can be up to ${MESSAGE_MAX_LENGTH} characters.`);
       return;
     }
+    if (myTimeoutLeft > 0) return;
+    if (slowWait > 0) {
+      setSendError(`Slowmode is on. You can send another message in ${slowWait} seconds.`);
+      return;
+    }
 
     sendingRef.current = true;
+    stopTyping();
     setSendError("");
     setDraft("");
     requestAnimationFrame(resizeComposer);
@@ -406,6 +428,8 @@ export function ServerView({ session }: { session: AppSession }) {
       setMessages((current) => mergeMessages(current, [row]));
       setPendingFiles([]);
       setReplyTarget(null);
+      setNow(Date.now());
+      if (historyRef.current) void backToLatest();
     } catch (failure) {
       if (uploaded.length > 0) await removeChatAttachments(uploaded).catch(() => undefined);
       setDraft((current) => current || text);
@@ -417,6 +441,24 @@ export function ServerView({ session }: { session: AppSession }) {
   }
 
   function handleComposerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (suggestions.length > 0) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setMentionIndex((index) => (index + step + suggestions.length) % suggestions.length);
+        return;
+      }
+      if (event.key === "Enter" || event.key === "Tab") {
+        event.preventDefault();
+        chooseMention(suggestions[Math.min(mentionIndex, suggestions.length - 1)].username);
+        return;
+      }
+      if (event.key === "Escape" && mentionQuery) {
+        event.preventDefault();
+        setMentionDismissed(mentionQuery.start);
+        return;
+      }
+    }
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
 
     // On phones and tablets Enter makes a new line; the Send button sends.
@@ -481,20 +523,26 @@ export function ServerView({ session }: { session: AppSession }) {
 
   const nameOf = (userId: string): string => {
     const person = people[userId];
-    return person?.display_name || person?.username || "Member";
+    return serverName(memberByUser.get(userId)?.nickname, person?.display_name, person?.username);
   };
 
   const groups = useMemo(() => groupMessages(messages), [messages]);
 
+  const presence = usePresence();
+  const memberStatus = (userId: string) => presence.statusOf(userId, people[userId]?.status);
+
   const sortedMembers = useMemo(() => {
     return [...members].sort((a, b) => {
+      const aOff = presence.statusOf(a.user_id, peopleRef.current[a.user_id]?.status) === "offline" ? 1 : 0;
+      const bOff = presence.statusOf(b.user_id, peopleRef.current[b.user_id]?.status) === "offline" ? 1 : 0;
+      if (aOff !== bOff) return aOff - bOff;
       const aPos = a.role_id ? (roleById.get(a.role_id)?.position ?? 0) : 0;
       const bPos = b.role_id ? (roleById.get(b.role_id)?.position ?? 0) : 0;
       if (aPos !== bPos) return bPos - aPos;
       return nameOf(a.user_id).localeCompare(nameOf(b.user_id));
     });
     // nameOf reads `people`, so changes to it must re-sort the list.
-  }, [members, roleById, people]);
+  }, [members, roleById, people, presence]);
 
   async function refreshMembers() {
     try {
@@ -559,6 +607,237 @@ export function ServerView({ session }: { session: AppSession }) {
     setMembersOpen(false);
   }
 
+  // ---- Discord-style extras (hooks stay above the early returns) -----------
+
+  const notifications = useNotifications();
+  const { typers, notifyTyping, stopTyping } = useTyping(activeChannelId || null, me);
+  const [now, setNow] = useState(() => Date.now());
+  const [pinnedIds, setPinnedIds] = useState<Set<number>>(() => new Set());
+  const [sheet, setSheet] = useState<"pins" | "search" | "mentions" | "status" | null>(null);
+  const [caret, setCaret] = useState(0);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const [mentionDismissed, setMentionDismissed] = useState<number | null>(null);
+  const [historyView, setHistoryView] = useState(false);
+  const historyRef = useRef(false);
+  const pendingJump = useRef<number | null>(null);
+  historyRef.current = historyView;
+
+  const myTimeoutLeft = timeoutSecondsLeft(myMember?.timed_out_until, now);
+  const slowSeconds = channel?.slowmode_seconds ?? 0;
+  const bypassSlowmode = isOwner || can("can_manage_channels") || can("can_delete_messages");
+  const lastMineAt = useMemo(() => {
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const item = messages[index];
+      if (item.author_id === me && item.channel_id === activeChannelId) return Date.parse(item.created_at);
+    }
+    return null;
+  }, [messages, me, activeChannelId]);
+  const slowWait = bypassSlowmode ? 0 : slowmodeWait(slowSeconds, lastMineAt, now);
+  const ticking = myTimeoutLeft > 0 || slowWait > 0;
+
+  useEffect(() => {
+    if (!ticking) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [ticking]);
+
+  // A timeout that ends while the app is open should free the composer without a refresh.
+  useEffect(() => {
+    const until = myMember?.timed_out_until ? Date.parse(myMember.timed_out_until) : 0;
+    if (!until || until <= Date.now()) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), until - Date.now() + 250);
+    return () => window.clearTimeout(timer);
+  }, [myMember?.timed_out_until]);
+
+  useEffect(() => {
+    historyRef.current = false;
+    setHistoryView(false);
+    setMentionDismissed(null);
+    if (!activeChannelId) { setPinnedIds(new Set()); return; }
+    let cancelled = false;
+    const load = () => {
+      listPinnedIds(activeChannelId)
+        .then((ids) => { if (!cancelled) setPinnedIds(new Set(ids)); })
+        .catch(() => undefined);
+    };
+    load();
+    const unsubscribe = subscribeToPins(activeChannelId, load);
+    return () => { cancelled = true; unsubscribe(); };
+  }, [activeChannelId]);
+
+  // Nicknames, timeouts, roles and slowmode can change while you are looking at the chat.
+  useEffect(() => {
+    if (!serverId || !inServer) return;
+    let members: number | undefined;
+    let chans: number | undefined;
+    const unsubscribe = subscribeToServerMeta(
+      serverId,
+      () => {
+        window.clearTimeout(members);
+        members = window.setTimeout(() => { void listMembers(serverId).then(setMembers).catch(() => undefined); }, 300);
+      },
+      () => {
+        window.clearTimeout(chans);
+        chans = window.setTimeout(() => { void listChannels(serverId).then(setChannels).catch(() => undefined); }, 300);
+      },
+    );
+    return () => { window.clearTimeout(members); window.clearTimeout(chans); unsubscribe(); };
+  }, [serverId, inServer]);
+
+  // Mentions in the channel you are reading count as seen.
+  useEffect(() => {
+    if (!activeChannelId || loadingMessages) return;
+    const ids = notifications.items
+      .filter((item) => !item.read_at && item.channel_id === activeChannelId)
+      .map((item) => item.id);
+    if (ids.length > 0) notifications.markRead(ids);
+  }, [activeChannelId, loadingMessages, notifications.items]);
+
+  const mentionCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of notifications.items) {
+      if (!item.read_at && item.server_id === serverId) counts.set(item.channel_id, (counts.get(item.channel_id) ?? 0) + 1);
+    }
+    return counts;
+  }, [notifications.items, serverId]);
+
+  const mentionable = useMemo<Mentionable[]>(() => {
+    const list: Mentionable[] = [];
+    for (const member of members) {
+      const person = people[member.user_id];
+      if (!person || member.user_id === me) continue;
+      list.push({ username: person.username, name: serverName(member.nickname, person.display_name, person.username) });
+    }
+    if (isOwner || can("can_manage_server")) list.push({ username: "everyone", name: "Everyone in this server" });
+    return list;
+    // `can` and `isOwner` come from `myMember`/`roles`, which are listed here.
+  }, [members, people, me, isOwner, roles, myMember]);
+
+  const knownUsernames = useMemo(() => {
+    const set = new Set<string>();
+    for (const member of members) {
+      const username = people[member.user_id]?.username;
+      if (username) set.add(username.toLowerCase());
+    }
+    return set;
+  }, [members, people]);
+
+  const mentionQuery = mentionQueryAt(draft, caret);
+  const suggestions = mentionQuery && mentionQuery.start !== mentionDismissed
+    ? mentionMatches(mentionable, mentionQuery.query)
+    : [];
+
+  function chooseMention(username: string) {
+    if (!mentionQuery) return;
+    const next = applyMention(draft, caret, mentionQuery.start, username);
+    setDraft(next.text);
+    setCaret(next.caret);
+    setMentionIndex(0);
+    requestAnimationFrame(() => {
+      const element = composerRef.current;
+      if (!element) return;
+      element.focus();
+      element.setSelectionRange(next.caret, next.caret);
+      resizeComposer();
+    });
+  }
+
+  async function focusMessage(id: number) {
+    if (!messages.some((item) => item.id === id)) {
+      try {
+        const rows = await loadMessagesAround(activeChannelId, id);
+        stickRef.current = false;
+        setMessages(rows);
+        setHasMore(true);
+        historyRef.current = true;
+        setHistoryView(true);
+        void ensurePeople(rows.map((row) => row.author_id));
+      } catch (failure) {
+        setChatError(friendlyError(failure));
+        return;
+      }
+    }
+    stickRef.current = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const element = document.getElementById(`server-message-${id}`);
+      if (!element) return;
+      element.scrollIntoView({ block: "center", behavior: "smooth" });
+      element.classList.add("msg-jump-flash");
+      window.setTimeout(() => element.classList.remove("msg-jump-flash"), 1900);
+    }));
+  }
+
+  function jumpToMessage(target: { id: number; channel_id: string }) {
+    setSheet(null);
+    if (target.channel_id !== activeChannelId) {
+      pendingJump.current = target.id;
+      navigate(`/servers/${serverId}/${target.channel_id}`);
+      return;
+    }
+    void focusMessage(target.id);
+  }
+
+  useEffect(() => {
+    const id = pendingJump.current;
+    if (id === null || loadingMessages || !activeChannelId) return;
+    if (!messages.some((item) => item.channel_id === activeChannelId)) return;
+    pendingJump.current = null;
+    void focusMessage(id);
+    // focusMessage only reads state that is already in this render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeChannelId, loadingMessages, messages]);
+
+  async function backToLatest() {
+    if (!activeChannelId) return;
+    try {
+      const rows = await loadMessages(activeChannelId);
+      historyRef.current = false;
+      setHistoryView(false);
+      stickRef.current = true;
+      setMessages(rows);
+      setHasMore(rows.length >= PAGE_SIZE);
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    }
+  }
+
+  async function togglePin(message: MessageRow) {
+    const pinned = pinnedIds.has(message.id);
+    try {
+      await setPinned(message.id, !pinned);
+      setPinnedIds((current) => {
+        const next = new Set(current);
+        if (pinned) next.delete(message.id);
+        else next.add(message.id);
+        return next;
+      });
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    }
+  }
+
+  async function changeNickname(userId: string, nickname: string) {
+    try {
+      await saveNickname(serverId, userId, nickname);
+      setMembers((current) => current.map((member) =>
+        member.user_id === userId ? { ...member, nickname: nickname || null } : member));
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    }
+  }
+
+  async function changeTimeout(userId: string, minutes: number) {
+    try {
+      const until = await timeoutMember(serverId, userId, minutes);
+      setMembers((current) => current.map((member) =>
+        member.user_id === userId ? { ...member, timed_out_until: until } : member));
+      setNow(Date.now());
+    } catch (failure) {
+      setChatError(friendlyError(failure));
+    }
+  }
+
   // ---- Early states -------------------------------------------------------
 
   if (!hasSupabaseConfig || session.demo) return <Navigate to="/servers" replace />;
@@ -589,7 +868,7 @@ export function ServerView({ session }: { session: AppSession }) {
     return <Navigate to={`/servers/${server.id}/${channels[0].id}`} replace />;
   }
 
-  const canType = Boolean(channel);
+  const canType = Boolean(channel) && myTimeoutLeft === 0;
   const overLimit = draft.length > MESSAGE_MAX_LENGTH;
   const showCounter = draft.length > MESSAGE_MAX_LENGTH - 300;
   const assignableRoles = roles.filter((role) =>
@@ -649,6 +928,9 @@ export function ServerView({ session }: { session: AppSession }) {
                 >
                   <Hash size={16} aria-hidden="true" />
                   <span>{item.name}</span>
+                  {(mentionCounts.get(item.id) ?? 0) > 0 && (
+                    <span className="count-badge count-badge-side" aria-label={`${mentionCounts.get(item.id)} unread mentions`}>{mentionCounts.get(item.id)}</span>
+                  )}
                 </Link>
               </li>
             ))}
@@ -669,11 +951,31 @@ export function ServerView({ session }: { session: AppSession }) {
           </button>
           <div className="chat-head-text">
             <h1><Hash size={17} className="chat-head-hash" aria-hidden="true" />{channel?.name ?? "No channels"}</h1>
-            {channel?.topic ? <p className="chat-topic" title={channel.topic}>{channel.topic}</p> : <p className="chat-topic">{server.name}</p>}
+            <p className="chat-topic" title={channel?.topic || undefined}>
+              {channel?.topic || server.name}
+              {slowSeconds > 0 && (
+                <span className="chat-slow-chip" title={`Slowmode: one message every ${formatSeconds(slowSeconds)}`}>
+                  <Clock3 size={11} aria-hidden="true" /> {formatSeconds(slowSeconds)}
+                </span>
+              )}
+            </p>
           </div>
-          <button className={`icon-button flat chat-members-toggle ${membersOpen ? "on" : ""}`} onClick={toggleMembers} aria-label="Show members" aria-pressed={membersOpen}>
-            <Users size={18} />
-          </button>
+          <div className="chat-head-actions">
+            <button className="icon-button flat" onClick={() => setSheet("search")} aria-label="Search messages">
+              <Search size={18} />
+            </button>
+            <button className="icon-button flat" onClick={() => setSheet("pins")} aria-label="Pinned messages" disabled={!channel}>
+              <Pin size={18} />
+            </button>
+            <button className="icon-button flat icon-badge" onClick={() => setSheet("mentions")}
+              aria-label={notifications.unread > 0 ? `Mentions, ${notifications.unread} new` : "Mentions"}>
+              <Bell size={18} />
+              {notifications.unread > 0 && <span className="icon-badge-count">{notifications.unread > 9 ? "9+" : notifications.unread}</span>}
+            </button>
+            <button className={`icon-button flat chat-members-toggle ${membersOpen ? "on" : ""}`} onClick={toggleMembers} aria-label="Show members" aria-pressed={membersOpen}>
+              <Users size={18} />
+            </button>
+          </div>
         </header>
 
         {(chatError || loadError) && (
@@ -755,6 +1057,8 @@ export function ServerView({ session }: { session: AppSession }) {
                       const repliedTo = message.reply_to === null
                         ? null
                         : messages.find((item) => item.id === message.reply_to);
+                      const pinned = pinnedIds.has(message.id);
+                      const pingsMe = !mine && pingsUser(message.content, people[me]?.username, true);
                       const actions: MessageAction[] = [
                         {
                           id: "reply",
@@ -777,6 +1081,12 @@ export function ServerView({ session }: { session: AppSession }) {
                           icon: <SmilePlus size={16} />,
                           onSelect: () => setReactionPickerMessageId(message.id),
                         },
+                        ...(can("can_delete_messages") ? [{
+                          id: "pin",
+                          label: pinned ? "Unpin message" : "Pin message",
+                          icon: pinned ? <PinOff size={16} /> : <Pin size={16} />,
+                          onSelect: () => void togglePin(message),
+                        }] : []),
                         ...(mine ? [{
                           id: "edit",
                           label: "Edit message",
@@ -799,7 +1109,7 @@ export function ServerView({ session }: { session: AppSession }) {
                         <MessageInteractions
                           key={message.id}
                           id={`server-message-${message.id}`}
-                          className="msg-line"
+                          className={`msg-line ${pingsMe ? "pings-me" : ""}`}
                           actions={actions}
                           onReact={(emoji) => void reactToMessage(message.id, emoji)}
                         >
@@ -813,6 +1123,10 @@ export function ServerView({ session }: { session: AppSession }) {
                               <strong>{repliedTo ? nameOf(repliedTo.author_id) : "Original message"}</strong>
                               <span>{repliedTo?.content || (repliedTo?.attachments?.length ? "Attachment" : "This message is outside the loaded history.")}</span>
                             </button>
+                          )}
+
+                          {pinned && !editing && (
+                            <div className="msg-pin-flag"><Pin size={12} aria-hidden="true" /> Pinned</div>
                           )}
 
                           {editing ? (
@@ -852,7 +1166,7 @@ export function ServerView({ session }: { session: AppSession }) {
                             <>
                               {message.content.trim() && (
                                 <div className="msg-text">
-                                  <SmartMessageContent content={message.content} />
+                                  <SmartMessageContent content={message.content} mentionUsers={knownUsernames} />
                                   {message.edited_at && <small className="msg-edited"> (edited)</small>}
                                 </div>
                               )}
@@ -891,9 +1205,9 @@ export function ServerView({ session }: { session: AppSession }) {
           })}
         </div>
 
-        {showJump && (
-          <button className="jump-button" onClick={jumpToLatest}>
-            <ArrowDown size={15} /> Latest messages
+        {(showJump || historyView) && (
+          <button className="jump-button" onClick={historyView ? () => void backToLatest() : jumpToLatest}>
+            <ArrowDown size={15} /> {historyView ? "Back to latest" : "Latest messages"}
           </button>
         )}
 
@@ -907,6 +1221,35 @@ export function ServerView({ session }: { session: AppSession }) {
           {sendError && (
             <div className="composer-error" role="alert">
               {sendError}
+            </div>
+          )}
+          {myTimeoutLeft > 0 && (
+            <div className="composer-notice is-blocked" role="status">
+              <Clock3 size={15} aria-hidden="true" /> You are timed out and cannot send messages. {timeoutLabel(myTimeoutLeft)}.
+            </div>
+          )}
+          {myTimeoutLeft === 0 && slowSeconds > 0 && !bypassSlowmode && (
+            <div className="composer-notice" role="status">
+              <Clock3 size={15} aria-hidden="true" />
+              {slowWait > 0 ? `Slowmode: you can send again in ${slowWait}s.` : `Slowmode is on: one message every ${formatSeconds(slowSeconds)}.`}
+            </div>
+          )}
+          {typers.length > 0 && (
+            <div className="typing-line" aria-live="polite">
+              <span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>
+              <span>{typingLabel(typers.map((id) => nameOf(id)))}</span>
+            </div>
+          )}
+          {suggestions.length > 0 && (
+            <div className="mention-suggest" role="listbox" aria-label="People to mention">
+              {suggestions.map((person, index) => (
+                <button key={person.username} type="button" role="option" aria-selected={index === mentionIndex}
+                  className={`mention-option ${index === mentionIndex ? "on" : ""}`}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => chooseMention(person.username)}>
+                  <b>@{person.username}</b><small>{person.name}</small>
+                </button>
+              ))}
             </div>
           )}
           <ChatAttachmentPicker
@@ -933,6 +1276,7 @@ export function ServerView({ session }: { session: AppSession }) {
               value={draft}
               onChange={handleDraftChange}
               onKeyDown={handleComposerKey}
+              onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
               onPaste={(event) => {
                 const files = clipboardChatFiles(event.clipboardData);
                 if (files.length === 0) return;
@@ -944,7 +1288,7 @@ export function ServerView({ session }: { session: AppSession }) {
                   setSendError(friendlyError(failure));
                 }
               }}
-              placeholder={channel ? `Message #${channel.name}` : "No channel selected"}
+              placeholder={myTimeoutLeft > 0 ? "You are timed out" : channel ? `Message #${channel.name}` : "No channel selected"}
               aria-label="Message"
               rows={1}
               disabled={!canType}
@@ -970,8 +1314,19 @@ export function ServerView({ session }: { session: AppSession }) {
           </button>
         </header>
 
+        <button type="button" className="members-me" onClick={() => setSheet("status")}>
+          <StatusDot status={presence.statusOf(me, presence.mine?.status)} size={12} label={false} />
+          <span>{presence.mine?.custom_status || statusLabel(presence.statusOf(me, presence.mine?.status))}</span>
+        </button>
+
         <ul className="member-list">
-          {sortedMembers.map((member) => {
+          {sortedMembers.map((member, index) => {
+            const shown = memberStatus(member.user_id);
+            const previousShown = index > 0 ? memberStatus(sortedMembers[index - 1].user_id) : null;
+            const groupTitle = index === 0 || (shown === "offline") !== (previousShown === "offline")
+              ? (shown === "offline" ? "Offline" : "Online")
+              : null;
+            const timedLeft = timeoutSecondsLeft(member.timed_out_until, now);
             const role = member.role_id ? roleById.get(member.role_id) : undefined;
             const person = people[member.user_id];
             const targetPosition = role?.position ?? 0;
@@ -979,20 +1334,30 @@ export function ServerView({ session }: { session: AppSession }) {
             const reachable = !isServerOwner && member.user_id !== me && (isOwner || targetPosition < myPosition);
             const canAssign = can("can_manage_roles") && reachable && assignableRoles.length > 0;
             const canKick = can("can_manage_members") && reachable;
-            const expandable = canAssign || canKick;
+            const isMe = member.user_id === me;
+            const canNickname = isMe || canKick;
+            const expandable = canAssign || canKick || canNickname;
             const expanded = expandedMember === member.user_id;
             const rowContent = (
               <>
-                <Avatar name={nameOf(member.user_id)} src={person?.avatar_url} size={32} decoration={person?.decoration_id} />
+                <WithStatus status={shown} size={11}>
+                  <Avatar name={nameOf(member.user_id)} src={person?.avatar_url} size={32} decoration={person?.decoration_id} />
+                </WithStatus>
                 <span className="member-name">
                   <b style={role && !role.is_default ? { color: role.color } : undefined}>{nameOf(member.user_id)}</b>
                   <small>{isServerOwner ? "Owner" : (role?.name ?? "Member")}</small>
+                  {timedLeft > 0 ? (
+                    <span className="member-custom member-timed">Timed out · {timeoutLabel(timedLeft)}</span>
+                  ) : person?.custom_status && shown !== "offline" ? (
+                    <span className="member-custom">{person.custom_status}</span>
+                  ) : null}
                 </span>
               </>
             );
 
             return (
-              <li key={member.user_id} className="member-item">
+              <li key={member.user_id} className={`member-item ${shown === "offline" ? "is-offline" : ""}`}>
+                {groupTitle && <div className="member-group-title" role="presentation">{groupTitle}</div>}
                 <div className={`member-row ${expanded ? "expanded" : ""}`}>
                   {person ? (
                     <button type="button" className="member-profile-link" onClick={() => setProfilePreview(person)} aria-label={`Preview ${nameOf(member.user_id)}'s profile`}>
@@ -1012,13 +1377,22 @@ export function ServerView({ session }: { session: AppSession }) {
 
                 {expanded && (
                   <div className="member-tools">
+                    {canNickname && (
+                      <div className="member-tool-field">
+                        <span>Nickname</span>
+                        <NicknameForm initial={member.nickname ?? ""} onSave={(value) => changeNickname(member.user_id, value)} />
+                      </div>
+                    )}
+                    {canKick && <TimeoutControl secondsLeft={timedLeft} onSet={(minutes) => void changeTimeout(member.user_id, minutes)} />}
                     {canAssign && (
                       <label>
                         <span>Role</span>
                         <MenuSelect
                           label="Member role"
                           value={member.role_id ?? ""}
-                          options={assignableRoles.map((option) => ({ value: option.id, label: option.name }))}
+                          options={assignableRoles.map((option) => ({
+                            value: option.id, label: option.name, swatch: option.is_default ? undefined : option.color,
+                          }))}
                           onChange={(value) => void changeRole(member.user_id, value)}
                         />
                       </label>
@@ -1037,6 +1411,57 @@ export function ServerView({ session }: { session: AppSession }) {
       </aside>
 
       <QuickProfilePreview person={profilePreview} onClose={() => setProfilePreview(null)} />
+
+      {sheet === "pins" && channel && (
+        <PinsSheet
+          channel={channel}
+          nameOf={nameOf}
+          canUnpin={can("can_delete_messages")}
+          onUnpin={async (messageId) => {
+            await setPinned(messageId, false);
+            setPinnedIds((current) => { const next = new Set(current); next.delete(messageId); return next; });
+          }}
+          onJump={jumpToMessage}
+          onClose={() => setSheet(null)}
+        />
+      )}
+
+      {sheet === "search" && (
+        <SearchSheet
+          serverId={serverId}
+          channels={channels ?? []}
+          authors={sortedMembers.map((member) => ({ id: member.user_id, name: nameOf(member.user_id) }))}
+          nameOf={nameOf}
+          onJump={jumpToMessage}
+          onClose={() => setSheet(null)}
+        />
+      )}
+
+      {sheet === "mentions" && (
+        <NotificationsSheet
+          items={notifications.items}
+          nameOf={(id) => (id ? nameOf(id) : "Someone")}
+          channelLabel={(item) => {
+            const where = channels?.find((c) => c.id === item.channel_id);
+            const there = servers.find((candidate) => candidate.id === item.server_id);
+            return `${there && there.id !== server.id ? `${there.name} · ` : ""}#${where?.name ?? "channel"}`;
+          }}
+          onOpen={(item) => {
+            notifications.markRead([item.id]);
+            setSheet(null);
+            if (item.server_id !== serverId) {
+              pendingJump.current = item.message_id;
+              navigate(`/servers/${item.server_id}/${item.channel_id}`);
+            } else {
+              jumpToMessage({ id: item.message_id, channel_id: item.channel_id });
+            }
+          }}
+          onMarkAll={() => notifications.markRead()}
+          onClose={() => setSheet(null)}
+        />
+      )}
+
+      {sheet === "status" && <StatusSheet onClose={() => setSheet(null)} />}
 
       {reactionPickerMessageId !== null && (
         <EmojiPicker onClose={() => setReactionPickerMessageId(null)} onSelect={selectReaction} />

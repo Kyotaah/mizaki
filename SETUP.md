@@ -139,6 +139,14 @@ The Shop then lists 93 decorations, still ones first and cheapest first. Run ste
 
 Profile effects play across the whole profile card and are bought with Rozaki in the Shop. Run step 1h first. Until you run this, the Profile effects section stays hidden.
 
+
+### 1p. Turn on the Discord features (optional, new)
+
+1. **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261209120000_discord_features.sql`, copy the full file, paste it in, and press **Run**.
+3. Confirm it reports success. It is safe to run again.
+
+This adds pinned messages, @mention and reply notifications, message search, server nicknames, slowmode, timeouts, a 90-day audit log, online / idle / do not disturb / invisible status with a custom status, and "Seen" receipts in direct messages. Typing indicators and who-is-online use Supabase Realtime and need no tables. Until you run it, the app keeps working and the new buttons explain what is missing.
 ---
 
 ## 2. Cloudflare (about 5 minutes)

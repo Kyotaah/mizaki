@@ -30,6 +30,8 @@ Achievement icons are stored as `glyph:<name>` (for example `glyph:trophy`), or 
 | Friends | Search members, send and manage friend requests, accept requests and remove friends |
 | Direct messages | One-to-one private conversations with realtime updates, replies, reactions, edit/delete and a polling fallback |
 | Unread badges | Counts for unread DMs and friend requests, unread styling and timestamps in the conversation list, day dividers in chats, and the total in the browser tab title |
+| Discord features | Pinned messages, @mentions and reply notifications, message search, typing indicators, online / idle / do not disturb / invisible status with a custom status, server nicknames, slowmode, timeouts, an audit log and "Seen" receipts in DMs. Not included: voice channels, polls, group DMs |
+| Pickers | One custom picker replaces every dropdown: a spring pop-over on desktop and a bottom sheet on phones, with icons, descriptions and search |
 | Message interactions | Long-press/context menus with Reply, Copy, React, Edit and Delete across server channels and DMs |
 | Rozaki and shop | MIZAKI's own currency. Earn it by chatting, unlocking achievements, verifying Roblox and checking in daily; spend it in the Shop on avatar decorations. |
 | Avatar decorations | 93 hand-drawn decorations (44 still, 49 animated) that sit around your avatar in chat, member lists and profiles. The profile card picks up a glow in the decoration's colour. |
@@ -37,7 +39,7 @@ Achievement icons are stored as `glyph:<name>` (for example `glyph:trophy`), or 
 | Roblox profile showcase | Two badge rows on a linked profile (Roblox's own badges, and game badges with a "See all" sheet) and a last played game. |
 | Mobile and desktop | Drawers for servers, channels and members on small screens; a three-column layout on large ones; four themes (dark, midnight, AMOLED, light) |
 
-Not built yet: group DMs, voice channels, typing indicators, read receipts, friend presence and in-app notifications.
+Not included in this update: group DMs, voice channels and polls.
 
 ## Rozaki and avatar decorations
 

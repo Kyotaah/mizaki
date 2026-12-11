@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, Globe2, Play } from "lucide-react";
 import { splitLinks } from "../lib/chat";
+import { splitMentions } from "../lib/discord";
 
 type LinkPreview = {
   title?: string;
@@ -159,7 +160,11 @@ function SmartLinkPreview({ url }: { url: string }) {
   );
 }
 
-export function SmartMessageContent({ content }: { content: string }) {
+export function SmartMessageContent({ content, mentionUsers }: {
+  content: string;
+  /** Lower-case usernames that can be highlighted as @mentions in this chat. */
+  mentionUsers?: ReadonlySet<string>;
+}) {
   const parts = splitLinks(content);
   const links = [...new Set(parts.flatMap((part) => part.href ? [part.href] : []))];
 
@@ -169,7 +174,7 @@ export function SmartMessageContent({ content }: { content: string }) {
         {parts.map((part, index) => part.href ? (
           <a key={index} href={part.href} target="_blank"
             rel="noopener noreferrer nofollow">{part.text}</a>
-        ) : <span key={index}>{part.text}</span>)}
+        ) : mentionUsers ? <MentionedText key={index} text={part.text} known={mentionUsers} /> : <span key={index}>{part.text}</span>)}
       </span>
       {links.length > 0 && (
         <div className="smart-link-previews">
@@ -177,5 +182,15 @@ export function SmartMessageContent({ content }: { content: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+function MentionedText({ text, known }: { text: string; known: ReadonlySet<string> }) {
+  return (
+    <span>
+      {splitMentions(text, known).map((piece, index) =>
+        piece.kind === "text" ? <span key={index}>{piece.text}</span>
+          : <span key={index} className={`mention ${piece.kind === "everyone" ? "is-everyone" : ""}`}>{piece.text}</span>)}
+    </span>
   );
 }
