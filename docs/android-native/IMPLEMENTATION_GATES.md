@@ -1,0 +1,158 @@
+# MIZAKI Native Android — Implementation Gates & Acceptance Checklist
+
+Use this alongside `CLAUDE_MASTER_PROMPT.md`. Claude should update this checklist as work is completed. A checked item must have evidence (test, code path, CI run, or device test), not just a screen.
+
+## Gate 0 — Audit and baseline
+
+- [ ] Confirm default branch and all relevant open PRs/branches.
+- [ ] Inspect PR #51, especially its secure bridge replacement and Mochy code.
+- [ ] Inventory Android project, package/application ID, signing setup, and Gradle toolchain.
+- [ ] Inventory React routes and existing feature behavior.
+- [ ] Inventory Supabase schema, migrations, RLS, storage policies, triggers, and grants.
+- [ ] Inventory Worker routes, request/response shapes, auth requirements, and tests.
+- [ ] Map every web feature to native parity status and backend support.
+- [ ] Write architecture, threat model, decision records, and known limitations.
+- [ ] Identify backend changes and backward-compatibility risks before migrations.
+
+**Exit evidence:** Audit documents and feature parity matrix in the PR.
+
+## Gate 1 — Native foundation
+
+- [ ] Native Compose app launches without WebView as the main UI.
+- [ ] Design tokens, typography, icon system, and theme engine exist.
+- [ ] Adaptive navigation works on compact and expanded layouts.
+- [ ] Authentication and verification work with existing accounts.
+- [ ] Session refresh, expiry, sign-out, and account switching are safe.
+- [ ] Repositories and ViewModels separate UI from networking.
+- [ ] Loading/empty/error/offline/retry patterns are reusable.
+- [ ] Insets, keyboard, back navigation, font scaling, and TalkBack basics work.
+- [ ] Secure credentials use Android Keystore as appropriate.
+- [ ] CI builds debug APK and runs tests.
+
+**Exit evidence:** Installable APK, auth walkthrough, automated tests, and no website regressions.
+
+## Gate 2 — Profiles and social graph
+
+- [ ] Avatar/banner viewing and upload use existing storage rules.
+- [ ] Display name, username, bio, and status validation match backend.
+- [ ] Privacy controls match server behavior.
+- [ ] Friend search/request/accept/reject/cancel/remove/block work.
+- [ ] Presence is privacy-aware and does not poll excessively.
+- [ ] Profiles show real Roblox/achievement/activity data only when authorized.
+- [ ] Media loading has placeholders, caching, error, and retry states.
+
+**Exit evidence:** Tests for account ownership, RLS/authorization, pagination, and media failure.
+
+## Gate 3 — Servers and moderation
+
+- [ ] Discovery, join/leave, create, and invites work against real APIs.
+- [ ] Server/channel navigation and member list work.
+- [ ] Roles, channel permissions, and hierarchy are represented correctly.
+- [ ] Moderation actions are enforced server-side.
+- [ ] Private channels and private metadata do not leak through search or realtime.
+- [ ] Audit history is recorded where required.
+- [ ] Unsupported voice features are not presented as functional.
+
+**Exit evidence:** Positive and negative authorization tests for member/moderator/admin/owner cases.
+
+## Gate 4 — Direct messages
+
+- [ ] Message timeline has no conventional speech bubbles.
+- [ ] Consecutive messages group correctly.
+- [ ] Realtime, typing, reactions, replies, edits, deletes, and pins work where supported.
+- [ ] Cursor pagination has stable ordering and no duplicate messages.
+- [ ] Attachments validate type/size on client and server.
+- [ ] Upload/send progress, retry, cancel, and failure states are honest.
+- [ ] Optimistic messages reconcile without duplicate sends.
+- [ ] Offline queue contains only safe, idempotent actions.
+- [ ] Hold-to-view is restricted to explicitly designated media.
+- [ ] View-once/expiry is server enforced and multi-device behavior documented.
+- [ ] Screenshot limitations are honestly explained.
+- [ ] Accessibility alternative exists for hold-to-view.
+
+**Exit evidence:** Compose tests, repository tests, realtime reconnect/deduplication tests, and media policy tests.
+
+## Gate 5 — Mochy detection and rich presence
+
+- [ ] Direct Media3 detection verified against a real compatible Mochy build.
+- [ ] Optional media-session fallback requires explicit permission.
+- [ ] No unrelated notification contents are read or logged.
+- [ ] Track changes, play, pause, buffering, seek, stop, and missing metadata handled.
+- [ ] Presence writes are deduplicated and serialized.
+- [ ] Heartbeats remain below server expiry with margin.
+- [ ] Stale presence clears and token revocation is handled.
+- [ ] Background service has clear user-visible controls.
+- [ ] Battery/notification permission denial has clear behavior.
+- [ ] Diagnostic state identifies source, last publish, and errors.
+- [ ] Everyone/Friends/Nobody visibility and default-off sharing are preserved.
+- [ ] Lyrics are provider-backed and not fabricated.
+
+**Exit evidence:** Policy/publisher tests plus physical-device test with Mochy foreground/background, lock screen, skip, pause, stop, reconnect, and share-off.
+
+## Gate 6 — Roblox, achievements, settings
+
+- [ ] Roblox linking and verification preserve current server-side proof.
+- [ ] Roblox badge count/showcase handles rate limits and unavailable accounts.
+- [ ] Achievements/progress come from trusted backend results.
+- [ ] Secret/Mythical tiers follow existing visibility/award rules.
+- [ ] Theme, accent, motion, haptics, text, notifications, and privacy settings persist.
+- [ ] Settings screens contain no dead controls.
+- [ ] Account security and session revocation work where backend supports them.
+
+**Exit evidence:** Authorization tests, persistence tests, and setting-by-setting manual checklist.
+
+## Gate 7 — Release and update
+
+- [ ] Stable application ID and versioning documented.
+- [ ] Debug APK is produced on PR.
+- [ ] Production signing keys stay out of Git and PR jobs.
+- [ ] Release workflow restricted to trusted tags/maintainers.
+- [ ] Release APK uses stable signing identity, not debug signing.
+- [ ] Update metadata is trusted and HTTPS-only.
+- [ ] Download integrity hash and package/signature/version checks exist.
+- [ ] Android installer confirmation and failure recovery are clear.
+- [ ] Upgrade from previous signed build is tested.
+- [ ] Release notes/changelog and install instructions are included.
+
+**Exit evidence:** Successful protected release workflow and upgrade test; no claims of silent installation.
+
+## Required device QA matrix
+
+| Scenario | Result | Notes / device / build |
+|---|---|---|
+| Minimum supported Android version | Not tested | |
+| Current Android version | Not tested | |
+| Compact phone layout | Not tested | |
+| Larger screen layout | Not tested | |
+| Light / dark / AMOLED themes | Not tested | |
+| Font scaling / TalkBack | Not tested | |
+| Gesture / 3-button navigation | Not tested | |
+| Keyboard + display cutout/insets | Not tested | |
+| Slow network / offline / reconnect | Not tested | |
+| Session expiry / account switch | Not tested | |
+| Permission granted / denied / revoked | Not tested | |
+| DM realtime / pagination / retries | Not tested | |
+| Attachment failure / cancel | Not tested | |
+| View-once interruptions / expiry | Not tested | |
+| Mochy play / pause / seek / stop | Not tested | |
+| Mochy with screen locked | Not tested | |
+| Mochy disconnected / token revoked | Not tested | |
+| APK upgrade with same signing key | Not tested | |
+
+## Definition of status labels
+
+- **Implemented:** Functional end-to-end code path exists.
+- **Unit-tested:** Core logic tests pass.
+- **Integration-tested:** Interacting components/backend contracts tested.
+- **Emulator-tested:** Tested on a stated Android emulator/API level.
+- **Physical-device-tested:** Tested on a real device with model, Android version, app build, and steps recorded.
+- **Blocked:** Dependency or platform limitation documented, with a safe fallback.
+
+Never promote a feature to a stronger status without evidence.
+
+---
+## Status log (maintained by Claude)
+
+### Gate 0 — Audit and baseline: documents written, awaiting user approval
+Evidence: `FEATURE_PARITY.md`, `ARCHITECTURE.md`, `SECURITY_THREAT_MODEL.md`, `DECISIONS.md`, `KNOWN_LIMITATIONS.md` in this folder. Audit read all 22 migrations, all Worker routes, web routes/auth/settings/realtime, `mizaki-mobile`, and the PR #51 commit list. Not read line by line: PR #51's six later commits by the user, and `mizaki-mobile` Kotlin sources. Gate 0 is not closed until the user approves the decisions in `DECISIONS.md`.
+Gates 1–7: not started. No native feature has any test status.
