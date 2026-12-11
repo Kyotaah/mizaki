@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { MenuSelect } from "../components/MenuSelect";
 import "../styles/admin.css";
 import { AchievementIcon, DEFAULT_ICON, GLYPH_NAMES, GLYPHS, Glyph, glyphValue, isImageUrl } from "../components/Glyph";
 
@@ -132,6 +133,7 @@ function makeSlug(value: string) {
 
 type DropdownOption = { value: string; label: string };
 
+/** Admin forms use the same custom picker as the rest of the app. */
 function CustomDropdown({
   value,
   onChange,
@@ -143,92 +145,14 @@ function CustomDropdown({
   options: DropdownOption[];
   placeholder?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const closingRef = useRef(false);
-  const closeTimer = useRef<number | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const selected = options.find((option) => option.value === value);
-
-  function closeMenu(restoreFocus = false) {
-    if (!open || closingRef.current) return;
-    closingRef.current = true;
-    setClosing(true);
-    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true });
-    closeTimer.current = window.setTimeout(() => {
-      setOpen(false);
-      setClosing(false);
-      closingRef.current = false;
-      closeTimer.current = null;
-    }, 170);
-  }
-
-  function openMenu() {
-    closingRef.current = false;
-    setClosing(false);
-    setOpen(true);
-  }
-
-  useEffect(() => () => {
-    if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) closeMenu();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu(true);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
-
   return (
-    <div className="admin-dropdown" ref={rootRef}>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="admin-dropdown-trigger"
-        aria-haspopup="listbox"
-        aria-expanded={open && !closing}
-        onClick={() => open ? closeMenu(true) : openMenu()}
-      >
-        <span>{selected?.label || placeholder || "Choose an option..."}</span>
-        <ChevronDown size={15} />
-      </button>
-      {open && (
-        <div
-          className={`admin-dropdown-menu ${closing ? "is-closing" : ""}`}
-          role="listbox"
-          aria-hidden={closing}
-        >
-          {options.map((option) => (
-            <button
-              type="button"
-              disabled={closing}
-              role="option"
-              aria-selected={value === option.value}
-              className={`admin-dropdown-option ${value === option.value ? "selected" : ""}`}
-              key={option.value}
-              onClick={() => {
-                onChange(option.value);
-                closeMenu(true);
-              }}
-            >
-              {option.label}
-              {value === option.value && <Check size={13} />}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <MenuSelect
+      label={placeholder || "Choose an option"}
+      value={value}
+      options={options}
+      onChange={onChange}
+      placeholder={placeholder || "Choose an option"}
+    />
   );
 }
 

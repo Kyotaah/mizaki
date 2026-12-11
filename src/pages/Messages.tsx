@@ -20,6 +20,11 @@ import { MessageAttachments } from "../components/MessageAttachments";
 import { QuickProfilePreview } from "../components/QuickProfilePreview";
 import { useUnread } from "../lib/unread";
 import { badgeLabel, dayLabel, startsNewDay, threadPreview, threadTime, unreadSpeech } from "../lib/inbox";
+import { StatusDot, WithStatus } from "../components/StatusDot";
+import { typingLabel, statusLabel } from "../lib/discord";
+import { peerSeenAt, subscribeToPeerSeen } from "../lib/social";
+import { useTyping } from "../lib/live";
+import { usePresence } from "../lib/presence";
 import "./messages.css";
 
 export function Messages({ session }: { session: AppSession }) {
@@ -47,6 +52,31 @@ export function Messages({ session }: { session: AppSession }) {
   const me = session.user.id;
   const { byConversation: unreadByThread, markRead } = useUnread();
   const active = threads.find((thread) => thread.id === conversationId) ?? null;
+  const presence = usePresence();
+  const { typers, notifyTyping, stopTyping } = useTyping(conversationId ?? null, me);
+  const [seenAt, setSeenAt] = useState<string | null>(null);
+  const statusOf = (person: PersonRow) => presence.statusOf(person.id, person.status);
+
+  // "Seen": when the other person last opened this chat. Only shown while both sides have receipts on.
+  const latestMine = useMemo(() => {
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      if (messages[index].author_id === me) return messages[index];
+    }
+    return null;
+  }, [messages, me]);
+  const latestMineId = latestMine?.id ?? 0;
+  useEffect(() => {
+    setSeenAt(null);
+    if (!conversationId || !hasSupabaseConfig || session.demo) return;
+    let cancelled = false;
+    const load = () => {
+      peerSeenAt(conversationId).then((value) => { if (!cancelled) setSeenAt(value); }).catch(() => undefined);
+    };
+    load();
+    const unsubscribe = subscribeToPeerSeen(conversationId, load);
+    const timer = window.setInterval(load, 20_000);
+    return () => { cancelled = true; unsubscribe(); window.clearInterval(timer); };
+  }, [conversationId, latestMineId, session.demo, presence.mine?.read_receipts]);
 
   const refreshThreads = useCallback(async () => {
     try {
@@ -227,6 +257,7 @@ export function Messages({ session }: { session: AppSession }) {
     if ((!content && files.length === 0) || !conversationId || busy || content.length > 2000) return;
     setBusy(true);
     setDraft("");
+    stopTyping();
     let uploaded: ChatAttachment[] = [];
     try {
       uploaded = await uploadChatAttachments(me, { kind: "dm", id: conversationId }, files);
@@ -326,8 +357,10 @@ export function Messages({ session }: { session: AppSession }) {
                 <div key={thread.id} className={"dm-thread " + (thread.id === conversationId ? "active" : "")}>
                   <button type="button" className="dm-thread-avatar" onClick={() => setProfilePreview(thread.person)}
                     aria-label={`Preview ${thread.person.display_name || thread.person.username}'s profile`}>
-                    <Avatar name={thread.person.display_name || thread.person.username} src={thread.person.avatar_url}
-                      size={42} decoration={thread.person.decoration_id} />
+                    <WithStatus status={statusOf(thread.person)} size={12}>
+                      <Avatar name={thread.person.display_name || thread.person.username} src={thread.person.avatar_url}
+                        size={42} decoration={thread.person.decoration_id} />
+                    </WithStatus>
                   </button>
                   <Link className={"dm-thread-conversation " + (unreadByThread[thread.id] ? "unread" : "")} to={"/messages/" + thread.id}
                     aria-label={unreadByThread[thread.id] ? `${thread.person.display_name || thread.person.username}, ${unreadSpeech(unreadByThread[thread.id])}` : undefined}>
@@ -350,9 +383,19 @@ export function Messages({ session }: { session: AppSession }) {
                 <Link to="/messages" className="dm-back" aria-label="Back to conversations"><ArrowLeft size={19} /></Link>
                 <button type="button" className="dm-head-profile" onClick={() => setProfilePreview(active.person)}
                   aria-label={`Preview ${active.person.display_name || active.person.username}'s profile`}>
-                  <Avatar name={active.person.display_name || active.person.username} src={active.person.avatar_url}
-                    size={38} decoration={active.person.decoration_id} />
-                  <span><b>{active.person.display_name || active.person.username}</b><small>@{active.person.username}</small></span>
+                  <WithStatus status={statusOf(active.person)} size={11}>
+                    <Avatar name={active.person.display_name || active.person.username} src={active.person.avatar_url}
+                      size={38} decoration={active.person.decoration_id} />
+                  </WithStatus>
+                  <span>
+                    <b>{active.person.display_name || active.person.username}</b>
+                    <small className="dm-status-line">
+                      <StatusDot status={statusOf(active.person)} size={9} label={false} />
+                      {active.person.custom_status && statusOf(active.person) !== "offline"
+                        ? active.person.custom_status
+                        : statusLabel(statusOf(active.person))}
+                    </small>
+                  </span>
                 </button>
               </header>
               <div
@@ -489,8 +532,17 @@ export function Messages({ session }: { session: AppSession }) {
                     </Fragment>
                   );
                 })}
+                {latestMine && messages[messages.length - 1]?.author_id === me && seenAt && Date.parse(seenAt) >= Date.parse(latestMine.created_at) && (
+                  <div className="dm-seen" role="status">Seen {new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(seenAt))}</div>
+                )}
               </div>
               <form className="dm-composer" onSubmit={send}>
+                {typers.length > 0 && (
+                  <div className="typing-line" aria-live="polite">
+                    <span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>
+                    <span>{typingLabel([active.person.display_name || active.person.username])}</span>
+                  </div>
+                )}
                 {replyTarget && (
                   <div className="message-reply-composer">
                     <div className="message-reply-composer-copy">
@@ -509,7 +561,7 @@ export function Messages({ session }: { session: AppSession }) {
                 <div className="dm-composer-row">
                   <input
                     value={draft}
-                    onChange={(event) => setDraft(event.target.value)}
+                    onChange={(event) => { setDraft(event.target.value); if (event.target.value.trim()) notifyTyping(); }}
                     onPaste={(event) => {
                       const files = clipboardChatFiles(event.clipboardData);
                       if (files.length === 0) return;

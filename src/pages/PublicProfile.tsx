@@ -9,6 +9,8 @@ import { RobloxActivityCard, type RobloxActivity } from "../components/RobloxAct
 import { RobloxAltAccountSheet, type PublicRobloxAltAccount } from "../components/RobloxAltAccountSheet";
 import { AchievementIcon } from "../components/Glyph";
 import { DecoratedAvatar, ProfileAura, profileTone } from "../components/decorations";
+import { ProfileEffectLayer } from "../components/profile-effects/ProfileEffectLayer";
+import { loadEffectFor } from "../lib/profileEffects";
 import { loadDecorationFor } from "../lib/rozaki";
 import { friendlyError, startDirectMessage } from "../lib/chat";
 import { useShowcase } from "../lib/showcase";
@@ -126,6 +128,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [decoration, setDecoration] = useState<string | null>(null);
+  const [effect, setEffect] = useState<string | null>(null);
   const [dmBusy, setDmBusy] = useState(false);
   const [dmError, setDmError] = useState("");
 
@@ -243,6 +246,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
     if (!profileId) return;
     let current = true;
     loadDecorationFor(profileId).then((id) => current && setDecoration(id));
+    loadEffectFor(profileId).then((id) => current && setEffect(id));
     return () => {
       current = false;
     };
@@ -570,6 +574,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
           >
             <ProfileAura decoration={decoration} />
+            <ProfileEffectLayer effect={effect} />
           </div>
 
           <div className="profile-avatar-wrap">

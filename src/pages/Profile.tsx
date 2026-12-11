@@ -5,6 +5,8 @@ import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
 import { Sheet } from "../components/Sheet";
 import { DecoratedAvatar, ProfileAura, decorationInfo, profileTone } from "../components/decorations";
+import { ProfileEffectLayer } from "../components/profile-effects/ProfileEffectLayer";
+import { loadEffectFor } from "../lib/profileEffects";
 import {
   Camera,
   KeyRound,
@@ -66,6 +68,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
   const lightboxClosingRef = useRef(false);
   const lightboxCloseTimer = useRef<number | null>(null);
   const [decoration, setDecoration] = useState<string | null>(null);
+  const [effect, setEffect] = useState<string | null>(null);
   const [savedUsername, setSavedUsername] = useState<string | null>(null);
   const [usernamePasswordOpen, setUsernamePasswordOpen] = useState(false);
   const [usernamePassword, setUsernamePassword] = useState("");
@@ -114,6 +117,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
     let current = true;
     const read = session.demo ? api.equipped() : loadDecorationFor(session.user.id);
     read.then((id) => current && setDecoration(id)).catch(() => undefined);
+    if (!session.demo) loadEffectFor(session.user.id).then((id) => current && setEffect(id));
     return () => {
       current = false;
     };
@@ -257,6 +261,7 @@ export function Profile({ session, embedded = false }: { session: AppSession; em
             style={profile.banner_url ? { backgroundImage: `url("${profile.banner_url}")` } : undefined}
           >
             <ProfileAura decoration={decoration} />
+            <ProfileEffectLayer effect={effect} />
             <label className={`chip chip-glass profile-cover-button ${busy ? "is-disabled" : ""}`} style={{ position: "absolute", inset: "auto 12px 12px auto" }}>
               <ImagePlus size={15} />
               {profile.banner_url ? "Change banner" : "Add banner"}
