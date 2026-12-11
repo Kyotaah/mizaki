@@ -13,6 +13,7 @@ import "./styles/pages.css";
 import "./styles/chat.css";
 import "./styles/discord.css";
 import "./styles/decorations.css";
+import "./styles/profile-effects.css";
 import "./styles/browser-independence.css";
 import "./styles/shop.css";
 import "./styles/showcase.css";

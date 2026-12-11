@@ -34,11 +34,12 @@ Achievement icons are stored as `glyph:<name>` (for example `glyph:trophy`), or 
 | Pickers | One custom picker replaces every dropdown: a spring pop-over on desktop and a bottom sheet on phones, with icons, descriptions and search |
 | Message interactions | Long-press/context menus with Reply, Copy, React, Edit and Delete across server channels and DMs |
 | Rozaki and shop | MIZAKI's own currency. Earn it by chatting, unlocking achievements, verifying Roblox and checking in daily; spend it in the Shop on avatar decorations. |
-| Avatar decorations | 30 hand-drawn decorations (10 still, 20 animated) that sit around your avatar in chat, member lists and profiles. The profile card picks up a glow in the decoration's colour. |
+| Avatar decorations | 93 hand-drawn decorations (44 still, 49 animated) that sit around your avatar in chat, member lists and profiles. The profile card picks up a glow in the decoration's colour. |
+| Profile effects | 19 effects that play across a whole profile card (petals, snow, code rain, aurora, thunderstorm and more), bought with Rozaki and shown on your profile and anyone's view of it. |
 | Roblox profile showcase | Two badge rows on a linked profile (Roblox's own badges, and game badges with a "See all" sheet) and a last played game. |
 | Mobile and desktop | Drawers for servers, channels and members on small screens; a three-column layout on large ones; four themes (dark, midnight, AMOLED, light) |
 
-Not built yet: group DMs, voice channels, typing indicators, read receipts, friend presence and in-app notifications.
+Not included in this update: group DMs, voice channels and polls.
 
 ## Rozaki and avatar decorations
 
@@ -57,6 +58,8 @@ Decorations cost 150 to 500 (still) and 600 to 2,500 (animated). A purchase is o
 - **Apply it:** open the Supabase SQL editor, paste the *contents* of the migration file and run it. Until then the Shop shows "not open yet" and the rest of the site is unaffected.
 - **Give someone Rozaki** (prizes, events), in the SQL editor: `select public.rozaki_credit('<user uuid>', 500, 'grant', gen_random_uuid()::text, 'Event prize');`
 - **Change the weekend timezone** by editing `rozaki_local_day` and `rozaki_is_weekend` in the migration.
+- **Add a decoration to the second collection:** add a spec to `src/components/decorations/catalog-extra.ts` using an existing family (ring of shapes, bezel, headwear, orbit, rise, loop, pulse, equalizer, storm), then regenerate the seed in `20261209100000_more_decorations.sql`. The test fails if they disagree.
+- **Add a profile effect:** add it to `src/components/profile-effects/catalog.ts` and to the seed in `20261209110000_profile_effects.sql`.
 - **Add a decoration:** draw it in `src/components/decorations/art-static.tsx` or `art-animated.tsx`, add it to `catalog.ts` and to the seed in the migration. A test (`worker/tests/rozaki-catalog.test.ts`) fails if the three disagree.
 - Rozaki has no real-money value and cannot be bought.
 
