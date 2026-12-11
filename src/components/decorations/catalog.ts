@@ -19,8 +19,9 @@ export type DecorationInfo = {
   price: number;
 };
 
-/** In shop order. */
-export const DECORATIONS: DecorationInfo[] = [
+import { EXTRA_SPECS } from "./catalog-extra.ts";
+
+const FIRST_COLLECTION: DecorationInfo[] = [
   { id: "halo-ring", tone: "#ffc83d", name: "Angel Halo", kind: "static", price: 150, blurb: "A golden halo floats above you, inside a thin gold ring." },
   { id: "stud-ring", tone: "#4db3ff", name: "Brick Ring", kind: "static", price: 200, blurb: "A baseplate ring with twelve toy-brick studs." },
   { id: "tick-bezel", tone: "#9fb0d6", name: "Chrono Bezel", kind: "static", price: 200, blurb: "A brushed-steel watch ring with a ruby marker." },
@@ -63,6 +64,18 @@ export const DECORATIONS: DecorationInfo[] = [
   { id: "starforge", tone: "#f3bd69", name: "Starforge", kind: "animated", price: 3300, blurb: "Golden star shards orbit a bright forged spark." },
   { id: "spectral-wings", tone: "#79dfff", name: "Spectral Wings", kind: "animated", price: 3600, blurb: "Layered luminous wings shimmer softly behind your avatar." },
 ];
+
+const SECOND_COLLECTION: DecorationInfo[] = EXTRA_SPECS.map(({ id, tone, name, kind, blurb, price }) => ({ id, tone, name, kind, blurb, price }));
+
+/**
+ * In shop order: still decorations first, then animated, cheapest first in each.
+ * The database numbers `sort_order` the same way (see 20261209100000_more_decorations.sql);
+ * equal prices keep the order they were written in.
+ */
+export const DECORATIONS: DecorationInfo[] = [...FIRST_COLLECTION, ...SECOND_COLLECTION]
+  .map((item, index) => ({ item, index }))
+  .sort((a, b) => (a.item.kind === b.item.kind ? 0 : a.item.kind === "static" ? -1 : 1) || a.item.price - b.item.price || a.index - b.index)
+  .map(({ item }) => item);
 
 export function decorationInfo(id: string | null | undefined): DecorationInfo | undefined {
   return id ? DECORATIONS.find((item) => item.id === id) : undefined;

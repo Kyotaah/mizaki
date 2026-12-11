@@ -36,7 +36,8 @@
 /* ---------- Motion ---------- */
 
 .d-spin, .d-expand, .d-breathe, .d-twinkle, .d-rise, .d-bubble, .d-flicker, .d-flash,
-.d-glitch-a, .d-glitch-b, .d-blink, .d-shimmer, .d-tumble, .d-ping, .d-moon-front, .d-moon-back {
+.d-glitch-a, .d-glitch-b, .d-blink, .d-shimmer, .d-tumble, .d-ping, .d-moon-front, .d-moon-back,
+.d-unspin, .d-beat, .d-eq, .d-fall {
   animation-duration: var(--t, 6s);
   animation-delay: var(--d, 0s);
   animation-iteration-count: infinite;
@@ -46,6 +47,35 @@
 .d-spin { transform-box: view-box; transform-origin: 50px 50px; animation-name: d-rot; }
 .d-spin.d-rev { animation-direction: reverse; }
 @keyframes d-rot { to { transform: rotate(360deg); } }
+
+/* Keeps a shape upright while the ring it rides on turns. */
+.d-unspin { transform-box: fill-box; transform-origin: center; animation-name: d-rot-back; }
+@keyframes d-rot-back { to { transform: rotate(-360deg); } }
+
+.d-beat { transform-box: fill-box; transform-origin: center; animation-name: d-beat; animation-timing-function: ease-in-out; }
+@keyframes d-beat {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.32); }
+  28% { transform: scale(1); }
+  42% { transform: scale(1.2); }
+  56% { transform: scale(1); }
+}
+
+/* Equalizer bars grow outwards from the ring. */
+.d-eq { transform-box: fill-box; transform-origin: 50% 100%; animation-name: d-eq; animation-timing-function: ease-in-out; }
+@keyframes d-eq {
+  0%, 100% { transform: scaleY(0.3); }
+  25% { transform: scaleY(1); }
+  50% { transform: scaleY(0.5); }
+  75% { transform: scaleY(0.9); }
+}
+
+.d-fall { animation-name: d-fall; animation-timing-function: ease-in; }
+@keyframes d-fall {
+  0% { transform: translateY(-2px); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(34px); opacity: 0; }
+}
 
 .d-expand { transform-box: view-box; transform-origin: 50px 50px; animation-name: d-expand; animation-timing-function: ease-out; }
 @keyframes d-expand {

@@ -1,13 +1,14 @@
 import { useId, type ReactNode } from "react";
 import { ANIMATED_ART } from "./art-animated";
 import { STATIC_ART } from "./art-static";
+import { EXTRA_ART } from "./art-extra";
 import { star4, type Art } from "./geometry";
 
 export { DECORATIONS, decorationInfo } from "./catalog";
 export type { DecorationInfo, DecorationKind } from "./catalog";
 export { ProfileAura, profileTone } from "./ProfileAura";
 
-const ART: Record<string, Art> = { ...STATIC_ART, ...ANIMATED_ART };
+const ART: Record<string, Art> = { ...STATIC_ART, ...ANIMATED_ART, ...EXTRA_ART };
 
 export function hasDecoration(id: string | null | undefined): id is string {
   return Boolean(id && ART[id]);

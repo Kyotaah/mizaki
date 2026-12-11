@@ -123,6 +123,22 @@ This adds the private pairing, linked-device and sharing-settings tables plus th
 
 This grants the server-only Mochy tables to the Worker's `service_role`. It does not expose pairing hashes, device tokens or sharing settings to browser users; Row Level Security and the existing public presence-read policy remain in place.
 
+### 1n. Add 53 more avatar decorations (optional, new)
+
+1. **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261209100000_more_decorations.sql`, copy the full file, paste it in, and press **Run**.
+3. Confirm it reports success. It is safe to run again.
+
+The Shop then lists 93 decorations, still ones first and cheapest first. Run step 1h first if you have not. Until you run this, the app shows only the decorations the database knows about.
+
+### 1o. Turn on profile effects (optional, new)
+
+1. **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261209110000_profile_effects.sql`, copy the full file, paste it in, and press **Run**.
+3. Confirm it reports success. It is safe to run again.
+
+Profile effects play across the whole profile card and are bought with Rozaki in the Shop. Run step 1h first. Until you run this, the Profile effects section stays hidden.
+
 ---
 
 ## 2. Cloudflare (about 5 minutes)
