@@ -24,7 +24,7 @@ jobs:
 
       - name: Refuse privileged secrets in app sources
         run: |
-          if grep -RInE "service_role|SUPABASE_SECRET|ROBLOSECURITY|BEGIN (RSA |EC )?PRIVATE KEY" android/mizaki-native/app/src; then
+          if grep -RInE "service_role|sb_secret_|SUPABASE_SECRET|ROBLOSECURITY|BEGIN (RSA |EC )?PRIVATE KEY" android/mizaki-native/app/src; then
             echo "Privileged secret pattern found in app sources" >&2
             exit 1
           fi

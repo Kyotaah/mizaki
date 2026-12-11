@@ -12,6 +12,18 @@ val supabaseUrl = setting("MIZAKI_SUPABASE_URL").ifBlank { "https://fzlxobdhqhiu
 // Public publishable (anon) key only. Never put a service_role or secret key here.
 val supabaseAnonKey = setting("MIZAKI_SUPABASE_ANON_KEY")
 
+// Guard against shipping a privileged key. Accept only publishable keys (sb_publishable_...) or
+// legacy anon JWTs. The value is never printed; the error names only the rule.
+run {
+    if (supabaseAnonKey.isNotBlank()) {
+        val isPublishable = supabaseAnonKey.startsWith("sb_publishable_")
+        val isLegacyAnonJwt = supabaseAnonKey.startsWith("eyJ") && !supabaseAnonKey.contains("service_role")
+        require(isPublishable || isLegacyAnonJwt) {
+            "MIZAKI_SUPABASE_ANON_KEY must be a publishable key (sb_publishable_...) or the anon key. Privileged keys are refused."
+        }
+    }
+}
+
 android {
     namespace = "com.mizaki.app"
     compileSdk = 35

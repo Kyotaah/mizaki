@@ -10,6 +10,7 @@ import com.mizaki.app.core.http.HttpResponse
 import com.mizaki.app.core.http.NetworkException
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -28,7 +29,7 @@ class AuthApiTest {
         assertEquals("u1", s.userId); assertEquals(4_600L, s.expiresAtEpochSec)
         val req = last.single()
         assertEquals("https://x.supabase.co/auth/v1/token?grant_type=password", req.url)
-        assertEquals("anon", req.headers["apikey"]); assertEquals("Bearer anon", req.headers["Authorization"])
+        assertEquals("anon", req.headers["apikey"]); assertNull(req.headers["Authorization"])
         assertTrue(req.body!!.contains("\"email\":\"a@b.co\""))
     }
 
@@ -49,6 +50,14 @@ class AuthApiTest {
         try { a.signIn("a@b.co", "pw"); fail() } catch (e: AuthException) {
             assertEquals(AuthFailure.Network, e.failure)
         }
+    }
+
+    @Test fun publishableKeyIsSentOnlyAsApiKey() {
+        val key = "sb_publishable_" + "x".repeat(20)
+        api(key = key) { HttpResponse(200, sessionJson) }.signIn("a@b.co", "pw")
+        val h = last.single().headers
+        assertEquals(key, h["apikey"])
+        assertNull(h["Authorization"])
     }
 
     @Test fun blankAnonKeyMakesNoRequest() {

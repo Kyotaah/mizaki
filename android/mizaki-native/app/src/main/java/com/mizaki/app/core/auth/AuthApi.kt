@@ -76,11 +76,13 @@ class AuthApi(
 
     private fun exec(method: String, path: String, body: String, bearer: String?): HttpResponse {
         if (anonKey.isBlank()) throw AuthException(AuthFailure.NotConfigured)
-        val headers = mapOf(
-            "apikey" to anonKey,
-            "Authorization" to "Bearer ${bearer ?: anonKey}",
-            "Content-Type" to "application/json",
-        )
+        // The publishable key (sb_publishable_...) is not a JWT, so it goes only in apikey.
+        // Authorization carries a user access token when one exists, never the key itself.
+        val headers = buildMap {
+            put("apikey", anonKey)
+            put("Content-Type", "application/json")
+            if (bearer != null) put("Authorization", "Bearer $bearer")
+        }
         val res = try {
             http.execute(HttpRequest(method, base + path, headers, body))
         } catch (e: NetworkException) {
