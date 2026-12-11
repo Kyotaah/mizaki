@@ -1,0 +1,32 @@
+package com.mizaki.app
+
+import android.content.Context
+import com.mizaki.app.core.auth.AuthApi
+import com.mizaki.app.core.auth.AuthRepository
+import com.mizaki.app.core.auth.KeystoreSessionStorage
+import com.mizaki.app.core.auth.SecureSessionStore
+import com.mizaki.app.core.data.ProfileApi
+import com.mizaki.app.core.http.Http
+import com.mizaki.app.core.http.OkHttpTransport
+import com.mizaki.app.core.prefs.PrefsRepository
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+
+/** Hand-wired dependencies. Small on purpose; Hilt can replace this if the graph grows. */
+class AppContainer(context: Context) {
+    val configured = BuildConfig.SUPABASE_ANON_KEY.isNotBlank()
+    val http: Http = OkHttpTransport(
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .callTimeout(40, TimeUnit.SECONDS)
+            .build()
+    )
+    private val authApi = AuthApi(
+        BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, http,
+        verifyRedirect = BuildConfig.WORKER_URL + "/auth/verify",
+    )
+    val auth = AuthRepository(authApi, KeystoreSessionStorage(SecureSessionStore(context)))
+    val profileApi = ProfileApi(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, http)
+    val prefs = PrefsRepository(context)
+}

@@ -156,3 +156,8 @@ Never promote a feature to a stronger status without evidence.
 ### Gate 0 — Audit and baseline: documents written, awaiting user approval
 Evidence: `FEATURE_PARITY.md`, `ARCHITECTURE.md`, `SECURITY_THREAT_MODEL.md`, `DECISIONS.md`, `KNOWN_LIMITATIONS.md` in this folder. Audit read all 22 migrations, all Worker routes, web routes/auth/settings/realtime, `mizaki-mobile`, and the PR #51 commit list. Not read line by line: PR #51's six later commits by the user, and `mizaki-mobile` Kotlin sources. Gate 0 is not closed until the user approves the decisions in `DECISIONS.md`.
 Gates 1–7: not started. No native feature has any test status.
+
+### Gate 1 — Foundation: in progress (2026-12-11)
+Implemented, not yet device-tested: Compose theme from web tokens, nav shell, sign in/up/resend, Keystore session, refresh, profile read, settings, CI workflow.
+Unit-tested (JVM, run locally, 23 tests pass): Validators, Backoff, Session, AuthErrorMapper, AuthApi (fake transport), AuthRepository (refresh, offline, rejected token, sign-out). Android-only code (Compose, Keystore store, OkHttp transport) compiles only in CI.
+Emulator-tested: no. Physical-device-tested: no. Installable APK: pending CI run.

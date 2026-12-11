@@ -10,3 +10,10 @@ Status: Proposed unless noted. User approval needed for each.
 - **ADR-006 Preferences sync.** Web keeps preferences in localStorage. Native keeps them in DataStore. Syncing needs a table. Recommend not now.
 - **ADR-007 Voice.** Not implemented; labelled unavailable.
 - **ADR-008 Push.** FCM with Worker-held credential, pending approval and a delivery test. Until then no claim of push.
+
+## Updates after user approval (2026-12-11)
+Approved: #49 and #50 merged first; applicationId `com.mizaki.app`; additive migrations for blocks, push tokens, group DMs and a send-dedupe key; FCM push; voice shown as unavailable.
+- **ADR-003 resolved:** thin REST client (OkHttp + kotlinx.serialization JSON tree, no codegen). Testable on the JVM with a fake `Http`.
+- **ADR-009 Phase 1 scope:** no Hilt and no Room yet. Manual wiring (`AppContainer`). Room arrives with chat in Phase 3, Hilt only if the graph grows.
+- **ADR-010 App ID clash:** PR #51 (WebView, `android/mizaki-app`) also uses `com.mizaki.app`. Two APKs with one id cannot coexist. The native app is the intended successor, so #51 should be closed (user decision) before both are installed on one phone.
+- **ADR-011 Email verification:** keep the web `/auth/verify` redirect (already allow-listed). No deep link yet.
