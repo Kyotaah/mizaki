@@ -26,7 +26,7 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /** One decoration ready to draw: the layer behind the photo, the layer in front, and whether anything moves. */
-class DecoScene(internal val back: RNode?, internal val front: RNode?, val animated: Boolean) {
+class DecoScene internal constructor(internal val back: RNode?, internal val front: RNode?, val animated: Boolean) {
     companion object {
         fun build(item: DecorationItem, anim: AnimTable, accent: Long): DecoScene {
             val builder = DecoBuilder(accent, anim)
