@@ -1,0 +1,14 @@
+# Build output. BuildConfig.java here contains the public publishable key, so keep it untracked.
+build/
+app/build/
+.gradle/
+.idea/
+local.properties
+gradle.properties.local
+# Signing material must never be committed.
+*.jks
+*.keystore
+keystore.properties
+# Local env files.
+.env
+.env.*

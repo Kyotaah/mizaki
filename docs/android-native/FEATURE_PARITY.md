@@ -1,0 +1,40 @@
+# MIZAKI native Android: feature parity
+
+Phase 0 audit. Source of truth: `main` at a186ef6 (includes PR #48). PRs #49, #50, #51 are open and NOT in main.
+Status labels: Implemented / Unit-tested / Integration-tested / Emulator-tested / Physical-device-tested / Blocked.
+Every native item is currently **not started** (this is a planning document). "Backend" = what exists on main today.
+
+| Area | Web today (main) | Backend support on main | Native plan | Gap / blocker |
+|---|---|---|---|---|
+| Sign in / sign up | Email + password, username check, email verification via `/auth/verify` | Supabase Auth | Phase 1 | Verification link opens a web URL. Needs an App Link or an in-app "I verified" check. Needs decision. |
+| Password reset | Not found in web code | Supabase Auth supports it | Phase 1 (optional) | Web has no flow to mirror. |
+| Session security | supabase-js localStorage | JWT + refresh | Keystore-encrypted session | Do not copy web storage model. |
+| Profile (view/edit) | display name, bio, accent, appearance jsonb | `profiles` (clients may write a few columns only) | Phase 2 | None |
+| Avatar / banner | Upload to Worker, goes to admin review, shows only after approval | `POST /api/profile/media` (202 pending) | Phase 2 | User cannot see own review status (no client select on `profile_media_reviews`). |
+| Username change | Worker + password re-check | `POST /api/profile/username` | Phase 2 | None |
+| Email / password change | `auth.updateUser` after password re-verify; 30-day email cooldown | Supabase + trigger | Phase 6 | None |
+| Sessions list | Only "sign out other sessions" | `signOut(scope: others)` | Phase 6 | No per-device list exists on the web either. |
+| Friends | Request, accept, remove, search | `friendships` | Phase 2 | No block table anywhere. |
+| Blocking | Absent | Absent | Phase 2 | Needs new table (approval). |
+| Notifications | Settings are localStorage only; in-app inbox badges | No notifications table, no push tokens | Phase 2/6 | Push needs FCM plus new tables (approval). PR #50 adds a notifications table. |
+| Servers | Create, join by invite, leave, settings | RPCs `create_server`, `join_server`, `rotate_invite_code` | Phase 3 | Public servers expose `invite_code` to every authenticated user. |
+| Channels | Text only | `channels` (text) | Phase 3 | No categories, voice, announcements, private channels. |
+| Server messages | Send, reply, edit, delete, react, attach | `messages`, 700 ms flood trigger | Phase 3 | No client idempotency key (retry can duplicate). |
+| Roles / permissions | 5 booleans, hierarchy | `server_roles`, guard triggers | Phase 3 | No bans, timeouts, audit log on main (PR #50). |
+| Member kick | Via delete policy | RLS | Phase 3 | None |
+| DMs (1:1) | Send, reply, edit, delete, react, attach, unread | `dm_*`, `create_direct_message`, `mark_dm_read`, `dm_unread_counts` | Phase 4 | No privacy/friend/block check on create. |
+| Group DMs | Absent | `is_group` column only | Phase 4 | Needs RPC (approval). |
+| Pins, search, mentions | Absent on main | PR #50 | Gated on #50 | Probe or wait. |
+| Media (chat) | Private bucket, 25 MB/file, 8 files, 50 MB/msg, 19 MIME types | Storage RLS, path `{uid}/{servers|dms}/{scope}/{uuid}.ext` | Phase 3/4 | No signed-upload endpoint. Native uploads directly with the user JWT (allowed). No GIN index on `attachments`. |
+| View-once media | Absent | Absent | Phase 4 (only if approved) | Needs server-side design. Screenshots cannot be fully prevented. |
+| Voice channels | "Voice & video" settings section only | None | Phase 3 | **Blocked**: no RTC. Show a labelled unavailable state. |
+| Link previews | Worker | `GET /api/link-preview` | Phase 3 | None |
+| Rozaki economy | Wallet, daily claim, shop, equip | RPCs `get_wallet`, `claim_daily`, `buy_decoration`, `equip_decoration` | Phase 6 | Decoration art exists only as web SVG/CSS (`src/components/decorations/*`, 42 catalog entries on main). Native must redraw it. |
+| Achievements | Catalog, earned, rarities | tables + `POST /api/achievements/check` | Phase 6 | None |
+| Roblox link | Code in profile description, 5 min | `/api/roblox/verification/*` | Phase 6 | None |
+| Roblox showcase / badges / alts | Read + refresh | tables + `/api/roblox/*` | Phase 6 | `badges/scan` needs `ROBLOX_API_KEY` (503 otherwise). |
+| Mochy presence | Settings + pairing code for the companion app | `/api/mochy/*` | Phase 5 | One device per account (`user_id` is PK). 90 s presence lifetime. |
+| Admin | Achievements, awards, media review | `/api/admin/*`, `achievement_admins` | Later | Out of scope unless requested. |
+| Settings | 13 sections, all prefs in localStorage | None server-side | Phase 6 | Preferences do not sync across devices. Native keeps them local too, or we add a table (decision). |
+| Account deletion | Absent | Absent | Not planned | Play-store style requirement may apply if distributed; sideload only for now. |
+| Updates | n/a | No update-metadata endpoint | Phase 7 | Needs a release feed (GitHub Releases can serve it). |
