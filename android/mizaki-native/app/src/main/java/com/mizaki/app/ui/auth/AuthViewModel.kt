@@ -23,13 +23,18 @@ data class AuthUiState(
     val error: String? = null,
     val info: String? = null,
     val canResend: Boolean = false,
+    /** Set after sign up when the confirmation email is pending. */
+    val verifyEmail: String? = null,
+    val showPassword: Boolean = false,
 )
 
 class AuthViewModel(private val auth: AuthRepository, private val configured: Boolean) : ViewModel() {
     private val _state = MutableStateFlow(AuthUiState(error = if (configured) null else AuthFailure.NotConfigured.message))
     val state: StateFlow<AuthUiState> = _state
 
-    fun setMode(signUp: Boolean) = _state.update { it.copy(signUp = signUp, error = null, info = null, canResend = false) }
+    fun setMode(signUp: Boolean) = _state.update { it.copy(signUp = signUp, error = null, info = null, canResend = false, verifyEmail = null) }
+    fun toggleShowPassword() = _state.update { it.copy(showPassword = !it.showPassword) }
+    fun backToSignIn() = _state.update { it.copy(signUp = false, verifyEmail = null, info = null, error = null, canResend = false) }
     fun setEmail(v: String) = _state.update { it.copy(email = v, error = null) }
     fun setPassword(v: String) = _state.update { it.copy(password = v, error = null) }
     fun setUsername(v: String) = _state.update { it.copy(username = v, error = null) }
@@ -47,8 +52,7 @@ class AuthViewModel(private val auth: AuthRepository, private val configured: Bo
                 if (s.signUp) {
                     when (auth.signUp(s.email, s.password, s.username, s.displayName)) {
                         is SignUpResult.NeedsVerification -> _state.update {
-                            it.copy(busy = false, signUp = false, password = "", canResend = true,
-                                info = "Check your email and open the confirmation link, then sign in.")
+                            it.copy(busy = false, password = "", canResend = true, verifyEmail = s.email.trim(), info = null)
                         }
                         is SignUpResult.SignedIn -> _state.update { it.copy(busy = false) }
                     }

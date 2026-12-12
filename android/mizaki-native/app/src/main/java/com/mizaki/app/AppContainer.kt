@@ -5,7 +5,9 @@ import com.mizaki.app.core.auth.AuthApi
 import com.mizaki.app.core.auth.AuthRepository
 import com.mizaki.app.core.auth.KeystoreSessionStorage
 import com.mizaki.app.core.auth.SecureSessionStore
+import com.mizaki.app.core.data.AchievementsApi
 import com.mizaki.app.core.data.ProfileApi
+import com.mizaki.app.core.data.RestClient
 import com.mizaki.app.core.http.Http
 import com.mizaki.app.core.http.OkHttpTransport
 import com.mizaki.app.core.prefs.PrefsRepository
@@ -27,6 +29,8 @@ class AppContainer(context: Context) {
         verifyRedirect = BuildConfig.WORKER_URL + "/auth/verify",
     )
     val auth = AuthRepository(authApi, KeystoreSessionStorage(SecureSessionStore(context)))
-    val profileApi = ProfileApi(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, http)
+    private val rest = RestClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, BuildConfig.WORKER_URL, http)
+    val profileApi = ProfileApi(rest)
+    val achievementsApi = AchievementsApi(rest)
     val prefs = PrefsRepository(context)
 }

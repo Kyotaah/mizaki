@@ -1,52 +1,73 @@
 package com.mizaki.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import android.provider.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import com.mizaki.app.core.prefs.Appearance
-import com.mizaki.app.core.prefs.ThemeChoice
+import com.mizaki.app.design.ColorMath
+import com.mizaki.app.design.ThemeId
+import com.mizaki.app.design.Tint
+import com.mizaki.app.design.Tokens
 
-/** Tokens ported from the website's src/styles/tokens.css. */
-data class MizColors(
-    val bg: Color, val panel: Color, val panel2: Color, val fill: Color, val line: Color,
-    val label: Color, val soft: Color, val muted: Color, val faint: Color,
-    val accent: Color, val onAccent: Color, val danger: Color, val success: Color, val isLight: Boolean,
-)
+/** Compose colors built from the shared design tokens plus the chosen accent. */
+@Immutable
+class MizColors(val tokens: Tokens, accentArgb: Long) {
+    val isLight = tokens.isLight
+    val bg = Color(tokens.bg)
+    val panel = Color(tokens.panel)
+    val panel2 = Color(tokens.panel2)
+    val fill = Color(tokens.fill)
+    val fill2 = Color(tokens.fill2)
+    val line = Color(tokens.line)
+    val label = Color(tokens.label)
+    val soft = Color(tokens.soft)
+    val muted = Color(tokens.muted)
+    val faint = Color(tokens.faint)
+    val material = Color(tokens.material)
+    val materialThick = Color(tokens.materialThick)
+    val scrim = Color(tokens.scrim)
+    val blue = Color(tokens.blue)
+    val indigo = Color(tokens.indigo)
+    val purple = Color(tokens.purple)
+    val pink = Color(tokens.pink)
+    val red = Color(tokens.red)
+    val orange = Color(tokens.orange)
+    val yellow = Color(tokens.yellow)
+    val green = Color(tokens.green)
+    val mint = Color(tokens.mint)
+    val teal = Color(tokens.teal)
+    val gray = Color(tokens.gray)
+    val accentArgb = accentArgb
+    val accent = Color(accentArgb)
+    val onAccent = Color(tokens.onAccent)
+    val tintSoft = Color(Tint.soft(accentArgb))
+    val tintSofter = Color(Tint.softer(accentArgb))
+    val tintText = Color(Tint.text(accentArgb, tokens.isLight))
+    /** --highlight: a hairline of light along the top edge of surfaces. */
+    val highlight = if (tokens.isLight) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.1f)
 
-private fun palette(theme: ThemeChoice, accent: Color): MizColors {
-    val onAccent = Color(0xFF17102B)
-    return when (theme) {
-        ThemeChoice.Light -> MizColors(
-            bg = Color(0xFFF2F2F7), panel = Color.White, panel2 = Color.White,
-            fill = Color(0x1F787880), line = Color(0x293C3C43),
-            label = Color(0xFF0B0B0F), soft = Color(0xD93C3C43), muted = Color(0x9E3C3C43), faint = Color(0x523C3C43),
-            accent = accent, onAccent = Color(0xFF1A1233), danger = Color(0xFFFF3B30), success = Color(0xFF34C759), isLight = true,
-        )
-        ThemeChoice.Midnight -> MizColors(
-            bg = Color(0xFF070B18), panel = Color(0xFF131B30), panel2 = Color(0xFF1E2945),
-            fill = Color(0x386E82BE), line = Color(0x4D6478B4),
-            label = Color.White, soft = Color(0xCCE1E9FF), muted = Color(0x99CDDAFA), faint = Color(0x52CDDAFA),
-            accent = accent, onAccent = onAccent, danger = Color(0xFFFF453A), success = Color(0xFF30D158), isLight = false,
-        )
-        ThemeChoice.Amoled -> darkBase(Color.Black, Color(0xFF141416), Color(0xFF232326), accent, onAccent)
-        else -> darkBase(Color(0xFF0A0A0C), Color(0xFF1C1C1F), Color(0xFF2A2A2E), accent, onAccent)
-    }
+    fun mix(a: Color, percent: Int, b: Color): Color = Color(ColorMath.mix(a.toArgbLong(), percent, b.toArgbLong()))
+    fun alpha(c: Color, percent: Int): Color = c.copy(alpha = c.alpha * percent / 100f)
 }
 
-private fun darkBase(bg: Color, panel: Color, panel2: Color, accent: Color, onAccent: Color) = MizColors(
-    bg = bg, panel = panel, panel2 = panel2,
-    fill = Color(0x3D787880), line = Color(0x8C545458),
-    label = Color.White, soft = Color(0xC7EBEBF5), muted = Color(0x99EBEBF5), faint = Color(0x52EBEBF5),
-    accent = accent, onAccent = onAccent, danger = Color(0xFFFF453A), success = Color(0xFF30D158), isLight = false,
-)
+fun Color.toArgbLong(): Long {
+    val a = Math.round(alpha * 255).toLong()
+    val r = Math.round(red * 255).toLong()
+    val g = Math.round(green * 255).toLong()
+    val b = Math.round(blue * 255).toLong()
+    return (a shl 24) or (r shl 16) or (g shl 8) or b
+}
 
-val LocalMiz = staticCompositionLocalOf { palette(ThemeChoice.Dark, Color(0xFFB8A2FF)) }
+val LocalMiz = staticCompositionLocalOf { MizColors(Tokens.forTheme(ThemeId.Dark), 0xFFB8A2FF) }
 val LocalReducedMotion = staticCompositionLocalOf { false }
+val LocalGlass = staticCompositionLocalOf { true }
 
 object Miz {
     val colors: MizColors @Composable get() = LocalMiz.current
@@ -54,18 +75,24 @@ object Miz {
 
 @Composable
 fun MizakiTheme(appearance: Appearance, content: @Composable () -> Unit) {
-    val effective = if (appearance.theme == ThemeChoice.Auto) {
-        if (isSystemInDarkTheme()) ThemeChoice.Dark else ThemeChoice.Light
-    } else appearance.theme
-    val c = palette(effective, Color(appearance.accent))
+    val c = MizColors(Tokens.forTheme(appearance.theme), appearance.accent)
+    // Honour the Android "remove animations" setting as well as the in-app switch, like the website.
+    val resolver = LocalContext.current.contentResolver
+    val systemReduced = runCatching {
+        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }.getOrDefault(false)
     val scheme = if (c.isLight) {
         lightColorScheme(primary = c.accent, onPrimary = c.onAccent, background = c.bg, surface = c.panel,
-            onBackground = c.label, onSurface = c.label, error = c.danger)
+            onBackground = c.label, onSurface = c.label, error = c.red)
     } else {
         darkColorScheme(primary = c.accent, onPrimary = c.onAccent, background = c.bg, surface = c.panel,
-            onBackground = c.label, onSurface = c.label, error = c.danger)
+            onBackground = c.label, onSurface = c.label, error = c.red)
     }
-    CompositionLocalProvider(LocalMiz provides c, LocalReducedMotion provides appearance.reducedMotion) {
+    CompositionLocalProvider(
+        LocalMiz provides c,
+        LocalReducedMotion provides (appearance.reducedMotion || systemReduced),
+        LocalGlass provides appearance.glassEffects,
+    ) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

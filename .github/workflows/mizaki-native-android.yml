@@ -5,11 +5,23 @@ on:
     paths:
       - "android/mizaki-native/**"
       - ".github/workflows/mizaki-native-android.yml"
+      - "src/styles/**"
+      - "src/components/Glyph.tsx"
+      - "src/lib/theme.ts"
+      - "src/lib/rozaki.ts"
+      - "src/lib/profile.ts"
+      - "src/pages/Settings.tsx"
   push:
     branches: [main]
     paths:
       - "android/mizaki-native/**"
       - ".github/workflows/mizaki-native-android.yml"
+      - "src/styles/**"
+      - "src/components/Glyph.tsx"
+      - "src/lib/theme.ts"
+      - "src/lib/rozaki.ts"
+      - "src/lib/profile.ts"
+      - "src/pages/Settings.tsx"
   workflow_dispatch:
 
 permissions:
