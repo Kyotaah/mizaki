@@ -225,7 +225,7 @@ fun GlassSidebar(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit, m
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (active) c.tintSoft else Color.Transparent)
                         .mizClickable(source, role = Role.Tab, onClick = { onSelect(i) })
-                        .semantics { selected = active }
+                        .semantics { this.selected = active }
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

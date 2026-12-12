@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -149,12 +151,10 @@ fun MizFormRow(
     }
 }
 
-private fun Modifier.drawDivider(color: Color): Modifier = this.then(
-    androidx.compose.ui.draw.drawBehind {
-        val y = 0.25.dp.toPx()
-        drawLine(color, androidx.compose.ui.geometry.Offset(16.dp.toPx(), y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 0.5.dp.toPx())
-    }
-)
+private fun Modifier.drawDivider(color: Color): Modifier = this.drawBehind {
+    val y = 0.25.dp.toPx()
+    drawLine(color, Offset(16.dp.toPx(), y), Offset(size.width, y), strokeWidth = 0.5.dp.toPx())
+}
 
 /** The iOS toggle: 51 by 31, green when on, thumb stretches while pressed. */
 @Composable
