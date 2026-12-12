@@ -66,6 +66,8 @@ import com.mizaki.app.ui.components.Wallpaper
 import com.mizaki.app.ui.home.HomeScreen
 import com.mizaki.app.ui.home.HomeViewModel
 import com.mizaki.app.ui.home.ProfileScreen
+import com.mizaki.app.ui.deco.LocalDecorations
+import com.mizaki.app.ui.deco.rememberDecorationPack
 import com.mizaki.app.ui.settings.SettingsScreen
 import com.mizaki.app.ui.theme.EaseIos
 import com.mizaki.app.ui.theme.LocalReducedMotion
@@ -151,7 +153,9 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
     // The website's page bottom padding: tab bar + its gap + system bar + 56 (72 with the sidebar).
     val bottomInset = Layout.pageBottomDp(sidebar).dp + navBarBottom
 
-    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalBottomInset provides bottomInset) {
+    val decorations = rememberDecorationPack()
+
+    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalBottomInset provides bottomInset, LocalDecorations provides decorations) {
         Box(Modifier.fillMaxSize().background(c.bg)) {
             Box(
                 Modifier.fillMaxSize().drawWithContent {

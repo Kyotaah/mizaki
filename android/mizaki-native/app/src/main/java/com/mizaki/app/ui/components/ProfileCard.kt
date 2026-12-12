@@ -47,6 +47,9 @@ import com.mizaki.app.core.data.Profile
 import com.mizaki.app.design.ProfileAppearance
 import com.mizaki.app.design.Radii
 import com.mizaki.app.design.hexToArgb
+import com.mizaki.app.design.deco.SvgValues
+import com.mizaki.app.ui.deco.DecoratedAvatar
+import com.mizaki.app.ui.deco.LocalDecorations
 import com.mizaki.app.ui.theme.LocalReducedMotion
 import com.mizaki.app.ui.theme.Miz
 import com.mizaki.app.ui.theme.MizType
@@ -60,9 +63,6 @@ import com.mizaki.app.ui.theme.MizType
 fun ProfileCard(
     profile: Profile,
     modifier: Modifier = Modifier,
-    /** Colour of the worn decoration, used for the aura glow and ring. Null when none. */
-    decorationTone: Long? = null,
-    decorationLive: Boolean = false,
     avatar: @Composable (size: androidx.compose.ui.unit.Dp) -> Unit = { s -> MizAvatar(profile.displayName.ifBlank { "M" }, profile.avatarUrl, size = s, profile = true) },
 ) {
     val c = Miz.colors
@@ -77,7 +77,10 @@ fun ProfileCard(
     } else c.label to c.soft
     val shape = RoundedCornerShape(if (a.radius > 0) a.radius.dp else Radii.XL.dp)
     val reduced = LocalReducedMotion.current
-    val tone = decorationTone?.let { Color(it) }
+    // The worn decoration tints the whole card (profileTone on the website) and, if it moves, makes the aura breathe.
+    val deco = LocalDecorations.current?.get(profile.decorationId)
+    val tone = deco?.let { Color(if (it.tone == "accent") c.accentArgb else SvgValues.color(it.tone, c.accentArgb) ?: c.accentArgb) }
+    val decorationLive = deco?.animated == true
     val bodyPadH = if (a.layout == "wide") 22.dp else 20.dp
     val bodyTop = if (a.layout == "compact") 10.dp else 12.dp
     val bodyBottom = if (a.layout == "compact") 12.dp else 18.dp
@@ -106,9 +109,13 @@ fun ProfileCard(
             if (tone != null) ProfileAura(tone, decorationLive && !reduced)
         }
         // Avatar overlaps the cover by 42dp, ringed in the card colour
+        // .profile-avatar: 88dp, a 5dp ring in the card colour outside it, art around that.
         Box(Modifier.padding(horizontal = 20.dp).negativeTopMargin(42.dp)) {
-            Box(Modifier.size(88.dp).clip(CircleShape).background(bg).padding(5.dp)) {
-                avatar(78.dp)
+            DecoratedAvatar(
+                profile.decorationId, 88.dp,
+                Modifier.drawBehind { drawCircle(bg, radius = size.width / 2f + 5.dp.toPx()) },
+            ) {
+                Box(Modifier.fillMaxSize().clip(CircleShape)) { avatar(88.dp) }
             }
         }
         Column(
