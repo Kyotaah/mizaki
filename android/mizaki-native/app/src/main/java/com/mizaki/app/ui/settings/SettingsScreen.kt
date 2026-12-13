@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mizaki.app.BuildConfig
 import com.mizaki.app.core.auth.Session
+import com.mizaki.app.core.data.PresenceApi
 import com.mizaki.app.core.update.AppUpdateState
 import com.mizaki.app.core.update.UpdateChecker
 import com.mizaki.app.core.prefs.PrefsRepository
@@ -77,7 +78,7 @@ import com.mizaki.app.ui.theme.pressScale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(session: Session, prefs: PrefsRepository, updates: UpdateChecker, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(session: Session, prefs: PrefsRepository, updates: UpdateChecker, presence: PresenceApi, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
     val a by prefs.appearance.collectAsState()
     val c = Miz.colors
     val updateState by updates.state.collectAsState()
@@ -135,6 +136,10 @@ fun SettingsScreen(session: Session, prefs: PrefsRepository, updates: UpdateChec
                     )
                 }
                 GroupFooter("Theme and effects are saved on this device only, like the website.")
+            }
+
+            Section("Rich Presence") {
+                PresenceSettingsSection(session, presence)
             }
 
             Section("App updates") {
