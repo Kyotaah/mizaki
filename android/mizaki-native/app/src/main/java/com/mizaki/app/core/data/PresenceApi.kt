@@ -17,6 +17,15 @@ data class PresenceActivity(
     val appName: String, val details: String, val state: String, val startedAt: String,
     val updatedAt: String, val expiresAt: String,
 )
+data class MochyConnection(
+    val enabled: Boolean,
+    val connected: Boolean,
+    val visibility: String,
+    val deviceName: String?,
+    val lastSeenAt: String?,
+)
+data class MochyPairingCode(val code: String, val expiresAt: String)
+
 data class PresenceUpdate(
     val sourceKey: String, val activityKey: String, val activityType: String, val appId: String,
     val appName: String, val details: String, val state: String, val startedAt: String,
@@ -72,6 +81,33 @@ class PresenceApi(private val rest: RestClient) {
                 startedAt = row.text("startedAt"), updatedAt = row.text("updatedAt"), expiresAt = row.text("expiresAt"),
             )
         }.orEmpty()
+    }
+
+    fun mochyConnection(session: Session): MochyConnection {
+        val obj = rest.worker("GET", "/api/mochy/settings", session).jsonObject
+        return MochyConnection(
+            enabled = obj["enabled"]?.jsonPrimitive?.booleanOrNull == true,
+            connected = obj["connected"]?.jsonPrimitive?.booleanOrNull == true,
+            visibility = obj.text("visibility").ifBlank { "friends" },
+            deviceName = obj.text("deviceName").ifBlank { null },
+            lastSeenAt = obj.text("lastSeenAt").ifBlank { null },
+        )
+    }
+
+    fun updateMochySharing(session: Session, enabled: Boolean, visibility: String) {
+        rest.workerJson("PUT", "/api/mochy/settings", session, buildJsonObject {
+            put("enabled", enabled)
+            put("visibility", visibility)
+        })
+    }
+
+    fun createMochyPairingCode(session: Session): MochyPairingCode {
+        val obj = rest.workerJson("POST", "/api/mochy/pairing", session, buildJsonObject {}).jsonObject
+        return MochyPairingCode(obj.text("code"), obj.text("expiresAt"))
+    }
+
+    fun disconnectMochy(session: Session) {
+        rest.worker("DELETE", "/api/mochy/connection", session)
     }
 
     fun revokeDevice(session: Session, id: String) {
