@@ -190,7 +190,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
       if (cancelled || busy) return;
       busy = true;
       try {
-        const headers: HeadersInit = {};
+        const headers: Record<string, string> = {};
         if (supabase) {
           const { data } = await supabase.auth.getSession();
           const token = data.session?.access_token;
