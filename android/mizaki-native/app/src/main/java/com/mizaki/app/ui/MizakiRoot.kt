@@ -90,7 +90,10 @@ import kotlinx.coroutines.launch
 fun MizakiRoot(container: AppContainer) {
     val appearance by container.prefs.appearance.collectAsState()
     val auth by container.auth.state.collectAsState()
-    LaunchedEffect(Unit) { container.auth.restore() }
+    LaunchedEffect(Unit) {
+        container.auth.restore()
+        container.updates.check()
+    }
 
     MizakiTheme(appearance) {
         SystemBars(light = Miz.colors.isLight)
@@ -247,7 +250,7 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
                             composable(Route.NOTIFICATIONS) { NotificationsScreen(inboxVm, onBack = { nav.popBackStack() }) }
                             composable(Route.ACHIEVEMENTS) { AchievementsScreen(achievementsVm) }
                             composable(Route.SETTINGS) {
-                                SettingsScreen(state.session, container.prefs, onSignOut = { scope.launch { container.auth.signOut() } })
+                                SettingsScreen(state.session, container.prefs, container.updates, onSignOut = { scope.launch { container.auth.signOut() } })
                             }
                         }
                     }

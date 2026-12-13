@@ -15,9 +15,35 @@ Phase 2 (profile, friends, inbox): edit your profile (name, bio, colors, effect,
 
 Blocking is **not built**. It needs a new table, so the draft migration waits for approval: see `docs/android-native/proposed-migrations/README.md`.
 
-Not built yet: servers, chat, DMs, blocking, Roblox, Rozaki, Mochy, updates, push. Each arrives in its own phase. There are no placeholder buttons for them.
+Not built yet: servers, chat, DMs, blocking, Roblox, Rozaki, Mochy, push. Each arrives in its own phase. There are no placeholder buttons for them.
 
 Email confirmation links open the website's `/auth/verify` page, same as the web app. Confirm there, then sign in here.
+
+## Android app updates
+
+The app checks the latest published GitHub Release at launch. When a newer release exists, Settings shows its version and a download link. The APK opens in the browser; Android's installer asks you to confirm the update. MIZAKI never installs packages silently.
+
+Releases are created by pushing a tag such as android-v1.2.3. The workflow builds a signed APK and publishes mizaki-update.json plus the APK. It stops with an error until the four signing secrets below are configured.
+
+### One-time release signing setup
+
+Create one long-lived Android release keystore and keep a private backup. Never commit it or send it in chat. Example command on a machine with the JDK:
+
+```sh
+keytool -genkeypair -v -keystore mizaki-release.jks -alias mizaki -keyalg RSA -keysize 4096 -validity 10000
+base64 -w 0 mizaki-release.jks
+```
+
+Add the Base64 output and the values chosen during key generation as repository Actions secrets:
+
+- MIZAKI_RELEASE_KEYSTORE_BASE64
+- MIZAKI_RELEASE_STORE_PASSWORD
+- MIZAKI_RELEASE_KEY_ALIAS
+- MIZAKI_RELEASE_KEY_PASSWORD
+
+Use that exact keystore for every future release. Losing or changing it prevents Android from accepting later APKs as updates. Do not paste the keystore or its passwords into source files.
+
+First signed release migration: existing test APKs were built as CI debug builds and do not have this permanent release identity. Android may reject the first signed release as an in-place update. Back up anything stored only on the phone before replacing the test build; removing it may sign you out and reset local preferences. Supabase-backed account/profile data remains on the service.
 
 ## Build
 CI (`.github/workflows/mizaki-native-android.yml`) runs unit tests and builds a debug APK artifact `mizaki-native-debug`.
