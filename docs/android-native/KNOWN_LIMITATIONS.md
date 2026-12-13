@@ -33,7 +33,7 @@ Nothing native is built yet. Limits that already exist:
 - The inbox rows don't open the server or message yet (servers arrive in Phase 3).
 - Notification tab dot: the website puts its dot on the account button, which the Android layout doesn't have. The Home and Friends tab dots are the closest place. Deliberate difference.
 - Username change needs the password typed in the app, like the website. If the Worker is unreachable it fails; nothing is stored locally.
-- A new avatar or banner is only sent for review. It shows once MIZAKI approves it, same as the website. Android does not show the "pending" picture.
+- Avatar and banner uploads publish immediately after the Worker validates the image and attaches the public URL to the profile. Legacy requests already waiting in the moderation queue are not automatically migrated.
 - The website saves the whole profile row in one go. Android saves only name, bio and appearance, and username and pictures separately. End result is the same; the request shapes differ.
 - Friend search treats `_` as "any character", exactly like the website (it is a SQL wildcard).
 - Profile colors use three sliders and swatches, no color wheel.
