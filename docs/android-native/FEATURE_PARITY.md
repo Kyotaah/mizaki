@@ -2,21 +2,21 @@
 
 Phase 0 audit. Source of truth: `main` at a186ef6 (includes PR #48). PRs #49, #50, #51 are open and NOT in main.
 Status labels: Implemented / Unit-tested / Integration-tested / Emulator-tested / Physical-device-tested / Blocked.
-Status below is as of Phase 1.5 (2026-12-13): rows marked "Phase 1/1.5" are implemented, JVM-unit-tested where logic exists, and CI-compiled. **None is emulator- or device-tested.** Every other row is not started. "Backend" = what exists on main today.
+Status below is as of Phase 2 (2026-12-14): rows marked "Phase 1/1.5" are implemented, JVM-unit-tested where logic exists, and CI-compiled. **None is emulator- or device-tested.** Every other row is not started. "Backend" = what exists on main today.
 
 | Area | Web today (main) | Backend support on main | Native plan | Gap / blocker |
 |---|---|---|---|---|
 | Sign in / sign up | Email + password, username check, email verification via `/auth/verify` | Supabase Auth | Phase 1 | Verification link opens a web URL. Needs an App Link or an in-app "I verified" check. Needs decision. |
 | Password reset | Not found in web code | Supabase Auth supports it | Phase 1 (optional) | Web has no flow to mirror. |
 | Session security | supabase-js localStorage | JWT + refresh | Keystore-encrypted session | Do not copy web storage model. |
-| Profile (view/edit) | display name, bio, accent, appearance jsonb | `profiles` (clients may write a few columns only) | Phase 1/1.5 view (card, appearance, accent, banner, avatar + decoration); edit in Phase 2 | None |
+| Profile (view/edit) | display name, bio, accent, appearance jsonb | `profiles` (clients may write a few columns only) | Phase 1/1.5 view (card, appearance, accent, banner, avatar + decoration). Phase 2 edit: name, bio, colors, effect, layout, corners, username (Worker), avatar/banner upload for review. Implemented, unit-tested, CI-compiled; not device-tested | Decoration picker is a later phase |
 | Avatar / banner | Upload to Worker, goes to admin review, shows only after approval | `POST /api/profile/media` (202 pending) | Phase 2 | User cannot see own review status (no client select on `profile_media_reviews`). |
 | Username change | Worker + password re-check | `POST /api/profile/username` | Phase 2 | None |
 | Email / password change | `auth.updateUser` after password re-verify; 30-day email cooldown | Supabase + trigger | Phase 6 | None |
 | Sessions list | Only "sign out other sessions" | `signOut(scope: others)` | Phase 6 | No per-device list exists on the web either. |
-| Friends | Request, accept, remove, search | `friendships` | Phase 2 | No block table anywhere. |
-| Blocking | Absent | Absent | Phase 2 | Needs new table (approval). |
-| Notifications | Settings are localStorage only; in-app inbox badges | No notifications table, no push tokens | Phase 2/6 | Push needs FCM plus new tables (approval). PR #50 adds a notifications table. |
+| Friends | Request, accept, remove, search | `friendships` | Phase 2: search, send, accept, decline, cancel, remove. Implemented, unit-tested, CI-compiled; not device-tested | None |
+| Blocking | Absent | Absent | Draft migration, rollback and 37 SQL checks written, NOT applied. No native code until approved | Needs your approval (`proposed-migrations/`). |
+| Notifications | Settings are localStorage only; in-app inbox badges | `notifications` table and `mark_notifications_read` on main (discord_features migration); no push tokens | Phase 2 inbox (mentions/replies, mark all read, tab dots, 90 s refresh). Implemented, unit-tested, CI-compiled; not device-tested. Push is Phase 7 | Push needs FCM plus a push-token table (approval). Rows don't open servers until Phase 3. |
 | Servers | Create, join by invite, leave, settings | RPCs `create_server`, `join_server`, `rotate_invite_code` | Phase 3 | Public servers expose `invite_code` to every authenticated user. |
 | Channels | Text only | `channels` (text) | Phase 3 | No categories, voice, announcements, private channels. |
 | Server messages | Send, reply, edit, delete, react, attach | `messages`, 700 ms flood trigger | Phase 3 | No client idempotency key (retry can duplicate). |
