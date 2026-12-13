@@ -102,7 +102,7 @@ beforeEach(() => {
         return new Response(null, { status: 201 });
       }
       if (method === "DELETE") {
-        const expiryBefore = url.searchParams.get("expires_at")?.replace(/^lt\\./, "");
+        const expiryBefore = url.searchParams.get("expires_at")?.replace(/^lt\./, "");
         if (expiryBefore) {
           activities = activities.filter((row) => new Date(row.expires_at).getTime() >= new Date(expiryBefore).getTime());
         } else {
