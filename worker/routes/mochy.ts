@@ -8,14 +8,17 @@ import { clearMochyActivity, syncMochyActivity } from "./presence.ts";
 type Visibility = "everyone" | "friends" | "nobody";
 type PresenceSettings = { enabled: boolean; visibility: Visibility };
 
-async function readSharedPresenceSettings(userId: string, env: Env): Promise<{ enabled: boolean }> {
+async function readSharedPresenceSettings(userId: string, env: Env): Promise<{ enabled: boolean; visibility: Visibility }> {
   const response = await supabaseRequest(
     env,
-    `activity_presence_settings?select=enabled&user_id=eq.${encodeURIComponent(userId)}&limit=1`
+    `activity_presence_settings?select=enabled,visibility&user_id=eq.${encodeURIComponent(userId)}&limit=1`
   );
   if (!response.ok) throw new Error("Could not verify MIZAKI Rich Presence settings.");
-  const rows = await response.json() as { enabled?: boolean }[];
-  return { enabled: rows[0]?.enabled === true };
+  const rows = await response.json() as { enabled?: boolean; visibility?: string }[];
+  return {
+    enabled: rows[0]?.enabled === true,
+    visibility: visibilityValue(rows[0]?.visibility) ? rows[0].visibility : "friends",
+  };
 }
 
 
@@ -351,6 +354,22 @@ async function writeNativePresence(request: Request, env: Env): Promise<Response
     await clearPresence(userId, env);
     return json({ accepted: false, reason: "sharing_disabled" });
   }
+
+  // The public-profile RLS policy uses this legacy settings row. Keep it aligned
+  // with the single Rich Presence master switch and visibility audience.
+  const syncedSettings = await supabaseRequest(
+    env,
+    "mochy_presence_settings?on_conflict=user_id",
+    "POST",
+    {
+      user_id: userId,
+      enabled: true,
+      visibility: globalSettings.visibility,
+      updated_at: nowIso(),
+    },
+    "resolution=merge-duplicates,return=minimal"
+  );
+  if (!syncedSettings.ok) return jsonError("Could not synchronize music activity privacy settings.", 500);
 
   if (request.method === "DELETE") {
     await clearPresence(userId, env);
