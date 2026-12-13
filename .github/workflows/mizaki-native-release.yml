@@ -64,7 +64,8 @@ jobs:
           set -euo pipefail
           apk="android/mizaki-native/app/build/outputs/apk/release/app-release.apk"
           test -s "$apk"
-          sha256="$(sha256sum "$apk" | awk '{print $1}')"
+          cp "$apk" "$RUNNER_TEMP/mizaki-native-release.apk"
+          sha256="$(sha256sum "$RUNNER_TEMP/mizaki-native-release.apk" | awk '{print $1}')"
           apk_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/mizaki-native-release.apk"
           jq -n             --arg versionName "$MIZAKI_VERSION_NAME"             --arg apkUrl "$apk_url"             --arg sha256 "$sha256"             --arg notes "See the GitHub release page for this version's changes."             --argjson versionCode "$MIZAKI_VERSION_CODE"             '{versionCode:$versionCode,versionName:$versionName,notes:$notes,apkUrl:$apkUrl,sha256:$sha256}'             > "$RUNNER_TEMP/mizaki-update.json"
           echo "apk_sha256=$sha256" >> "$GITHUB_OUTPUT"
@@ -75,7 +76,7 @@ jobs:
           name: MIZAKI Android v${{ env.MIZAKI_VERSION_NAME }}
           generate_release_notes: true
           files: |
-            android/mizaki-native/app/build/outputs/apk/release/app-release.apk
+            ${{ runner.temp }}/mizaki-native-release.apk
             ${{ runner.temp }}/mizaki-update.json
           fail_on_unmatched_files: true
         env:
