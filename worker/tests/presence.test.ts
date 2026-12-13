@@ -361,6 +361,7 @@ describe("Phase 2.5 shared activity presence", () => {
     const revoked = await call("/api/presence/devices?id=40000000-0000-4000-8000-000000000004", "DELETE");
     assert.equal(revoked.status, 200);
     assert.equal(sourceDevices.length, 0);
+    assert.equal(activities.length, 0);
     const afterRevoke = await call("/api/presence/activity", "PUT", {
       sourceKey: "game-sdk", activityKey: "experience", activityType: "game", appName: "Example Game",
     }, credentials.accessToken);
