@@ -46,7 +46,7 @@ Response:
 {"success":true,"accessToken":"<scoped_connector_token>","sourceKey":"game-sdk"}
 ```
 
-The returned token is a bearer credential for this member's `game-sdk` source only. Store it in the integration's private per-user credential store. Never include a shared player token in a public executable, shared config, logs, crash report, or source repository. The user can revoke it from MIZAKI Settings. Revoking a game connector also clears current `game-sdk` activities before the credential is deleted.
+The returned token is a bearer credential for this member's `game-sdk` source only. With the repository TypeScript client, call `client.exportCredentialForSecureStorage()` after pairing so the host can save it in its private per-user credential store, then construct a new client with that token on later launches. Never include a shared player token in a public executable, shared config, logs, crash report, or source repository. The user can revoke it from MIZAKI Settings. Revoking a game connector also clears current `game-sdk` activities before the credential is deleted.
 
 If the exchange fails, ask the player to generate a new code. Do not retry an expired or already-used code.
 
