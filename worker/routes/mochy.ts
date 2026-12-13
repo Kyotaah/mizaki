@@ -3,9 +3,24 @@ import { newBudget } from "../lib/budget.ts";
 import { json, jsonError, methodNotAllowed, readJson } from "../lib/http.ts";
 import { authenticate, supabaseRequest } from "../lib/supabase.ts";
 import { isRecord } from "../lib/validation.ts";
+import { clearMochyActivity, syncMochyActivity } from "./presence.ts";
 
 type Visibility = "everyone" | "friends" | "nobody";
 type PresenceSettings = { enabled: boolean; visibility: Visibility };
+
+async function readSharedPresenceSettings(userId: string, env: Env): Promise<{ enabled: boolean; visibility: Visibility }> {
+  const response = await supabaseRequest(
+    env,
+    `activity_presence_settings?select=enabled,visibility&user_id=eq.${encodeURIComponent(userId)}&limit=1`
+  );
+  if (!response.ok) throw new Error("Could not verify MIZAKI Rich Presence settings.");
+  const rows = await response.json() as { enabled?: boolean; visibility?: string }[];
+  return {
+    enabled: rows[0]?.enabled === true,
+    visibility: visibilityValue(rows[0]?.visibility) ? rows[0].visibility : "friends",
+  };
+}
+
 
 const PAIRING_LIFETIME_MS = 5 * 60 * 1000;
 const PRESENCE_LIFETIME_MS = 90 * 1000;
@@ -53,6 +68,7 @@ async function readSettings(userId: string, env: Env): Promise<PresenceSettings>
 
 async function clearPresence(userId: string, env: Env): Promise<void> {
   await supabaseRequest(env, `mochy_presence?user_id=eq.${encodeURIComponent(userId)}`, "DELETE");
+  await clearMochyActivity(userId, env);
 }
 
 async function saveSettings(
@@ -83,7 +99,7 @@ async function getUserSettings(request: Request, env: Env): Promise<Response> {
       ),
       supabaseRequest(
         env,
-        `mochy_presence?select=track_title,artist,album,playback_state,updated_at,expires_at&user_id=eq.${encodeURIComponent(memberId)}&limit=1`
+        `mochy_presence?select=track_title,artist,album,playback_state,source_app,source_package,updated_at,expires_at&user_id=eq.${encodeURIComponent(memberId)}&limit=1`
       ),
     ]);
     if (!deviceResponse.ok || !presenceResponse.ok) {
@@ -92,7 +108,7 @@ async function getUserSettings(request: Request, env: Env): Promise<Response> {
     const devices = await deviceResponse.json() as { device_name?: string; last_seen_at?: string }[];
     const presenceRows = await presenceResponse.json() as {
       track_title?: string; artist?: string; album?: string; playback_state?: string;
-      updated_at?: string; expires_at?: string;
+      source_app?: string; source_package?: string; updated_at?: string; expires_at?: string;
     }[];
     const latestPresence = presenceRows[0];
     return json({
@@ -102,6 +118,8 @@ async function getUserSettings(request: Request, env: Env): Promise<Response> {
       lastSeenAt: devices[0]?.last_seen_at ?? null,
       presence: latestPresence ? {
         trackTitle: latestPresence.track_title ?? "",
+        sourceApp: latestPresence.source_app ?? "Mochy Music",
+        sourcePackage: latestPresence.source_package ?? "mochy",
         artist: latestPresence.artist ?? "",
         album: latestPresence.album ?? "",
         playbackState: latestPresence.playback_state ?? "paused",
@@ -126,6 +144,12 @@ async function updateUserSettings(request: Request, env: Env): Promise<Response>
   }
 
   const settings: PresenceSettings = { enabled: body.enabled, visibility: body.visibility };
+  if (settings.enabled) {
+    const globalSettings = await readSharedPresenceSettings(memberId, env).catch(() => null);
+    if (!globalSettings?.enabled) {
+      return jsonError("Turn on MIZAKI Rich Presence sharing before enabling Mochy activity.", 409);
+    }
+  }
   if (!await saveSettings(memberId, env, settings)) {
     return jsonError("Could not save Mochy sharing settings.", 500);
   }
@@ -311,6 +335,113 @@ async function writePresence(request: Request, env: Env): Promise<Response> {
     return jsonError("Could not update your MIZAKI listening status.", 500);
   }
 
+  // Keep the original Mochy profile card backwards compatible while also publishing
+  // the same song into the shared Phase 2.5 activity stream when global sharing is on.
+  await syncMochyActivity(userId, env, { title, artist, playbackState });
+
+  return json({ accepted: true, expiresAt });
+}
+
+
+/** Native Android media-session updates use the signed-in account; no bridge pairing token is needed. */
+async function writeNativePresence(request: Request, env: Env): Promise<Response> {
+  const userId = await authenticate(request, env, newBudget());
+  if (!userId) return jsonError("Please sign in again.", 401);
+
+  const globalSettings = await readSharedPresenceSettings(userId, env).catch(() => null);
+  if (!globalSettings) return jsonError("Could not verify MIZAKI Rich Presence settings.", 500);
+  if (!globalSettings.enabled) {
+    await clearPresence(userId, env);
+    return json({ accepted: false, reason: "sharing_disabled" });
+  }
+
+  // The public-profile RLS policy uses this legacy settings row. Keep it aligned
+  // with the single Rich Presence master switch and visibility audience.
+  const syncedSettings = await supabaseRequest(
+    env,
+    "mochy_presence_settings?on_conflict=user_id",
+    "POST",
+    {
+      user_id: userId,
+      enabled: true,
+      visibility: globalSettings.visibility,
+      updated_at: nowIso(),
+    },
+    "resolution=merge-duplicates,return=minimal"
+  );
+  if (!syncedSettings.ok) return jsonError("Could not synchronize music activity privacy settings.", 500);
+
+  if (request.method === "DELETE") {
+    await clearPresence(userId, env);
+    return json({ success: true, cleared: true });
+  }
+
+  const body = await readJson(request);
+  if (!isRecord(body) ||
+      typeof body.sourceApp !== "string" ||
+      typeof body.sourcePackage !== "string" ||
+      typeof body.title !== "string" ||
+      typeof body.artist !== "string" ||
+      typeof body.album !== "string" ||
+      !["playing", "paused", "buffering", "idle"].includes(String(body.playbackState))) {
+    return jsonError("The Android media-session update is invalid.", 400);
+  }
+
+  const sourceApp = body.sourceApp.trim().slice(0, 100);
+  const sourcePackage = body.sourcePackage.trim().slice(0, 128);
+  const title = body.title.trim().slice(0, 180);
+  const artist = body.artist.trim().slice(0, 180);
+  const album = body.album.trim().slice(0, 180);
+  const playbackState = body.playbackState as "playing" | "paused" | "buffering" | "idle";
+  if (!sourceApp || !sourcePackage || !/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(sourcePackage)) {
+    return jsonError("The detected media app is invalid.", 400);
+  }
+  if (!title || !artist || playbackState === "idle") {
+    await clearPresence(userId, env);
+    return json({ accepted: true, cleared: true });
+  }
+
+  const durationMs = typeof body.durationMs === "number" && Number.isFinite(body.durationMs)
+    ? Math.max(0, Math.min(86_400_000, Math.floor(body.durationMs)))
+    : 0;
+  const positionMs = typeof body.positionMs === "number" && Number.isFinite(body.positionMs)
+    ? Math.max(0, Math.min(durationMs || 86_400_000, Math.floor(body.positionMs)))
+    : 0;
+  const rawArtworkUrl = typeof body.artworkUrl === "string" ? body.artworkUrl : "";
+  const artworkUrl = rawArtworkUrl.length <= 2048 &&
+    (() => { try { return new URL(rawArtworkUrl).protocol === "https:"; } catch { return false; } })()
+    ? rawArtworkUrl
+    : null;
+  const now = Date.now();
+  const updatedAt = new Date(now).toISOString();
+  const expiresAt = new Date(now + PRESENCE_LIFETIME_MS).toISOString();
+
+  const saved = await supabaseRequest(
+    env,
+    "mochy_presence?on_conflict=user_id",
+    "POST",
+    {
+      user_id: userId,
+      source_app: sourceApp,
+      source_package: sourcePackage,
+      track_title: title,
+      artist,
+      album,
+      playback_state: playbackState,
+      duration_ms: durationMs,
+      position_ms: positionMs,
+      artwork_url: artworkUrl,
+      updated_at: updatedAt,
+      expires_at: expiresAt,
+    },
+    "resolution=merge-duplicates,return=minimal"
+  );
+  if (!saved.ok) {
+    console.error("[mochy] native media presence update failed:", saved.status, (await saved.text()).slice(0, 180));
+    return jsonError("Could not update your MIZAKI listening status.", 500);
+  }
+
+  await syncMochyActivity(userId, env, { title, artist, playbackState, sourceApp });
   return json({ accepted: true, expiresAt });
 }
 
@@ -343,6 +474,11 @@ export async function handleMochy(request: Request, env: Env, url: URL): Promise
   if (url.pathname === "/api/mochy/exchange") {
     if (request.method !== "POST") return methodNotAllowed();
     return exchangePairingCode(request, env);
+  }
+
+  if (url.pathname === "/api/mochy/native") {
+    if (request.method === "PUT" || request.method === "DELETE") return writeNativePresence(request, env);
+    return methodNotAllowed();
   }
 
   if (url.pathname === "/api/mochy/presence") {

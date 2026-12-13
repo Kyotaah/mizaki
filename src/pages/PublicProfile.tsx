@@ -39,7 +39,22 @@ type RobloxPublicData = {
 type RobloxPresence = RobloxActivity;
 type PublicRobloxAlt = PublicRobloxAltAccount;
 
+type PublicActivity = {
+  sourceKey: "manual" | "android-usage" | "mochy" | "game-sdk";
+  activityKey: string;
+  activityType: "game" | "app" | "music" | "custom";
+  appId: string;
+  appName: string;
+  details: string;
+  state: string;
+  startedAt: string;
+  updatedAt: string;
+  expiresAt: string;
+};
+
 type PublicMochyPresence = {
+  source_app: string;
+  source_package: string;
   track_title: string;
   artist: string;
   album: string;
@@ -50,33 +65,6 @@ type PublicMochyPresence = {
   updated_at: string;
   expires_at: string;
 };
-
-type MochyLyricLine = { timeMs: number | null; text: string };
-
-function parseMochyLrc(value: string): MochyLyricLine[] {
-  const parsed: MochyLyricLine[] = [];
-  for (const rawLine of value.split(/\r?\n/)) {
-    const timestamps = [...rawLine.matchAll(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g)];
-    const text = rawLine.replace(/\[[^\]]+\]/g, "").trim();
-    if (!text) continue;
-    if (timestamps.length === 0) {
-      parsed.push({ timeMs: null, text });
-      continue;
-    }
-    for (const stamp of timestamps) {
-      const minutes = Number(stamp[1]);
-      const seconds = Number(stamp[2]);
-      const fraction = (stamp[3] || "0").padEnd(3, "0").slice(0, 3);
-      parsed.push({ timeMs: (minutes * 60 + seconds) * 1000 + Number(fraction), text });
-    }
-  }
-  return parsed.sort((a, b) => (a.timeMs ?? 0) - (b.timeMs ?? 0));
-}
-
-function normalizeLyricsMatch(value: string): string {
-  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ").trim();
-}
 
 function formatMochyTime(valueMs: number): string {
   const totalSeconds = Math.max(0, Math.floor(valueMs / 1000));
@@ -119,9 +107,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const [robloxAltAccounts, setRobloxAltAccounts] = useState<PublicRobloxAlt[]>([]);
   const [robloxAltPresence, setRobloxAltPresence] = useState<Record<number, RobloxPresence>>({});
   const [mochyPresence, setMochyPresence] = useState<PublicMochyPresence | null>(null);
-  const [mochyLyrics, setMochyLyrics] = useState<MochyLyricLine[]>([]);
-  const [mochyLyricsSynced, setMochyLyricsSynced] = useState(false);
-  const [mochyLyricsLoading, setMochyLyricsLoading] = useState(false);
+  const [sharedActivities, setSharedActivities] = useState<PublicActivity[]>([]);
   const [mochyClock, setMochyClock] = useState(Date.now());
   const [selectedAltAccount, setSelectedAltAccount] = useState<PublicRobloxAlt | null>(null);
   const [achievements, setAchievements] = useState<PublicAchievement[]>([]);
@@ -146,7 +132,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
     const loadMochyPresence = async () => {
       const { data, error: presenceError } = await client
         .from("mochy_presence")
-        .select("track_title, artist, album, playback_state, duration_ms, position_ms, artwork_url, updated_at, expires_at")
+        .select("source_app, source_package, track_title, artist, album, playback_state, duration_ms, position_ms, artwork_url, updated_at, expires_at")
         .eq("user_id", profileId)
         .gt("expires_at", new Date().toISOString())
         .maybeSingle();
@@ -166,81 +152,53 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   }, [profileId, session?.user.id]);
 
   useEffect(() => {
+    if (!profileId) {
+      setSharedActivities([]);
+      return;
+    }
+    let cancelled = false;
+    let busy = false;
+    const loadActivities = async () => {
+      if (cancelled || busy) return;
+      busy = true;
+      try {
+        const headers: Record<string, string> = {};
+        if (supabase) {
+          const { data } = await supabase.auth.getSession();
+          const token = data.session?.access_token;
+          if (token) headers.Authorization = `Bearer ${token}`;
+        }
+        const response = await fetch(`/api/presence/profile?userId=${encodeURIComponent(profileId)}`, {
+          cache: "no-store",
+          headers,
+        });
+        if (!response.ok) throw new Error("Activity is unavailable.");
+        const result = await response.json() as { activities?: PublicActivity[] };
+        if (!cancelled) {
+          // Music presence uses a richer album-art and playback-progress card; other sources use the shared activity layout.
+          setSharedActivities((result.activities || []).filter((activity) => activity.sourceKey !== "mochy"));
+        }
+      } catch {
+        if (!cancelled) setSharedActivities([]);
+      } finally {
+        busy = false;
+      }
+    };
+    void loadActivities();
+    const interval = window.setInterval(() => void loadActivities(), 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [profileId, session?.user.id]);
+
+  useEffect(() => {
     if (!mochyPresence || mochyPresence.playback_state !== "playing") return;
     const timer = window.setInterval(() => setMochyClock(Date.now()), 500);
     return () => window.clearInterval(timer);
   }, [mochyPresence?.track_title, mochyPresence?.updated_at, mochyPresence?.playback_state]);
 
-  useEffect(() => {
-    if (!mochyPresence) {
-      setMochyLyrics([]);
-      setMochyLyricsSynced(false);
-      setMochyLyricsLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    const trackTitle = mochyPresence.track_title.trim();
-    const artist = mochyPresence.artist.trim();
-    if (!trackTitle || !artist) {
-      setMochyLyrics([]);
-      setMochyLyricsSynced(false);
-      setMochyLyricsLoading(false);
-      return;
-    }
 
-    setMochyLyrics([]);
-    setMochyLyricsSynced(false);
-    setMochyLyricsLoading(true);
-    const loadLyrics = async () => {
-      try {
-        const params = new URLSearchParams({
-          track_name: trackTitle,
-          artist_name: artist,
-        });
-        if (mochyPresence.album.trim()) params.set("album_name", mochyPresence.album.trim());
-        const response = await fetch(`https://lrclib.net/api/search?${params.toString()}`, {
-          signal: controller.signal,
-          headers: { "X-User-Agent": "MIZAKI Web/1.0 (https://github.com/Kyotaah/mizaki)" },
-        });
-        if (!response.ok) throw new Error("Lyrics lookup unavailable");
-        const records = await response.json() as {
-          trackName?: string;
-          artistName?: string;
-          albumName?: string;
-          syncedLyrics?: string | null;
-          plainLyrics?: string | null;
-        }[];
-        const targetTitle = normalizeLyricsMatch(trackTitle);
-        const targetArtist = normalizeLyricsMatch(artist);
-        const matching = records.filter((record) =>
-          normalizeLyricsMatch(record.trackName || "") === targetTitle &&
-          (() => {
-            const foundArtist = normalizeLyricsMatch(record.artistName || "");
-            return foundArtist === targetArtist || foundArtist.includes(targetArtist) || targetArtist.includes(foundArtist);
-          })()
-        );
-        const targetAlbum = normalizeLyricsMatch(mochyPresence.album);
-        const record = matching.find((item) =>
-          targetAlbum && normalizeLyricsMatch(item.albumName || "") === targetAlbum
-        ) || matching[0];
-        const rawLyrics = record?.syncedLyrics || record?.plainLyrics || "";
-        const parsed = parseMochyLrc(rawLyrics);
-        if (!controller.signal.aborted) {
-          setMochyLyrics(parsed);
-          setMochyLyricsSynced(Boolean(record?.syncedLyrics && parsed.some((line) => line.timeMs !== null)));
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setMochyLyrics([]);
-          setMochyLyricsSynced(false);
-        }
-      } finally {
-        if (!controller.signal.aborted) setMochyLyricsLoading(false);
-      }
-    };
-    void loadLyrics();
-    return () => controller.abort();
-  }, [mochyPresence?.track_title, mochyPresence?.artist, mochyPresence?.album]);
 
   useEffect(() => {
     if (!profileId) return;
@@ -516,17 +474,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const mochyProgress = mochyDurationMs > 0
     ? Math.min(100, (mochyPositionMs / mochyDurationMs) * 100)
     : 0;
-  let activeMochyLyricIndex = -1;
-  if (mochyLyricsSynced) {
-    for (let index = 0; index < mochyLyrics.length; index += 1) {
-      const timeMs = mochyLyrics[index].timeMs;
-      if (timeMs !== null && timeMs <= mochyPositionMs) activeMochyLyricIndex = index;
-      else if (timeMs !== null && timeMs > mochyPositionMs) break;
-    }
-  }
-  const visibleMochyLyrics = mochyLyricsSynced
-    ? mochyLyrics.slice(Math.max(0, activeMochyLyricIndex - 1), Math.max(0, activeMochyLyricIndex - 1) + 3)
-    : mochyLyrics.slice(0, 3);
+
 
   async function messagePlayer() {
     if (!profile || !session || session.demo || session.user.id === profile.id || dmBusy) return;
@@ -599,13 +547,13 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
               {profile.roblox_user_id && <span className="chip chip-green"><BadgeCheck size={14} /> Roblox verified</span>}
             </div>
             {mochyPresence && (
-              <section className="mochy-rich-card" aria-label="Mochy Music rich presence">
+              <section className="mochy-rich-card" aria-label="Music rich presence">
                 {mochyPresence.artwork_url && (
                   <div className="mochy-rich-backdrop" style={{ backgroundImage: `url("${mochyPresence.artwork_url}")` }} />
                 )}
                 <div className="mochy-rich-content">
                   <div className="mochy-rich-topline">
-                    <span className="mochy-rich-source"><Music2 size={13} /> MOCHY MUSIC</span>
+                    <span className="mochy-rich-source"><Music2 size={13} /> {(mochyPresence.source_app || "MUSIC APP").toUpperCase()}</span>
                     <span className={mochyPresence.playback_state === "playing" ? "mochy-rich-live is-playing" : "mochy-rich-live"}>
                       <i /> {mochyPresence.playback_state === "playing" ? "LISTENING NOW" : mochyPresence.playback_state.toUpperCase()}
                     </span>
@@ -629,31 +577,53 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
                       <span>{mochyDurationMs > 0 ? formatMochyTime(mochyDurationMs) : "--:--"}</span>
                     </div>
                   </div>
-                  <div className="mochy-rich-lyrics">
-                    <div className="mochy-rich-lyrics-heading">
-                      <span>LYRICS</span>
-                      <small>{mochyLyricsSynced ? "SYNCED" : mochyLyrics.length ? "FROM LRCLIB" : "MOCHY TRACK"}</small>
-                    </div>
-                    {mochyLyricsLoading ? (
-                      <p className="mochy-rich-lyrics-empty">Finding matching lyrics…</p>
-                    ) : visibleMochyLyrics.length > 0 ? (
-                      <div className="mochy-rich-lyric-lines">
-                        {visibleMochyLyrics.map((line, index) => {
-                          const absoluteIndex = mochyLyricsSynced
-                            ? Math.max(0, activeMochyLyricIndex - 1) + index
-                            : index;
-                          return (
-                            <p key={`${absoluteIndex}-${line.text}`} className={mochyLyricsSynced && absoluteIndex === activeMochyLyricIndex ? "active" : ""}>
-                              {line.text}
-                            </p>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className="mochy-rich-lyrics-empty">Synced lyrics aren't available for this track yet.</p>
-                    )}
-                    <small className="mochy-rich-lyrics-credit">Lyrics matched through LRCLIB</small>
+                </div>
+              </section>
+            )}
+            {sharedActivities.length > 0 && (
+              <section className="activity-rich-list" aria-label="Current game and app activity">
+                <div className="activity-rich-heading">
+                  <div>
+                    <span>RICH PRESENCE</span>
+                    <h2>Currently active</h2>
                   </div>
+                  <span className="activity-rich-live"><i /> LIVE</span>
+                </div>
+                <div className="activity-rich-grid">
+                  {sharedActivities.map((activity) => {
+                    const sourceLabel = activity.sourceKey === "android-usage"
+                      ? "ANDROID ACTIVITY"
+                      : activity.sourceKey === "game-sdk"
+                        ? "CONNECTED INTEGRATION"
+                        : activity.sourceKey === "manual"
+                          ? "CUSTOM STATUS"
+                          : "ACTIVITY";
+                    const typeLabel = activity.activityType === "game" ? "GAME"
+                      : activity.activityType === "music" ? "MUSIC"
+                        : activity.activityType === "app" ? "APP" : "CUSTOM";
+                    return (
+                      <article className="activity-rich-card" key={activity.sourceKey + ":" + activity.activityKey}>
+                        <div className="activity-rich-card-top">
+                          <span className="activity-rich-type">{typeLabel}</span>
+                          <span className="activity-rich-source">{sourceLabel}</span>
+                        </div>
+                        <div className="activity-rich-card-main">
+                          <span className="activity-rich-icon" aria-hidden="true">
+                            {activity.activityType === "music" ? <Music2 size={21} /> : <Gamepad2 size={21} />}
+                          </span>
+                          <div className="activity-rich-copy">
+                            <strong>{activity.appName}</strong>
+                            {activity.details && <span>{activity.details}</span>}
+                            {activity.state && <small>{activity.state}</small>}
+                          </div>
+                        </div>
+                        <div className="activity-rich-card-foot">
+                          <span>Started {Number.isFinite(Date.parse(activity.startedAt)) ? new Date(activity.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "recently"}</span>
+                          <span>Updates live</span>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               </section>
             )}

@@ -9,6 +9,7 @@ import { handleRoblox } from "./routes/roblox.ts";
 import { handleLinkPreview } from "./routes/linkPreview.ts";
 import { handleProfile } from "./routes/profile.ts";
 import { handleMochy } from "./routes/mochy.ts";
+import { cleanupExpiredPresence, handlePresence } from "./routes/presence.ts";
 
 interface ScheduledEventLike {
   cron?: string;
@@ -56,6 +57,7 @@ async function handleApi(request: Request, env: Env, ctx: Ctx, url: URL): Promis
     (await handleRoblox(request, env, url, ctx)) ??
     (await handleAchievements(request, env, url)) ??
     (await handleProfile(request, env, url)) ??
+    (await handlePresence(request, env, url)) ??
     (await handleMochy(request, env, url));
 
   return response ?? jsonError("API endpoint not found.", 404);
@@ -70,6 +72,14 @@ export default {
       console.log("[cron] Sweep finished:", JSON.stringify(result));
     } catch (error) {
       console.error("[cron] Sweep failed:", error instanceof Error ? error.message : "Unknown error.");
+      throw error;
+    }
+
+    try {
+      await cleanupExpiredPresence(env);
+      console.log("[cron] Expired presence cleanup completed.");
+    } catch (error) {
+      console.error("[cron] Presence cleanup failed:", error instanceof Error ? error.message : "Unknown error.");
       throw error;
     }
   },

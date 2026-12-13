@@ -10,8 +10,11 @@ const USER_ID = "10000000-0000-4000-8000-000000000001";
 type Pairing = { user_id: string; code_hash: string; expires_at: string; consumed_at: string | null };
 type Device = { user_id: string; token_hash: string; device_name: string; last_seen_at: string };
 type Settings = { user_id: string; enabled: boolean; visibility: string };
+type SharedSettings = { user_id: string; enabled: boolean; visibility: string };
+type SharedActivity = { user_id: string; source_key: string; activity_key: string; activity_type: string; app_id: string; app_name: string; details: string; state: string; started_at: string; updated_at: string; expires_at: string };
 type Presence = {
   user_id: string; track_title: string; artist: string; album: string;
+  source_app?: string; source_package?: string;
   playback_state: string; duration_ms: number; position_ms: number;
   artwork_url: string | null; updated_at: string; expires_at: string;
 };
@@ -21,6 +24,8 @@ let pairings: Pairing[];
 let devices: Device[];
 let settings: Settings[];
 let presence: Presence[];
+let sharedSettings: SharedSettings[];
+let sharedActivities: SharedActivity[];
 
 function reply(data: unknown, status = 200): Response {
   return Response.json(data, { status });
@@ -48,6 +53,8 @@ beforeEach(() => {
   devices = [];
   settings = [];
   presence = [];
+  sharedSettings = [];
+  sharedActivities = [];
   originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -63,6 +70,40 @@ beforeEach(() => {
 
     const table = url.pathname.split("/").at(-1);
     const eq = (key: string) => url.searchParams.get(key)?.replace(/^eq\./, "") ?? "";
+
+    if (table === "activity_presence_settings") {
+      if (method === "GET") return reply(sharedSettings.filter((row) => row.user_id === eq("user_id")));
+      if (method === "POST") {
+        const existing = sharedSettings.find((row) => row.user_id === body.user_id);
+        if (existing) Object.assign(existing, body);
+        else sharedSettings.push(body as unknown as SharedSettings);
+        return new Response(null, { status: 201 });
+      }
+      return reply([], 405);
+    }
+
+    if (table === "activity_presence") {
+      if (method === "POST") {
+        const existing = sharedActivities.find((row) =>
+          row.user_id === body.user_id && row.source_key === body.source_key && row.activity_key === body.activity_key
+        );
+        if (existing) Object.assign(existing, body);
+        else sharedActivities.push(body as unknown as SharedActivity);
+        return new Response(null, { status: 201 });
+      }
+      if (method === "DELETE") {
+        const userId = eq("user_id");
+        const sourceKey = eq("source_key");
+        const activityKey = eq("activity_key");
+        sharedActivities = sharedActivities.filter((row) =>
+          row.user_id !== userId ||
+          (sourceKey && row.source_key !== sourceKey) ||
+          (activityKey && row.activity_key !== activityKey)
+        );
+        return new Response(null, { status: 204 });
+      }
+      return reply([], 405);
+    }
 
     if (table === "mochy_presence_settings") {
       if (method === "GET") return reply(settings.filter((row) => row.user_id === eq("user_id")));
@@ -188,6 +229,7 @@ describe("Mochy Rich Presence pairing and publishing", () => {
   });
 
   it("publishes only after the account opts in and clears when sharing is disabled", async () => {
+    sharedSettings.push({ user_id: USER_ID, enabled: true, visibility: "friends" });
     const pairingResponse = await call("/api/mochy/pairing", "POST", {});
     const { code } = await pairingResponse.json() as { code: string };
     const exchange = await worker.fetch(new Request("https://mizaki.test/api/mochy/exchange", {
@@ -221,6 +263,9 @@ describe("Mochy Rich Presence pairing and publishing", () => {
     assert.equal(published.status, 200);
     assert.equal(presence[0].track_title, "Test song");
     assert.equal(presence[0].playback_state, "playing");
+    assert.equal(sharedActivities.length, 1);
+    assert.equal(sharedActivities[0].source_key, "mochy");
+    assert.equal(sharedActivities[0].app_name, "Mochy Music");
     assert.ok(new Date(presence[0].expires_at).getTime() > Date.now());
 
     const diagnostic = await call("/api/mochy/settings");
@@ -235,6 +280,32 @@ describe("Mochy Rich Presence pairing and publishing", () => {
     const disabled = await call("/api/mochy/settings", "PUT", { enabled: false, visibility: "nobody" });
     assert.equal(disabled.status, 200);
     assert.equal(presence.length, 0);
+    assert.equal(sharedActivities.length, 0);
+  });
+
+  it("accepts signed-in Android media-session updates without a pairing code", async () => {
+    sharedSettings.push({ user_id: USER_ID, enabled: true, visibility: "friends" });
+    const response = await call("/api/mochy/native", "PUT", {
+      sourceApp: "YouTube Music",
+      sourcePackage: "com.google.android.apps.youtube.music",
+      title: "Sample track",
+      artist: "Sample artist",
+      album: "Sample album",
+      playbackState: "playing",
+      durationMs: 210000,
+      positionMs: 42000,
+      artworkUrl: "https://cdn.example.test/cover.jpg",
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    const result = await response.json() as { accepted: boolean; expiresAt: string };
+    assert.equal(result.accepted, true);
+    assert.ok(new Date(result.expiresAt).getTime() > Date.now());
+    assert.equal(devices.length, 0);
+    assert.equal(pairings.length, 0);
+    assert.equal(presence[0].source_app, "YouTube Music");
+    assert.equal(presence[0].source_package, "com.google.android.apps.youtube.music");
+    assert.equal(presence[0].track_title, "Sample track");
+    assert.equal(sharedActivities[0].app_name, "YouTube Music");
   });
 
   it("rejects invalid visibility and revokes the linked companion", async () => {

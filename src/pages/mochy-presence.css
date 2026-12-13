@@ -412,3 +412,139 @@
     transition: none;
   }
 }
+
+
+/* Shared Phase 2.5 game/app activity cards */
+.activity-rich-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.activity-rich-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.activity-rich-heading > div {
+  display: grid;
+  gap: 4px;
+}
+.activity-rich-heading > div > span {
+  color: var(--muted, #aeb3c5);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .15em;
+}
+.activity-rich-heading h2 {
+  margin: 0;
+  color: var(--text, #fff);
+  font-size: 17px;
+  font-weight: 800;
+}
+.activity-rich-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted, #aeb3c5);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+.activity-rich-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5be0aa;
+  box-shadow: 0 0 0 4px rgba(91, 224, 170, .12), 0 0 13px rgba(91, 224, 170, .5);
+}
+.activity-rich-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+}
+.activity-rich-card {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  padding: 15px;
+  border: 1px solid var(--line, rgba(255,255,255,.1));
+  border-radius: 17px;
+  background:
+    radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--accent, #b8a2ff) 17%, transparent), transparent 62%),
+    color-mix(in srgb, var(--panel, #1c1a25) 92%, transparent);
+  box-shadow: 0 12px 32px rgba(0,0,0,.12);
+  backdrop-filter: blur(18px);
+}
+.activity-rich-card-top,
+.activity-rich-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.activity-rich-type,
+.activity-rich-source {
+  overflow: hidden;
+  color: var(--muted, #aeb3c5);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .09em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-rich-type {
+  color: var(--accent, #b8a2ff);
+}
+.activity-rich-card-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.activity-rich-icon {
+  display: grid;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent, #b8a2ff) 34%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent, #b8a2ff) 14%, transparent);
+  color: var(--accent, #b8a2ff);
+}
+.activity-rich-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.activity-rich-copy strong,
+.activity-rich-copy span,
+.activity-rich-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.activity-rich-copy strong {
+  color: var(--text, #fff);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.activity-rich-copy span {
+  color: var(--text, #fff);
+  font-size: 12px;
+}
+.activity-rich-copy small {
+  color: var(--muted, #aeb3c5);
+  font-size: 11px;
+}
+.activity-rich-card-foot {
+  border-top: 1px solid var(--line, rgba(255,255,255,.08));
+  padding-top: 10px;
+  color: var(--muted, #aeb3c5);
+  font-size: 10px;
+}
+@media (max-width: 430px) {
+  .activity-rich-card { padding: 13px; }
+  .activity-rich-grid { grid-template-columns: 1fr; }
+}

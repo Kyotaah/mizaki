@@ -80,6 +80,7 @@ import com.mizaki.app.ui.home.ProfileScreen
 import com.mizaki.app.ui.deco.LocalDecorations
 import com.mizaki.app.ui.deco.rememberDecorationPack
 import com.mizaki.app.ui.settings.SettingsScreen
+import com.mizaki.app.presence.ActivityMonitorService
 import com.mizaki.app.ui.theme.EaseIos
 import com.mizaki.app.ui.theme.LocalReducedMotion
 import com.mizaki.app.ui.theme.Miz
@@ -158,6 +159,7 @@ private fun NavHostController.goTab(route: String) {
 private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
+    val appContext = LocalContext.current
     val c = Miz.colors
     val reduced = LocalReducedMotion.current
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
@@ -234,7 +236,7 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
                                 )
                             }
                             composable(Route.FRIENDS) { FriendsScreen(friendsVm) }
-                            composable(Route.PROFILE) { ProfileScreen(homeVm, onEdit = { nav.navigate(Route.EDIT_PROFILE) { launchSingleTop = true } }) }
+                            composable(Route.PROFILE) { ProfileScreen(homeVm, state.session, container.presenceApi, onEdit = { nav.navigate(Route.EDIT_PROFILE) { launchSingleTop = true } }) }
                             composable(Route.EDIT_PROFILE) {
                                 val profile = (homeVm.state.value as? ProfileUi.Ready)?.profile
                                 if (profile == null) {
@@ -250,7 +252,7 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
                             composable(Route.NOTIFICATIONS) { NotificationsScreen(inboxVm, onBack = { nav.popBackStack() }) }
                             composable(Route.ACHIEVEMENTS) { AchievementsScreen(achievementsVm) }
                             composable(Route.SETTINGS) {
-                                SettingsScreen(state.session, container.prefs, container.updates, onSignOut = { scope.launch { container.auth.signOut() } })
+                                SettingsScreen(state.session, container.prefs, container.updates, container.presenceApi, onSignOut = { ActivityMonitorService.stop(appContext); scope.launch { container.auth.signOut() } })
                             }
                         }
                     }
