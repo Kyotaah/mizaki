@@ -161,3 +161,17 @@ Gates 1–7: not started. No native feature has any test status.
 Implemented, not yet device-tested: Compose theme from web tokens, nav shell, sign in/up/resend, Keystore session, refresh, profile read, settings, CI workflow.
 Unit-tested (JVM, run locally, 23 tests pass): Validators, Backoff, Session, AuthErrorMapper, AuthApi (fake transport), AuthRepository (refresh, offline, rejected token, sign-out). Android-only code (Compose, Keystore store, OkHttp transport) compiles only in CI.
 Emulator-tested: no. Physical-device-tested: no. Installable APK: pending CI run.
+
+### Gate 1.5 — Design refinement: implemented, compiled and unit-tested in CI, NOT device-verified (2026-12-13)
+Request: make the Android app and the website feel like one MIZAKI product (colors, type, gradients, glass, profile, achievements, avatar decorations, themes, responsive layouts).
+Evidence:
+- CI `MIZAKI Native Android` on commit `c563a45`: compile, 106 JVM unit tests, debug APK all green. Artifact `mizaki-native-debug` (about 10.9 MB) and `mizaki-native-test-reports`.
+- Parity is enforced by tests that read the website's own files (`src/styles/tokens.css`, `src/lib/profile.ts`, `src/lib/rozaki.ts`, `src/components/Glyph.tsx`, `src/styles/decorations.css`) and compare them with the Kotlin: 4 themes x all color tokens, 5 accents, radii and durations, layout breakpoints, rarity colors, achievement glyph paths, profile appearance defaults, the decoration list and the animation keyframes. Not covered by a test: a redrawn existing decoration (same id) is only picked up when the generator is re-run. Changing one token on one side fails the build (checked by mutating the dark background by one value: 2 tests failed).
+- Decoration artwork is not redrawn by hand. `tools/gen-decorations.mjs` renders the web's React art to SVG and parses its CSS keyframes into `assets/decorations/decorations.json` (93 decorations). A pure Kotlin engine (SVG parser, paint, transforms, CSS-style animation timing) is unit-tested; the Compose renderer draws it.
+- Tests that failed on the way and why: CI found a real bug (`List.removeLast` resolves to a Java 21 method under compileSdk 35 and would crash on Android before 15). Fixed, with `NewerJavaApiGuardTest` so it cannot return.
+Not verified, said plainly:
+- No emulator or physical device was available. Nobody has looked at the Android screens next to the web. "Unmistakably the same product" is **not** proven. It needs you to install the CI APK and compare.
+- Glass blur (real backdrop blur) uses `RenderEffect`, API 31 and up. Below that, and when "Glass effects" is off, the app draws a translucent fallback. Unseen on a device.
+- Decoration glow uses a blur mask, API 28 and up. Below that, glowing nodes are skipped.
+- Live sign-in with the new `sb_publishable_` key was never run. The repo secret `MIZAKI_SUPABASE_ANON_KEY` could not be confirmed from here.
+Status: Implemented, Unit-tested (JVM), CI-compiled. Emulator-tested: no. Physical-device-tested: no.

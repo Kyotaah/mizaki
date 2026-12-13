@@ -17,3 +17,10 @@ Approved: #49 and #50 merged first; applicationId `com.mizaki.app`; additive mig
 - **ADR-009 Phase 1 scope:** no Hilt and no Room yet. Manual wiring (`AppContainer`). Room arrives with chat in Phase 3, Hilt only if the graph grows.
 - **ADR-010 App ID clash:** PR #51 (WebView, `android/mizaki-app`) also uses `com.mizaki.app`. Two APKs with one id cannot coexist. The native app is the intended successor, so #51 should be closed (user decision) before both are installed on one phone.
 - **ADR-011 Email verification:** keep the web `/auth/verify` redirect (already allow-listed). No deep link yet.
+
+## Phase 1.5 (design refinement, 2026-12-13)
+- **ADR-012 Design parity is generated and tested, not hand-copied.** Colors, radii, durations, glyphs and decoration art are read from the website's own files by tests (and, for glyphs and decorations, by generators checked into `tools/`). Reason: two hand-maintained copies drift. Cost: the tests need the website sources above the module, so Android unit tests are run from the repo.
+- **ADR-013 Hand-rolled backdrop blur.** Compose has no backdrop blur. The shell records the wallpaper and page into one `GraphicsLayer`, and each glass surface draws a blurred copy of it behind itself (`RenderEffect`, API 31+). Chosen over a third-party blur library (new dependency, same API floor). Fallback is a translucent fill.
+- **ADR-014 Decorations come from the web art.** The web draws 93 decorations as SVG plus CSS keyframes. Redrawing them by hand would drift. A generator exports them to JSON, and a small native SVG and animation engine draws them in Compose. Chosen over `Lottie` or `AndroidSVG` (no CSS animation, new dependencies). Limits are in `KNOWN_LIMITATIONS.md`.
+- **ADR-015 Newer-Java guard.** compileSdk 35 exposes Java 21 list methods that crash on JDK 17 and Android before 15. A unit test scans `app/src/main` and fails the build on them.
+

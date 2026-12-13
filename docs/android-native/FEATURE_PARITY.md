@@ -2,14 +2,14 @@
 
 Phase 0 audit. Source of truth: `main` at a186ef6 (includes PR #48). PRs #49, #50, #51 are open and NOT in main.
 Status labels: Implemented / Unit-tested / Integration-tested / Emulator-tested / Physical-device-tested / Blocked.
-Every native item is currently **not started** (this is a planning document). "Backend" = what exists on main today.
+Status below is as of Phase 1.5 (2026-12-13): rows marked "Phase 1/1.5" are implemented, JVM-unit-tested where logic exists, and CI-compiled. **None is emulator- or device-tested.** Every other row is not started. "Backend" = what exists on main today.
 
 | Area | Web today (main) | Backend support on main | Native plan | Gap / blocker |
 |---|---|---|---|---|
 | Sign in / sign up | Email + password, username check, email verification via `/auth/verify` | Supabase Auth | Phase 1 | Verification link opens a web URL. Needs an App Link or an in-app "I verified" check. Needs decision. |
 | Password reset | Not found in web code | Supabase Auth supports it | Phase 1 (optional) | Web has no flow to mirror. |
 | Session security | supabase-js localStorage | JWT + refresh | Keystore-encrypted session | Do not copy web storage model. |
-| Profile (view/edit) | display name, bio, accent, appearance jsonb | `profiles` (clients may write a few columns only) | Phase 2 | None |
+| Profile (view/edit) | display name, bio, accent, appearance jsonb | `profiles` (clients may write a few columns only) | Phase 1/1.5 view (card, appearance, accent, banner, avatar + decoration); edit in Phase 2 | None |
 | Avatar / banner | Upload to Worker, goes to admin review, shows only after approval | `POST /api/profile/media` (202 pending) | Phase 2 | User cannot see own review status (no client select on `profile_media_reviews`). |
 | Username change | Worker + password re-check | `POST /api/profile/username` | Phase 2 | None |
 | Email / password change | `auth.updateUser` after password re-verify; 30-day email cooldown | Supabase + trigger | Phase 6 | None |
@@ -29,12 +29,12 @@ Every native item is currently **not started** (this is a planning document). "B
 | View-once media | Absent | Absent | Phase 4 (only if approved) | Needs server-side design. Screenshots cannot be fully prevented. |
 | Voice channels | "Voice & video" settings section only | None | Phase 3 | **Blocked**: no RTC. Show a labelled unavailable state. |
 | Link previews | Worker | `GET /api/link-preview` | Phase 3 | None |
-| Rozaki economy | Wallet, daily claim, shop, equip | RPCs `get_wallet`, `claim_daily`, `buy_decoration`, `equip_decoration` | Phase 6 | Decoration art exists only as web SVG/CSS (`src/components/decorations/*`, 42 catalog entries on main). Native must redraw it. |
-| Achievements | Catalog, earned, rarities | tables + `POST /api/achievements/check` | Phase 6 | None |
+| Rozaki economy | Wallet, daily claim, shop, equip | RPCs `get_wallet`, `claim_daily`, `buy_decoration`, `equip_decoration` | Phase 1.5 shows equipped decoration art; wallet, shop, equip in Phase 6 | Decoration art exists only as web SVG/CSS (`src/components/decorations/*`, 42 catalog entries on main). Native must redraw it. |
+| Achievements | Catalog, earned, rarities | tables + `POST /api/achievements/check` | Phase 1.5 read-only list (search, rarity filter, summary, responsive grid); award check in Phase 6 | None |
 | Roblox link | Code in profile description, 5 min | `/api/roblox/verification/*` | Phase 6 | None |
 | Roblox showcase / badges / alts | Read + refresh | tables + `/api/roblox/*` | Phase 6 | `badges/scan` needs `ROBLOX_API_KEY` (503 otherwise). |
 | Mochy presence | Settings + pairing code for the companion app | `/api/mochy/*` | Phase 5 | One device per account (`user_id` is PK). 90 s presence lifetime. |
 | Admin | Achievements, awards, media review | `/api/admin/*`, `achievement_admins` | Later | Out of scope unless requested. |
-| Settings | 13 sections, all prefs in localStorage | None server-side | Phase 6 | Preferences do not sync across devices. Native keeps them local too, or we add a table (decision). |
+| Settings | 13 sections, all prefs in localStorage | None server-side | Phase 1/1.5 theme, accent, glass, reduce motion (device-local); rest in Phase 6 | Preferences do not sync across devices. Native keeps them local too, or we add a table (decision). |
 | Account deletion | Absent | Absent | Not planned | Play-store style requirement may apply if distributed; sideload only for now. |
 | Updates | n/a | No update-metadata endpoint | Phase 7 | Needs a release feed (GitHub Releases can serve it). |
