@@ -81,7 +81,7 @@ class ProfileApi(private val rest: RestClient) {
         return url
     }
 
-    /** Clearing a picture is allowed directly: only publishing a new one needs review. */
+    /** Clearing a picture is allowed directly; new pictures are published by the Worker after validation. */
     fun removeMedia(session: Session, kind: MediaKind): Profile {
         val column = if (kind == MediaKind.Avatar) "avatar_url" else "banner_url"
         return patch(session, buildJsonObject { put(column, JsonNull) })
