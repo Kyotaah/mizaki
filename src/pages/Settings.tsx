@@ -55,6 +55,21 @@ type MochySettings = { enabled: boolean; visibility: MochyVisibility; connected:
 type MochyPresenceDiagnostic = { trackTitle: string; artist: string; album: string; playbackState: string; updatedAt: string | null; expiresAt: string | null };
 type MochyApiResult = { error?: string; enabled?: boolean; visibility?: MochyVisibility; connected?: boolean; deviceName?: string | null; lastSeenAt?: string | null; presence?: MochyPresenceDiagnostic | null; code?: string; expiresAt?: string };
 
+type PresenceDevice = { id: string; sourceKey: string; deviceName: string; lastSeenAt: string };
+type PresenceSettingsState = { enabled: boolean; visibility: MochyVisibility; devices: PresenceDevice[] };
+type PresenceApiResult = {
+  error?: string;
+  enabled?: boolean;
+  visibility?: MochyVisibility;
+  devices?: PresenceDevice[];
+  code?: string;
+  expiresAt?: string;
+  accepted?: boolean;
+  reason?: string;
+  success?: boolean;
+};
+
+
 type PendingMediaReview = {
   id: string;
   user_id: string;
@@ -185,6 +200,15 @@ export function Settings({ session }: { session: AppSession }) {
   const [mochyNotice, setMochyNotice] = useState("");
   const [mochyBusy, setMochyBusy] = useState(false);
   const [mochyPresenceDiagnostic, setMochyPresenceDiagnostic] = useState<MochyPresenceDiagnostic | null>(null);
+  const [presenceSettings, setPresenceSettings] = useState<PresenceSettingsState>({ enabled: false, visibility: "friends", devices: [] });
+  const [presencePairingCode, setPresencePairingCode] = useState("");
+  const [presencePairingExpiresAt, setPresencePairingExpiresAt] = useState<string | null>(null);
+  const [presenceError, setPresenceError] = useState("");
+  const [presenceNotice, setPresenceNotice] = useState("");
+  const [presenceBusy, setPresenceBusy] = useState(false);
+  const [presenceCustomTitle, setPresenceCustomTitle] = useState("");
+  const [presenceCustomDetails, setPresenceCustomDetails] = useState("");
+
 
   useEffect(() => {
     if (session.demo || !supabase) {
@@ -246,6 +270,49 @@ export function Settings({ session }: { session: AppSession }) {
       window.clearInterval(timer);
     };
   }, [selected, session.demo, session.user.id]);
+
+  useEffect(() => {
+    const client = supabase;
+    if (selected !== "connections" || session.demo || !client) return;
+    let alive = true;
+    let busy = false;
+    const loadPresenceStatus = async () => {
+      if (!alive || busy) return;
+      if (presencePairingExpiresAt && Date.now() >= new Date(presencePairingExpiresAt).getTime()) {
+        setPresencePairingCode("");
+        setPresencePairingExpiresAt(null);
+        setPresenceNotice("The game integration pairing code expired. Generate a new one to connect.");
+      }
+      busy = true;
+      try {
+        const { data } = await client.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) throw new Error("Your session expired. Sign in again.");
+        const response = await fetch("/api/presence/settings", {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const result = await response.json() as PresenceApiResult;
+        if (!response.ok) throw new Error(result.error || "Could not load Rich Presence settings.");
+        if (!alive) return;
+        setPresenceSettings({
+          enabled: Boolean(result.enabled),
+          visibility: result.visibility || "friends",
+          devices: result.devices || [],
+        });
+      } catch (error) {
+        if (alive) setPresenceError(error instanceof Error ? error.message : "Could not load Rich Presence settings.");
+      } finally {
+        busy = false;
+      }
+    };
+    void loadPresenceStatus();
+    const timer = window.setInterval(() => void loadPresenceStatus(), presencePairingCode ? 4_000 : 20_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [selected, session.demo, session.user.id, presencePairingCode, presencePairingExpiresAt]);
 
   useEffect(() => {
     const client = supabase;
@@ -311,6 +378,122 @@ export function Settings({ session }: { session: AppSession }) {
     const result = await response.json() as MochyApiResult;
     if (!response.ok) throw new Error(result.error || "The Mochy request could not be completed.");
     return result;
+  }
+
+  async function callPresenceApi(path: string, method: "GET" | "POST" | "PUT" | "DELETE", body?: unknown): Promise<PresenceApiResult> {
+    if (!supabase) throw new Error("MIZAKI authentication is unavailable.");
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Your session expired. Sign in again.");
+    const response = await fetch(path, {
+      method,
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const result = await response.json() as PresenceApiResult;
+    if (!response.ok) throw new Error(result.error || "The Rich Presence request could not be completed.");
+    return result;
+  }
+
+  async function savePresenceSettings(next: PresenceSettingsState) {
+    if (presenceBusy) return;
+    setPresenceBusy(true);
+    setPresenceError("");
+    setPresenceNotice("");
+    try {
+      const result = await callPresenceApi("/api/presence/settings", "PUT", {
+        enabled: next.enabled,
+        visibility: next.visibility,
+      });
+      setPresenceSettings((current) => ({ ...current, enabled: Boolean(result.enabled), visibility: result.visibility || next.visibility }));
+      if (!next.enabled) {
+        setMochySettings((current) => ({ ...current, enabled: false }));
+        setMochyPresenceDiagnostic(null);
+      }
+      setPresenceNotice(next.enabled ? "MIZAKI activity sharing is enabled." : "Activity sharing is off. Current activity has been cleared.");
+    } catch (error) {
+      setPresenceError(error instanceof Error ? error.message : "Could not save Rich Presence settings.");
+    } finally {
+      setPresenceBusy(false);
+    }
+  }
+
+  async function createPresencePairingCode() {
+    if (presenceBusy) return;
+    setPresenceBusy(true);
+    setPresenceError("");
+    setPresenceNotice("");
+    try {
+      const result = await callPresenceApi("/api/presence/pairing", "POST", { sourceKey: "game-sdk" });
+      setPresencePairingCode(result.code || "");
+      setPresencePairingExpiresAt(result.expiresAt || null);
+      setPresenceNotice("One-time code created. Enter it in your supported game integration.");
+    } catch (error) {
+      setPresenceError(error instanceof Error ? error.message : "Could not create a game integration code.");
+    } finally {
+      setPresenceBusy(false);
+    }
+  }
+
+  async function publishPresenceStatus() {
+    if (presenceBusy) return;
+    if (!presenceCustomTitle.trim()) {
+      setPresenceError("Enter a custom activity first.");
+      return;
+    }
+    setPresenceBusy(true);
+    setPresenceError("");
+    setPresenceNotice("");
+    try {
+      const result = await callPresenceApi("/api/presence/activity", "PUT", {
+        sourceKey: "manual",
+        activityKey: "status",
+        activityType: "custom",
+        appId: "",
+        appName: "Custom status",
+        details: presenceCustomTitle.trim(),
+        state: presenceCustomDetails.trim(),
+        startedAt: new Date().toISOString(),
+      });
+      if (result.accepted === false) throw new Error("Turn on MIZAKI activity sharing first.");
+      setPresenceNotice("Custom activity published.");
+    } catch (error) {
+      setPresenceError(error instanceof Error ? error.message : "Could not publish custom activity.");
+    } finally {
+      setPresenceBusy(false);
+    }
+  }
+
+  async function clearPresenceStatus() {
+    if (presenceBusy) return;
+    setPresenceBusy(true);
+    setPresenceError("");
+    setPresenceNotice("");
+    try {
+      await callPresenceApi("/api/presence/activity?sourceKey=manual&activityKey=status", "DELETE");
+      setPresenceNotice("Custom activity cleared.");
+    } catch (error) {
+      setPresenceError(error instanceof Error ? error.message : "Could not clear custom activity.");
+    } finally {
+      setPresenceBusy(false);
+    }
+  }
+
+  async function revokePresenceDevice(device: PresenceDevice) {
+    if (presenceBusy) return;
+    setPresenceBusy(true);
+    setPresenceError("");
+    setPresenceNotice("");
+    try {
+      await callPresenceApi(`/api/presence/devices?id=${encodeURIComponent(device.id)}`, "DELETE");
+      setPresenceSettings((current) => ({ ...current, devices: current.devices.filter((item) => item.id !== device.id) }));
+      setPresenceNotice(`${device.deviceName} has been disconnected.`);
+    } catch (error) {
+      setPresenceError(error instanceof Error ? error.message : "Could not revoke the integration.");
+    } finally {
+      setPresenceBusy(false);
+    }
   }
 
   async function createMochyPairingCode() {
@@ -687,6 +870,88 @@ export function Settings({ session }: { session: AppSession }) {
               <div className="empty"><b>Sign in to connect Mochy Music</b><p>Rich Presence is linked to your MIZAKI account.</p></div>
             ) : (
               <>
+                {presenceError && <div className="banner banner-error" role="alert">{presenceError}</div>}
+                {presenceNotice && <div className="banner" role="status">{presenceNotice}</div>}
+                <SettingGroup>
+                  <div className="settings-row">
+                    <div className="settings-row-copy">
+                      <b>MIZAKI Rich Presence</b>
+                      <small>One privacy control for supported games, apps, Mochy Music and custom activity across MIZAKI.</small>
+                    </div>
+                    <span className={presenceSettings.enabled ? "chip chip-green" : "chip"}>{presenceSettings.enabled ? "Sharing on" : "Sharing off"}</span>
+                  </div>
+                  <SettingSwitch
+                    label="Share activity"
+                    detail="Sharing is off by default. Turn it off to clear all current app, game, music and custom activity."
+                    checked={presenceSettings.enabled}
+                    onChange={(enabled) => void savePresenceSettings({ ...presenceSettings, enabled })}
+                  />
+                  <div className="settings-row mochy-visibility-row">
+                    <div className="settings-row-copy"><b>Who can see your activity?</b><small>Applies to all activity cards, including the legacy Mochy music card.</small></div>
+                  </div>
+                  <div className="mochy-visibility-options" role="group" aria-label="Activity presence visibility">
+                    {(["everyone", "friends", "nobody"] as MochyVisibility[]).map((visibility) => (
+                      <button key={visibility} type="button"
+                        className={presenceSettings.visibility === visibility ? "mochy-visibility-option active" : "mochy-visibility-option"}
+                        aria-pressed={presenceSettings.visibility === visibility}
+                        disabled={presenceBusy}
+                        onClick={() => void savePresenceSettings({ ...presenceSettings, visibility })}>
+                        {visibility === "everyone" ? "Everyone" : visibility === "friends" ? "Friends" : "Nobody"}
+                      </button>
+                    ))}
+                  </div>
+                </SettingGroup>
+                <SettingGroup>
+                  <div className="settings-row">
+                    <div className="settings-row-copy">
+                      <b>Connect a supported game or app</b>
+                      <small>Generate a one-time pairing code for a game integration. Your MIZAKI password and browser session are never shared.</small>
+                    </div>
+                    <button type="button" className="btn btn-tinted btn-sm" disabled={presenceBusy || !presenceSettings.enabled}
+                      onClick={() => void createPresencePairingCode()}>
+                      {presenceBusy ? "Please wait…" : "Generate code"}
+                    </button>
+                  </div>
+                  {presencePairingCode && (
+                    <div className="mochy-pairing-code">
+                      <span>GAME / APP PAIRING CODE</span>
+                      <strong>{presencePairingCode}</strong>
+                      <small>{presencePairingExpiresAt ? `Expires ${new Date(presencePairingExpiresAt).toLocaleTimeString()}` : "Expires in 5 minutes"} · Use once in the supported integration.</small>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => {
+                        const clipboard = navigator.clipboard;
+                        if (!clipboard) { setPresenceError("Clipboard is unavailable. Select and copy the code instead."); return; }
+                        void clipboard.writeText(presencePairingCode)
+                          .then(() => setPresenceNotice("Game integration code copied."))
+                          .catch(() => setPresenceError("Clipboard is unavailable. Select and copy the code instead."));
+                      }}>Copy code</button>
+                    </div>
+                  )}
+                  {presenceSettings.devices.length > 0 ? presenceSettings.devices.map((device) => (
+                    <div className="settings-row" key={device.id}>
+                      <div className="settings-row-copy"><b>{device.deviceName}</b><small>Game integration · Last contact {new Date(device.lastSeenAt).toLocaleString()}</small></div>
+                      <button type="button" className="btn btn-danger btn-sm" disabled={presenceBusy}
+                        onClick={() => void revokePresenceDevice(device)}>Revoke</button>
+                    </div>
+                  )) : <p className="settings-helper">No game integrations are linked yet.</p>}
+                </SettingGroup>
+                <SettingGroup>
+                  <div className="settings-row">
+                    <div className="settings-row-copy"><b>Custom activity</b><small>Set a manual status when an app does not provide an integration.</small></div>
+                    <span className="chip">Manual</span>
+                  </div>
+                  <label className="field-label" htmlFor="presence-custom-title">Activity</label>
+                  <input id="presence-custom-title" className="text-input" maxLength={180} value={presenceCustomTitle}
+                    onChange={(event) => setPresenceCustomTitle(event.target.value)} placeholder="For example, Playing with friends" />
+                  <label className="field-label" htmlFor="presence-custom-details">Details</label>
+                  <input id="presence-custom-details" className="text-input" maxLength={120} value={presenceCustomDetails}
+                    onChange={(event) => setPresenceCustomDetails(event.target.value)} placeholder="Optional details" />
+                  <div className="settings-row">
+                    <button type="button" className="btn btn-primary btn-sm" disabled={presenceBusy || !presenceSettings.enabled}
+                      onClick={() => void publishPresenceStatus()}>Set activity</button>
+                    <button type="button" className="btn btn-tinted btn-sm" disabled={presenceBusy}
+                      onClick={() => void clearPresenceStatus()}>Clear</button>
+                  </div>
+                </SettingGroup>
                 {mochyError && <div className="banner banner-error" role="alert">{mochyError}</div>}
                 {mochyNotice && <div className="banner" role="status">{mochyNotice}</div>}
                 <SettingGroup>
