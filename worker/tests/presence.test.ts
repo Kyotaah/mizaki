@@ -17,11 +17,13 @@ type Activity = {
   started_at: string; updated_at: string; expires_at: string;
 };
 type Friendship = { requester_id: string; addressee_id: string; status: string };
+type Pairing = { user_id: string; source_key: string; code_hash: string; expires_at: string; consumed_at: string | null };
+type SourceDevice = { id: string; user_id: string; source_key: string; token_hash: string; device_name: string; last_seen_at: string };
 
 let originalFetch: typeof fetch;
 let settings: Settings[];
 let activities: Activity[];
-let friendships: Friendship[];
+let friendships: Friendship[];\nlet pairings: Pairing[];\nlet sourceDevices: SourceDevice[];
 
 function reply(data: unknown, status = 200): Response {
   return Response.json(data, { status });
@@ -64,7 +66,7 @@ beforeEach(() => {
   resetRateLimits();
   settings = [];
   activities = [];
-  friendships = [];
+  friendships = [];\n  pairings = [];\n  sourceDevices = [];
   originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -81,6 +83,55 @@ beforeEach(() => {
 
     const table = url.pathname.split("/").at(-1);
     const eq = (key: string) => url.searchParams.get(key)?.replace(/^eq\./, "") ?? "";
+
+
+    if (table === "activity_source_pairings") {
+      if (method === "DELETE") {
+        const userId = eq("user_id");
+        const onlyUnconsumed = url.searchParams.get("consumed_at") === "is.null";
+        pairings = pairings.filter((row) => row.user_id !== userId || (onlyUnconsumed && row.consumed_at !== null));
+        return new Response(null, { status: 204 });
+      }
+      if (method === "POST") {
+        pairings.push({ ...(body as unknown as Pairing), consumed_at: null });
+        return new Response(null, { status: 201 });
+      }
+      if (method === "PATCH") {
+        const row = pairings.find((item) => item.code_hash === eq("code_hash") &&
+          item.consumed_at === null && new Date(item.expires_at).getTime() > Date.now());
+        if (!row) return reply([]);
+        row.consumed_at = String(body.consumed_at);
+        return reply([{ user_id: row.user_id, source_key: row.source_key }]);
+      }
+    }
+
+    if (table === "activity_source_devices") {
+      if (method === "POST") {
+        const device = {
+          id: "40000000-0000-4000-8000-000000000004",
+          ...(body as unknown as Omit<SourceDevice, "id">),
+        };
+        sourceDevices.push(device);
+        return new Response(null, { status: 201 });
+      }
+      if (method === "GET") {
+        const rows = sourceDevices.filter((row) =>
+          url.searchParams.has("user_id") ? row.user_id === eq("user_id") : row.token_hash === eq("token_hash")
+        );
+        return reply(rows);
+      }
+      if (method === "PATCH") {
+        const row = sourceDevices.find((item) => item.token_hash === eq("token_hash"));
+        if (row) Object.assign(row, body);
+        return new Response(null, { status: 204 });
+      }
+      if (method === "DELETE") {
+        const id = eq("id");
+        const userId = eq("user_id");
+        sourceDevices = sourceDevices.filter((row) => (id && row.id !== id) || (userId && row.user_id !== userId));
+        return new Response(null, { status: 204 });
+      }
+    }
 
     if (table === "activity_presence_settings") {
       if (method === "GET") return reply(settings.filter((row) => row.user_id === eq("user_id")));
@@ -148,7 +199,7 @@ describe("Phase 2.5 shared activity presence", () => {
   it("keeps sharing off and Friends visibility as the safe default", async () => {
     const response = await call("/api/presence/settings");
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { enabled: false, visibility: "friends" });
+    assert.deepEqual(await response.json(), { enabled: false, visibility: "friends", devices: [] });
   });
 
   it("rejects activity writes until the member opts in", async () => {
@@ -239,6 +290,78 @@ describe("Phase 2.5 shared activity presence", () => {
     assert.equal(deleted.status, 200);
     assert.equal(activities.length, 1);
     assert.equal(activities[0].activity_key, "two");
+  });
+
+
+  it("pairs a game integration with a one-time code and a revocable hashed credential", async () => {
+    const created = await call("/api/presence/pairing", "POST", { sourceKey: "game-sdk" });
+    assert.equal(created.status, 200);
+    const pairing = await created.json() as { code: string; expiresAt: string };
+    assert.match(pairing.code, /^[A-HJ-NP-Z2-9]{12}$/);
+    assert.ok(new Date(pairing.expiresAt).getTime() > Date.now());
+    assert.equal(pairings[0].code_hash.includes(pairing.code), false);
+
+    const exchanged = await publicCall("/api/presence/exchange");
+    assert.equal(exchanged.status, 404); // GET is not accepted by the exchange route.
+    const exchange = await worker.fetch(new Request("https://mizaki.test/api/presence/exchange", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: pairing.code, deviceName: "Game connector" }),
+    }), {
+      ASSETS: { fetch: async () => new Response("asset") },
+      SUPABASE_URL,
+      SUPABASE_SECRET_KEY: "service-secret",
+    }, ctx);
+    assert.equal(exchange.status, 200);
+    const credentials = await exchange.json() as { accessToken: string; sourceKey: string };
+    assert.equal(credentials.sourceKey, "game-sdk");
+    assert.ok(credentials.accessToken.length >= 40);
+    assert.equal(sourceDevices.length, 1);
+    assert.notEqual(sourceDevices[0].token_hash, credentials.accessToken);
+
+    await call("/api/presence/settings", "PUT", { enabled: true, visibility: "everyone" });
+    const published = await call("/api/presence/activity", "PUT", {
+      sourceKey: "game-sdk",
+      activityKey: "experience",
+      activityType: "game",
+      appId: "com.example.game",
+      appName: "Example Game",
+      details: "In a match",
+      state: "Playing",
+    }, credentials.accessToken);
+    assert.equal(published.status, 200);
+    assert.equal(activities.length, 1);
+
+    const invalidSource = await call("/api/presence/activity", "PUT", {
+      sourceKey: "android-usage",
+      activityKey: "foreground",
+      activityType: "app",
+      appName: "Other app",
+    }, credentials.accessToken);
+    assert.equal(invalidSource.status, 400);
+
+    const settingsResponse = await call("/api/presence/settings");
+    const settingsBody = await settingsResponse.json() as { devices: { id: string }[] };
+    assert.equal(settingsBody.devices.length, 1);
+
+    const revoked = await call("/api/presence/devices?id=40000000-0000-4000-8000-000000000004", "DELETE");
+    assert.equal(revoked.status, 200);
+    assert.equal(sourceDevices.length, 0);
+    const afterRevoke = await call("/api/presence/activity", "PUT", {
+      sourceKey: "game-sdk", activityKey: "experience", activityType: "game", appName: "Example Game",
+    }, credentials.accessToken);
+    assert.equal(afterRevoke.status, 401);
+
+    const replay = await worker.fetch(new Request("https://mizaki.test/api/presence/exchange", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: pairing.code }),
+    }), {
+      ASSETS: { fetch: async () => new Response("asset") },
+      SUPABASE_URL,
+      SUPABASE_SECRET_KEY: "service-secret",
+    }, ctx);
+    assert.equal(replay.status, 400);
   });
 
   it("removes expired rows during scheduled cleanup", async () => {
