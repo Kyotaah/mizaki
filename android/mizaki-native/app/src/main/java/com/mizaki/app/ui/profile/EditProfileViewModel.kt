@@ -88,8 +88,19 @@ class EditProfileViewModel(
         viewModelScope.launch {
             val session = auth.validSession() ?: return@launch
             try {
-                withContext(Dispatchers.IO) { api.uploadMedia(session, kind, mime, bytes) }
-                _state.update { it.copy(mediaBusy = null, message = UiMessage("${kind.label} sent for review. It will show on your profile once MIZAKI approves it.", false)) }
+                val url = withContext(Dispatchers.IO) { api.uploadMedia(session, kind, mime, bytes) }
+                val updated = when (kind) {
+                    MediaKind.Avatar -> _state.value.form.original.copy(avatarUrl = url)
+                    MediaKind.Banner -> _state.value.form.original.copy(bannerUrl = url)
+                }
+                onProfile(updated)
+                _state.update {
+                    it.copy(
+                        mediaBusy = null,
+                        form = it.form.rebased(updated),
+                        message = UiMessage("${kind.label} updated and published.", false),
+                    )
+                }
             } catch (e: DataException) {
                 fail(e) { it.copy(mediaBusy = null) }
             }
