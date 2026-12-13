@@ -9,7 +9,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -65,8 +64,8 @@ object UpdateManifest {
 }
 
 /**
- * Checks GitHub Releases on a background dispatcher. Installation is handed to Android/browser
- * UI so the user explicitly approves the update; this app never silently installs packages.
+ * Checks GitHub's stable latest-release asset URL on a background dispatcher. Installation is
+ * handed to Android/browser UI so the user explicitly approves the update; no silent installs.
  */
 class UpdateChecker(
     private val http: Http,
@@ -82,55 +81,22 @@ class UpdateChecker(
         scope.launch {
             mutableState.value = AppUpdateState.Checking
             try {
-                val releaseResponse = http.execute(
+                // GitHub redirects this stable URL to the latest published release's metadata asset.
+                // OkHttp follows HTTPS redirects; the APK URL is independently allow-listed below.
+                val response = http.execute(
                     HttpRequest(
                         method = "GET",
-                        url = "https://api.github.com/repos/Kyotaah/mizaki/releases/latest",
-                        headers = mapOf(
-                            "Accept" to "application/vnd.github+json",
-                            "X-GitHub-Api-Version" to "2022-11-28",
-                            "User-Agent" to "MIZAKI-Android-Updater",
-                        ),
-                    )
-                )
-                if (releaseResponse.status == 404) {
-                    mutableState.value = AppUpdateState.NoRelease
-                    return@launch
-                }
-                if (!releaseResponse.ok) throw IllegalStateException("Release lookup failed")
-
-                val release = kotlinx.serialization.json.Json.parseToJsonElement(releaseResponse.body).jsonObject
-                val assets = release["assets"]?.jsonArray
-                    ?: throw IllegalStateException("Release assets are missing")
-                val manifestUrl = assets.firstNotNullOfOrNull { element ->
-                    val asset = element.jsonObject
-                    if (asset["name"]?.jsonPrimitive?.content == "mizaki-update.json") {
-                        asset["browser_download_url"]?.jsonPrimitive?.content
-                    } else null
-                } ?: throw IllegalStateException("Update metadata is missing")
-
-                val metadataUri = runCatching { URI(manifestUrl) }.getOrNull()
-                    ?: throw IllegalStateException("Update metadata URL is invalid")
-                if (
-                    metadataUri.scheme != "https" ||
-                    metadataUri.host != "github.com" ||
-                    metadataUri.userInfo != null ||
-                    metadataUri.query != null ||
-                    metadataUri.fragment != null ||
-                    !metadataUri.path.startsWith("/Kyotaah/mizaki/releases/download/") ||
-                    !metadataUri.path.endsWith("/mizaki-update.json")
-                ) throw IllegalStateException("Update metadata is not from the official MIZAKI release")
-
-                val metadataResponse = http.execute(
-                    HttpRequest(
-                        method = "GET",
-                        url = manifestUrl,
+                        url = "https://github.com/Kyotaah/mizaki/releases/latest/download/mizaki-update.json",
                         headers = mapOf("User-Agent" to "MIZAKI-Android-Updater"),
                     )
                 )
-                if (!metadataResponse.ok) throw IllegalStateException("Update metadata could not be loaded")
+                if (response.status == 404) {
+                    mutableState.value = AppUpdateState.NoRelease
+                    return@launch
+                }
+                if (!response.ok) throw IllegalStateException("Update metadata could not be loaded")
 
-                val update = UpdateManifest.parse(metadataResponse.body)
+                val update = UpdateManifest.parse(response.body)
                 mutableState.value = if (update.versionCode > installedVersionCode) {
                     AppUpdateState.Available(update)
                 } else {
