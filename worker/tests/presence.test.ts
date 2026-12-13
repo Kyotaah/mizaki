@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import worker from "../index.ts";
+import { cleanupExpiredPresence } from "../routes/presence.ts";
 import { resetRateLimits } from "../lib/ratelimit.ts";
 
 const SUPABASE_URL = "https://example.supabase.co";
@@ -101,14 +102,19 @@ beforeEach(() => {
         return new Response(null, { status: 201 });
       }
       if (method === "DELETE") {
-        const userId = eq("user_id");
-        const sourceKey = eq("source_key");
-        const activityKey = eq("activity_key");
-        activities = activities.filter((row) =>
-          row.user_id !== userId ||
-          (sourceKey && row.source_key !== sourceKey) ||
-          (activityKey && row.activity_key !== activityKey)
-        );
+        const expiryBefore = url.searchParams.get("expires_at")?.replace(/^lt\\./, "");
+        if (expiryBefore) {
+          activities = activities.filter((row) => new Date(row.expires_at).getTime() >= new Date(expiryBefore).getTime());
+        } else {
+          const userId = eq("user_id");
+          const sourceKey = eq("source_key");
+          const activityKey = eq("activity_key");
+          activities = activities.filter((row) =>
+            row.user_id !== userId ||
+            (sourceKey && row.source_key !== sourceKey) ||
+            (activityKey && row.activity_key !== activityKey)
+          );
+        }
         return new Response(null, { status: 204 });
       }
       if (method === "GET") {
@@ -233,5 +239,26 @@ describe("Phase 2.5 shared activity presence", () => {
     assert.equal(deleted.status, 200);
     assert.equal(activities.length, 1);
     assert.equal(activities[0].activity_key, "two");
+  });
+
+  it("removes expired rows during scheduled cleanup", async () => {
+    const old = new Date(Date.now() - 120_000).toISOString();
+    activities.push({
+      user_id: OWNER_ID, source_key: "manual", activity_key: "old", activity_type: "custom",
+      app_id: "", app_name: "Old activity", details: "", state: "",
+      started_at: old, updated_at: old, expires_at: old,
+    });
+    activities.push({
+      user_id: OWNER_ID, source_key: "manual", activity_key: "fresh", activity_type: "custom",
+      app_id: "", app_name: "Fresh activity", details: "", state: "",
+      started_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+    await cleanupExpiredPresence({
+      ASSETS: { fetch: async () => new Response("asset") },
+      SUPABASE_URL,
+      SUPABASE_SECRET_KEY: "service-secret",
+    });
+    assert.deepEqual(activities.map((row) => row.activity_key), ["fresh"]);
   });
 });
