@@ -94,6 +94,7 @@ describe("immediate profile media publishing", () => {
     assert.ok(storage);
     assert.equal(storage.headers.get("content-type"), "image/png");
     assert.equal(storage.headers.get("apikey"), "server-secret");
+    assert.equal(storage.headers.get("authorization"), `Bearer ${TOKEN}`);
     assert.ok(storage.url.includes(\`\${MEMBER_ID}/avatar-\`));
 
     const profile = calls.find((call) => call.url.includes("/rest/v1/profiles?") && call.method === "PATCH");
