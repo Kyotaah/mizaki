@@ -302,7 +302,7 @@ describe("Phase 2.5 shared activity presence", () => {
     assert.equal(pairings[0].code_hash.includes(pairing.code), false);
 
     const exchanged = await publicCall("/api/presence/exchange");
-    assert.equal(exchanged.status, 404); // GET is not accepted by the exchange route.
+    assert.equal(exchanged.status, 405); // GET is not accepted by the exchange route.
     const exchange = await worker.fetch(new Request("https://mizaki.test/api/presence/exchange", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
