@@ -76,8 +76,8 @@ export default {
     }
 
     try {
-      const deleted = await cleanupExpiredPresence(env);
-      console.log(`[cron] Expired presence rows removed: ${deleted}`);
+      await cleanupExpiredPresence(env);
+      console.log("[cron] Expired presence cleanup completed.");
     } catch (error) {
       console.error("[cron] Presence cleanup failed:", error instanceof Error ? error.message : "Unknown error.");
       throw error;
