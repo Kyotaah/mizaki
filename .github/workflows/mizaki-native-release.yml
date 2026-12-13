@@ -1,0 +1,82 @@
+name: MIZAKI Native Android Release
+
+on:
+  push:
+    tags:
+      - "android-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Validate release configuration
+        env:
+          MIZAKI_RELEASE_KEYSTORE_BASE64: ${{ secrets.MIZAKI_RELEASE_KEYSTORE_BASE64 }}
+          MIZAKI_RELEASE_STORE_PASSWORD: ${{ secrets.MIZAKI_RELEASE_STORE_PASSWORD }}
+          MIZAKI_RELEASE_KEY_ALIAS: ${{ secrets.MIZAKI_RELEASE_KEY_ALIAS }}
+          MIZAKI_RELEASE_KEY_PASSWORD: ${{ secrets.MIZAKI_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in MIZAKI_RELEASE_KEYSTORE_BASE64 MIZAKI_RELEASE_STORE_PASSWORD MIZAKI_RELEASE_KEY_ALIAS MIZAKI_RELEASE_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          version_name="${GITHUB_REF_NAME#android-v}"
+          if [[ ! "$version_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "::error::Use a tag like android-v1.2.3"
+            exit 1
+          fi
+          echo "MIZAKI_VERSION_NAME=$version_name" >> "$GITHUB_ENV"
+          echo "MIZAKI_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          printf '%s' "$MIZAKI_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/mizaki-release.jks"
+          chmod 600 "$RUNNER_TEMP/mizaki-release.jks"
+          echo "MIZAKI_RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/mizaki-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        env:
+          MIZAKI_RELEASE_STORE_PASSWORD: ${{ secrets.MIZAKI_RELEASE_STORE_PASSWORD }}
+          MIZAKI_RELEASE_KEY_ALIAS: ${{ secrets.MIZAKI_RELEASE_KEY_ALIAS }}
+          MIZAKI_RELEASE_KEY_PASSWORD: ${{ secrets.MIZAKI_RELEASE_KEY_PASSWORD }}
+          MIZAKI_SUPABASE_URL: ${{ secrets.MIZAKI_SUPABASE_URL }}
+          MIZAKI_SUPABASE_ANON_KEY: ${{ secrets.MIZAKI_SUPABASE_ANON_KEY }}
+        run: gradle -p android/mizaki-native :app:assembleRelease
+
+      - name: Prepare update metadata
+        id: metadata
+        run: |
+          set -euo pipefail
+          apk="android/mizaki-native/app/build/outputs/apk/release/app-release.apk"
+          test -s "$apk"
+          sha256="$(sha256sum "$apk" | awk '{print $1}')"
+          apk_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/mizaki-native-release.apk"
+          jq -n             --arg versionName "$MIZAKI_VERSION_NAME"             --arg apkUrl "$apk_url"             --arg sha256 "$sha256"             --arg notes "See the GitHub release page for this version's changes."             --argjson versionCode "$MIZAKI_VERSION_CODE"             '{versionCode:$versionCode,versionName:$versionName,notes:$notes,apkUrl:$apkUrl,sha256:$sha256}'             > "$RUNNER_TEMP/mizaki-update.json"
+          echo "apk_sha256=$sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MIZAKI Android v${{ env.MIZAKI_VERSION_NAME }}
+          generate_release_notes: true
+          files: |
+            android/mizaki-native/app/build/outputs/apk/release/app-release.apk
+            ${{ runner.temp }}/mizaki-update.json
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
