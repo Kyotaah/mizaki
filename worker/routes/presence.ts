@@ -54,12 +54,24 @@ async function saveSettings(userId: string, env: Env, settings: PresenceSettings
   return response.ok;
 }
 
-async function clearActivities(userId: string, env: Env): Promise<void> {
-  await supabaseRequest(
+async function clearActivities(userId: string, env: Env): Promise<boolean> {
+  const response = await supabaseRequest(
     env,
     `activity_presence?user_id=eq.${encodeURIComponent(userId)}`,
     "DELETE"
   );
+  return response.ok;
+}
+
+export async function cleanupExpiredPresence(env: Env): Promise<number> {
+  const response = await supabaseRequest(
+    env,
+    `activity_presence?expires_at=lt.${encodeURIComponent(nowIso())}`,
+    "DELETE"
+  );
+  if (!response.ok) throw new Error("Could not remove expired activity presence rows.");
+  const deleted = Number(response.headers.get("Content-Range")?.split("/")[0]);
+  return Number.isFinite(deleted) ? deleted : 0;
 }
 
 async function getSettings(request: Request, env: Env): Promise<Response> {
@@ -83,10 +95,21 @@ async function updateSettings(request: Request, env: Env): Promise<Response> {
   }
 
   const settings: PresenceSettings = { enabled: body.enabled, visibility: body.visibility };
+  const previous = await readSettings(userId, env).catch(() => null);
+  if (!previous) return jsonError("Could not verify your current activity-sharing settings.", 500);
+
+  // Clear any old rows before re-enabling, so a failed earlier delete cannot
+  // resurrect an activity that the member already turned off.
+  if (settings.enabled && !previous.enabled && !await clearActivities(userId, env)) {
+    return jsonError("Could not clear older activity before enabling sharing. Please try again.", 500);
+  }
   if (!await saveSettings(userId, env, settings)) {
     return jsonError("Could not save activity sharing settings.", 500);
   }
-  if (!settings.enabled) await clearActivities(userId, env);
+  if (!settings.enabled && !await clearActivities(userId, env)) {
+    // It remains hidden because enabled=false; report the cleanup failure honestly.
+    return jsonError("Sharing is off, but older activity could not be cleared yet. Please retry.", 500);
+  }
   return json({ success: true, ...settings });
 }
 
