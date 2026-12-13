@@ -80,6 +80,7 @@ import com.mizaki.app.ui.home.ProfileScreen
 import com.mizaki.app.ui.deco.LocalDecorations
 import com.mizaki.app.ui.deco.rememberDecorationPack
 import com.mizaki.app.ui.settings.SettingsScreen
+import com.mizaki.app.presence.ActivityMonitorService
 import com.mizaki.app.ui.theme.EaseIos
 import com.mizaki.app.ui.theme.LocalReducedMotion
 import com.mizaki.app.ui.theme.Miz
@@ -250,7 +251,7 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
                             composable(Route.NOTIFICATIONS) { NotificationsScreen(inboxVm, onBack = { nav.popBackStack() }) }
                             composable(Route.ACHIEVEMENTS) { AchievementsScreen(achievementsVm) }
                             composable(Route.SETTINGS) {
-                                SettingsScreen(state.session, container.prefs, container.updates, onSignOut = { scope.launch { container.auth.signOut() } })
+                                SettingsScreen(state.session, container.prefs, container.updates, container.presenceApi, onSignOut = { ActivityMonitorService.stop(LocalContext.current); scope.launch { container.auth.signOut() } })
                             }
                         }
                     }
