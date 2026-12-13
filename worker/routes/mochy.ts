@@ -96,7 +96,7 @@ async function getUserSettings(request: Request, env: Env): Promise<Response> {
       ),
       supabaseRequest(
         env,
-        `mochy_presence?select=track_title,artist,album,playback_state,updated_at,expires_at&user_id=eq.${encodeURIComponent(memberId)}&limit=1`
+        `mochy_presence?select=track_title,artist,album,playback_state,source_app,source_package,updated_at,expires_at&user_id=eq.${encodeURIComponent(memberId)}&limit=1`
       ),
     ]);
     if (!deviceResponse.ok || !presenceResponse.ok) {
@@ -105,7 +105,7 @@ async function getUserSettings(request: Request, env: Env): Promise<Response> {
     const devices = await deviceResponse.json() as { device_name?: string; last_seen_at?: string }[];
     const presenceRows = await presenceResponse.json() as {
       track_title?: string; artist?: string; album?: string; playback_state?: string;
-      updated_at?: string; expires_at?: string;
+      source_app?: string; source_package?: string; updated_at?: string; expires_at?: string;
     }[];
     const latestPresence = presenceRows[0];
     return json({
@@ -115,6 +115,8 @@ async function getUserSettings(request: Request, env: Env): Promise<Response> {
       lastSeenAt: devices[0]?.last_seen_at ?? null,
       presence: latestPresence ? {
         trackTitle: latestPresence.track_title ?? "",
+        sourceApp: latestPresence.source_app ?? "Mochy Music",
+        sourcePackage: latestPresence.source_package ?? "mochy",
         artist: latestPresence.artist ?? "",
         album: latestPresence.album ?? "",
         playbackState: latestPresence.playback_state ?? "paused",
@@ -420,7 +422,7 @@ async function writeNativePresence(request: Request, env: Env): Promise<Response
     return jsonError("Could not update your MIZAKI listening status.", 500);
   }
 
-  await syncMochyActivity(userId, env, { title, artist, playbackState });
+  await syncMochyActivity(userId, env, { title, artist, playbackState, sourceApp });
   return json({ accepted: true, expiresAt });
 }
 
