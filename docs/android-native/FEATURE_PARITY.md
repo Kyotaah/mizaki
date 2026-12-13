@@ -2,7 +2,7 @@
 
 Phase 0 audit. Source of truth: `main` at a186ef6 (includes PR #48). PRs #49, #50, #51 are open and NOT in main.
 Status labels: Implemented / Unit-tested / Integration-tested / Emulator-tested / Physical-device-tested / Blocked.
-Status below is as of Phase 2 (2026-12-14): rows marked "Phase 1/1.5" are implemented, JVM-unit-tested where logic exists, and CI-compiled. **None is emulator- or device-tested.** Every other row is not started. "Backend" = what exists on main today.
+Status below was audited through Phase 2 and is being extended by draft PR #55 (Phase 2.5). CI compilation/tests are not physical-device evidence. **No Phase 2.5 Android behavior is emulator- or device-tested yet.** "Backend on main" excludes the unmerged Phase 2.5 branch.
 
 | Area | Web today (main) | Backend support on main | Native plan | Gap / blocker |
 |---|---|---|---|---|
@@ -33,8 +33,8 @@ Status below is as of Phase 2 (2026-12-14): rows marked "Phase 1/1.5" are implem
 | Achievements | Catalog, earned, rarities | tables + `POST /api/achievements/check` | Phase 1.5 read-only list (search, rarity filter, summary, responsive grid); award check in Phase 6 | None |
 | Roblox link | Code in profile description, 5 min | `/api/roblox/verification/*` | Phase 6 | None |
 | Roblox showcase / badges / alts | Read + refresh | tables + `/api/roblox/*` | Phase 6 | `badges/scan` needs `ROBLOX_API_KEY` (503 otherwise). |
-| Mochy presence | Settings + pairing code for the companion app | `/api/mochy/*` | Phase 2.5 adapter | Existing Mochy-specific pipeline remains intact during shared-engine rollout; one linked device per account, 90 s expiry. |
-| Shared game/app presence | Not yet available as a unified feature | New `/api/presence/*` contract in Phase 2.5 | Phase 2.5 | Initial API/schema only; Android detection, Web/native cards, and app/game adapters remain future gates. |
+| Mochy presence | Settings + pairing code for the companion app | `/api/mochy/*` | Phase 2.5 adapter | Existing Mochy-specific pipeline remains intact; its Worker updates also mirror into shared activity. Native Settings exposes pairing/sharing controls in PR #55. One bridge device per account; 90 s expiry. |
+| Shared game/app presence | Web Connections settings + public profile cards in PR #55 | New `/api/presence/*` Worker API and additive migration in draft PR #55 | Phase 2.5 | Native Settings/profile, explicit Android Usage Access monitor, device-local allow-list, paired game SDK, manual status, privacy, and expiry implemented in the draft. CI pending; physical-device test and production migration/deploy remain. No universal PC/game detection. |
 | Admin | Achievements, awards, media review | `/api/admin/*`, `achievement_admins` | Later | Out of scope unless requested. |
 | Settings | 13 sections, all prefs in localStorage | None server-side | Phase 1/1.5 theme, accent, glass, reduce motion (device-local); rest in Phase 6 | Preferences do not sync across devices. Native keeps them local too, or we add a table (decision). |
 | Account deletion | Absent | Absent | Not planned | Play-store style requirement may apply if distributed; sideload only for now. |
