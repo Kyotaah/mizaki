@@ -36,8 +36,8 @@ UI (Compose) -> ViewModel (StateFlow) -> Repository -> (Room cache | Supabase RE
 ## Auth
 Supabase GoTrue password grant. Access token for PostgREST and Worker (`Authorization: Bearer`). Refresh token in Keystore. Worker validates the JWT on every call (no cache), so expect about one extra round trip per Worker call.
 
-## Mochy
-Reuse from PR #51: `PresencePolicy` + its 15 tests, detector and publisher logic, MochyApi. Not reused: the WebView shell and bridge. Limitations: one linked device per account.
+## Presence (Phase 2.5)
+Mochy is one activity adapter, not the entire presence system. The shared engine exposes one privacy-aware activity model across Web and Android; adapters publish game, app, music, or user-entered activities. Sharing defaults off, visibility defaults to accepted Friends, and stale rows expire. The first shared API lives in `worker/routes/presence.ts`; its source key is a namespace, not proof of an official integration. Android foreground-app detection must be opt-in and must not use notification scraping or Accessibility as a monitoring workaround. See `docs/phase-2.5-rich-presence/README.md`.
 
 ## Push
 Not possible without a delivery path. Proposal: FCM (free) + additive `push_tokens` table + a Worker route that registers tokens and a DB webhook or cron sender. Needs the Worker to hold an FCM credential (a protected Worker secret, never in the APK). Until approved: in-app realtime only while running, plus WorkManager polling of `dm_unread_counts`. Say so honestly in the UI.
@@ -49,7 +49,9 @@ Out of scope until an RTC design exists (LiveKit free tier or similar must be ev
 GitHub Actions builds debug APK per PR. Release signing key only in protected GitHub secrets. Stable `applicationId`. Updater: HTTPS, SHA-256 + signature check, system installer confirmation, no silent installs.
 
 ## Roadmap (each phase ends with tests plus a CI debug APK, status recorded in IMPLEMENTATION_GATES.md)
-0 Audit and docs (this) -> 1 Foundation: theme, nav, auth, Keystore session, Room, CI -> 2 Profile, friends, blocks*, notifications* -> 3 Servers, channels, chat, media -> 4 DMs (+ group*, view-once*) -> 5 Mochy -> 6 Roblox, achievements, Rozaki, settings -> 7 Release and updates.
+0 Audit and docs (this) -> 1 Foundation: theme, nav, auth, Keystore session, Room, CI -> 2 Profile, friends, blocks*, notifications* -> **2.5 Shared Rich Presence** -> 3 Servers, channels, chat, media -> 4 DMs (+ group*, view-once*) -> 6 Roblox, achievements, Rozaki, settings -> 7 Release and updates.
+
+Phase 2.5 is a cross-platform milestone between the Phase 2 social foundation and Phase 3 servers/chat. It includes Mochy as one adapter, not as the whole feature.
 (* needs backend approval)
 
 ## Local verification limits
