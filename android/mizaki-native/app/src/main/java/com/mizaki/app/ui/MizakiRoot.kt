@@ -236,7 +236,7 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
                                 )
                             }
                             composable(Route.FRIENDS) { FriendsScreen(friendsVm) }
-                            composable(Route.PROFILE) { ProfileScreen(homeVm, onEdit = { nav.navigate(Route.EDIT_PROFILE) { launchSingleTop = true } }) }
+                            composable(Route.PROFILE) { ProfileScreen(homeVm, state.session, container.presenceApi, onEdit = { nav.navigate(Route.EDIT_PROFILE) { launchSingleTop = true } }) }
                             composable(Route.EDIT_PROFILE) {
                                 val profile = (homeVm.state.value as? ProfileUi.Ready)?.profile
                                 if (profile == null) {
