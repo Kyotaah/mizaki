@@ -3,6 +3,7 @@ import { newBudget } from "../lib/budget.ts";
 import { json, jsonError, methodNotAllowed, readJson } from "../lib/http.ts";
 import { authenticate, supabaseRequest } from "../lib/supabase.ts";
 import { isRecord } from "../lib/validation.ts";
+import { clearMochyActivity, syncMochyActivity } from "./presence.ts";
 
 type Visibility = "everyone" | "friends" | "nobody";
 type PresenceSettings = { enabled: boolean; visibility: Visibility };
@@ -53,6 +54,7 @@ async function readSettings(userId: string, env: Env): Promise<PresenceSettings>
 
 async function clearPresence(userId: string, env: Env): Promise<void> {
   await supabaseRequest(env, `mochy_presence?user_id=eq.${encodeURIComponent(userId)}`, "DELETE");
+  await clearMochyActivity(userId, env);
 }
 
 async function saveSettings(
@@ -310,6 +312,10 @@ async function writePresence(request: Request, env: Env): Promise<Response> {
     console.error("[mochy] presence update failed:", saved.status, (await saved.text()).slice(0, 180));
     return jsonError("Could not update your MIZAKI listening status.", 500);
   }
+
+  // Keep the original Mochy profile card backwards compatible while also publishing
+  // the same song into the shared Phase 2.5 activity stream when global sharing is on.
+  await syncMochyActivity(userId, env, { title, artist, playbackState });
 
   return json({ accepted: true, expiresAt });
 }
