@@ -13,6 +13,7 @@ import com.mizaki.app.core.data.RestClient
 import com.mizaki.app.core.http.Http
 import com.mizaki.app.core.http.OkHttpTransport
 import com.mizaki.app.core.prefs.PrefsRepository
+import com.mizaki.app.core.update.UpdateChecker
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 
@@ -37,4 +38,5 @@ class AppContainer(context: Context) {
     val friendsApi = FriendsApi(rest)
     val notificationsApi = NotificationsApi(rest)
     val prefs = PrefsRepository(context)
+    val updates = UpdateChecker(http, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
 }
