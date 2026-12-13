@@ -74,6 +74,12 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
     var apps by remember { mutableStateOf(InstalledActivityApps.load(context)) }
     var customTitle by remember { mutableStateOf("") }
     var customDetails by remember { mutableStateOf("") }
+    var mochyEnabled by remember(session.userId) { mutableStateOf(false) }
+    var mochyConnected by remember(session.userId) { mutableStateOf(false) }
+    var mochyDeviceName by remember(session.userId) { mutableStateOf<String?>(null) }
+    var mochyLastSeen by remember(session.userId) { mutableStateOf<String?>(null) }
+    var mochyPairingCode by remember { mutableStateOf("") }
+    var mochyPairingExpiresAt by remember { mutableStateOf("") }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             ActivityMonitorService.start(context)
@@ -92,6 +98,11 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
             enabled = result.enabled
             visibility = result.visibility
             devices = result.devices
+            val music = runCatching { withContext(Dispatchers.IO) { api.mochyConnection(session) } }.getOrNull()
+            mochyEnabled = music?.enabled == true
+            mochyConnected = music?.connected == true
+            mochyDeviceName = music?.deviceName
+            mochyLastSeen = music?.lastSeenAt
         } catch (e: Exception) {
             error = e.message ?: "Could not load activity settings."
         } finally {
@@ -125,6 +136,7 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
                 if (!nextEnabled) {
                     ActivityMonitorService.stop(context)
                     monitoring = false
+                    mochyEnabled = false
                 }
                 notice = if (nextEnabled) "MIZAKI activity sharing is enabled." else "Activity sharing is off and current activities were cleared."
             } catch (e: Exception) {
@@ -223,6 +235,98 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
                 },
                 divider = false,
             )
+        }
+        MizGroup {
+            MizRow(
+                title = "Mochy Music",
+                sub = when {
+                    mochyConnected -> "Connected to ${mochyDeviceName ?: "your Android companion"}"
+                    else -> "Link the optional MIZAKI Mochy Bridge companion"
+                },
+                divider = false,
+            )
+            MizRow(
+                title = "Share listening activity",
+                sub = if (mochyEnabled) "Song details are included in your shared Rich Presence." else "Off until you enable it.",
+                trailing = {
+                    MizSwitch(mochyEnabled, { next ->
+                        if (!enabled) {
+                            error = "Turn on MIZAKI Rich Presence sharing first."
+                        } else {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { api.updateMochySharing(session, next, visibility) }
+                                    mochyEnabled = next
+                                    notice = if (next) "Mochy listening activity is enabled." else "Mochy listening activity is paused."
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Could not update Mochy sharing."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    })
+                },
+                divider = false,
+            )
+            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MizButton(
+                    if (mochyConnected) "Generate new code" else "Generate pairing code",
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val code = withContext(Dispatchers.IO) { api.createMochyPairingCode(session) }
+                                mochyPairingCode = code.code
+                                mochyPairingExpiresAt = code.expiresAt
+                                notice = "Enter this code in the MIZAKI Mochy Bridge companion."
+                            } catch (e: Exception) {
+                                error = e.message ?: "Could not create Mochy pairing code."
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    enabled = !busy,
+                    style = ButtonStyle.Tinted,
+                )
+                if (mochyConnected) {
+                    MizButton(
+                        "Disconnect",
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { api.disconnectMochy(session) }
+                                    mochyConnected = false
+                                    mochyEnabled = false
+                                    mochyDeviceName = null
+                                    mochyLastSeen = null
+                                    mochyPairingCode = ""
+                                    notice = "Mochy companion disconnected and its token revoked."
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Could not disconnect Mochy."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                        enabled = !busy,
+                        style = ButtonStyle.Danger,
+                    )
+                }
+            }
+            if (mochyConnected && mochyLastSeen != null) {
+                Text("Last companion contact: ${mochyLastSeen}", color = colors.muted, modifier = Modifier.padding(horizontal = 16.dp))
+            }
+            if (mochyPairingCode.isNotBlank()) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("ONE-TIME MOCHY CODE", color = colors.muted)
+                    Text(mochyPairingCode, color = colors.label)
+                    Text("Expires ${mochyPairingExpiresAt}", color = colors.muted)
+                }
+            }
         }
         MizGroup {
             Text("Custom activity", color = colors.label, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
