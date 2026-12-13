@@ -421,13 +421,22 @@ async function revokeDevice(request: Request, env: Env, url: URL): Promise<Respo
   const deviceId = url.searchParams.get("id") ?? "";
   if (!UUID_PATTERN.test(deviceId)) return jsonError("Choose a valid linked integration.", 400);
 
+  // The activity table is keyed by user/source/activity, not device. Clear the
+  // member's game-SDK activities before revoking this connector credential.
+  const activitiesCleared = await supabaseRequest(
+    env,
+    `activity_presence?user_id=eq.${encodeURIComponent(userId)}&source_key=eq.game-sdk`,
+    "DELETE"
+  );
+  if (!activitiesCleared.ok) return jsonError("Could not clear game activity before revoking this integration.", 500);
+
   const response = await supabaseRequest(
     env,
     `activity_source_devices?id=eq.${encodeURIComponent(deviceId)}&user_id=eq.${encodeURIComponent(userId)}`,
     "DELETE"
   );
   if (!response.ok) return jsonError("Could not revoke that integration.", 500);
-  return json({ success: true, revoked: true });
+  return json({ success: true, revoked: true, activitiesCleared: true });
 }
 
 async function canViewActivities(
