@@ -24,7 +24,7 @@ The first implementation deliberately separates:
 - Sharing is **off by default**. The default visibility is **Friends**.
 - Disabling sharing deletes all current activity rows.
 - Visibility is enforced by the Worker for both signed-in and signed-out profile viewers. A failed settings or friendship check returns no activities.
-- Activity rows expire after 90 seconds unless refreshed. Stale rows are never returned by the profile endpoint.
+- Activity rows expire after 90 seconds unless refreshed. Stale rows are never returned by the profile endpoint, and the Worker's scheduled job periodically deletes expired rows.
 - An activity source key is a namespace, **not proof of an official integration**. This first authenticated API does not mark activities verified. Any future verified game integration needs a source-specific credential/proof path.
 - Android detection must be opt-in. It must not read notification contents, use Accessibility as a monitoring workaround, or inspect unrelated app data. Do not claim universal game detection; only apps with an actual supported signal may be shown as connected activity.
 - Do not publish passwords, auth tokens, private messages, notification text, or arbitrary user data as activity details.
