@@ -18,7 +18,7 @@
 | Secrets | Android Keystore AES-GCM for the refresh token | Mirrors mizaki-mobile approach |
 | Images | Coil with memory cap | 8 GB devices, big feeds |
 | Paging | Paging 3 over `(channel_id, id desc)` keyset | Matches the index |
-| Background | WorkManager (uploads, retry queue), foreground service only for Mochy | Battery |
+| Background | WorkManager (uploads, retry queue), user-started visible foreground services for Mochy and Android app activity | Battery and explicit controls |
 | Tests | JUnit, Turbine, Room in-memory, MockWebServer, Compose UI tests | CI emulator optional |
 
 ## Modules (single Gradle app module first, packages by feature; split later only if build time hurts)
@@ -37,7 +37,7 @@ UI (Compose) -> ViewModel (StateFlow) -> Repository -> (Room cache | Supabase RE
 Supabase GoTrue password grant. Access token for PostgREST and Worker (`Authorization: Bearer`). Refresh token in Keystore. Worker validates the JWT on every call (no cache), so expect about one extra round trip per Worker call.
 
 ## Presence (Phase 2.5)
-Mochy is one activity adapter, not the entire presence system. The shared engine exposes one privacy-aware activity model across Web and Android; adapters publish game, app, music, or user-entered activities. Sharing defaults off, visibility defaults to accepted Friends, and stale rows expire. The first shared API lives in `worker/routes/presence.ts`; its source key is a namespace, not proof of an official integration. Android foreground-app detection must be opt-in and must not use notification scraping or Accessibility as a monitoring workaround. See `docs/phase-2.5-rich-presence/README.md`.
+Mochy is one activity adapter, not the entire presence system. The shared engine exposes one privacy-aware activity model across Web and Android. Current adapters in draft PR #55: Android foreground-app detection (explicit Usage Access + on-device allow-list), Mochy Media3 listening, manual custom status, and a paired game SDK. Sharing defaults off, audience defaults to accepted Friends, and stale rows expire after 90 seconds. Only the Worker reads/writes the service-role-only activity tables. Paired game tokens are source-scoped and revocable. Android never uses notification scraping or Accessibility as a monitoring workaround. See `docs/phase-2.5-rich-presence/README.md` and `GAME_INTEGRATION.md`.
 
 ## Push
 Not possible without a delivery path. Proposal: FCM (free) + additive `push_tokens` table + a Worker route that registers tokens and a DB webhook or cron sender. Needs the Worker to hold an FCM credential (a protected Worker secret, never in the APK). Until approved: in-app realtime only while running, plus WorkManager polling of `dm_unread_counts`. Say so honestly in the UI.
