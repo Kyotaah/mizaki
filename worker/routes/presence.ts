@@ -63,15 +63,14 @@ async function clearActivities(userId: string, env: Env): Promise<boolean> {
   return response.ok;
 }
 
-export async function cleanupExpiredPresence(env: Env): Promise<number> {
+export async function cleanupExpiredPresence(env: Env): Promise<void> {
   const response = await supabaseRequest(
     env,
     `activity_presence?expires_at=lt.${encodeURIComponent(nowIso())}`,
     "DELETE"
   );
   if (!response.ok) throw new Error("Could not remove expired activity presence rows.");
-  const deleted = Number(response.headers.get("Content-Range")?.split("/")[0]);
-  return Number.isFinite(deleted) ? deleted : 0;
+  return;
 }
 
 async function getSettings(request: Request, env: Env): Promise<Response> {
