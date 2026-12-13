@@ -89,8 +89,8 @@ class PresenceApi(private val rest: RestClient) {
             enabled = obj["enabled"]?.jsonPrimitive?.booleanOrNull == true,
             connected = obj["connected"]?.jsonPrimitive?.booleanOrNull == true,
             visibility = obj.text("visibility").ifBlank { "friends" },
-            deviceName = obj.text("deviceName").ifBlank { null },
-            lastSeenAt = obj.text("lastSeenAt").ifBlank { null },
+            deviceName = obj.text("deviceName").takeIf { it.isNotBlank() },
+            lastSeenAt = obj.text("lastSeenAt").takeIf { it.isNotBlank() },
         )
     }
 
