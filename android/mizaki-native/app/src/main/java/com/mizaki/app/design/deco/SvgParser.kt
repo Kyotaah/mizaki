@@ -24,7 +24,9 @@ object SvgParser {
                 val gt = markup.indexOf('>', lt)
                 require(gt > 0) { "Unclosed tag at $lt" }
                 val (tag, attrs) = open.removeLastOrNull() ?: error("Unexpected closing tag at $lt")
-                val children = roots.removeLast()
+                // Not removeLast(): with compileSdk 35 that resolves to java.util.List.removeLast (Java 21),
+                // which does not exist on JDK 17 or on Android before 15.
+                val children = roots.removeAt(roots.lastIndex)
                 roots.last().add(SvgElement(tag, attrs, children))
                 i = gt + 1
                 continue
@@ -54,7 +56,7 @@ object SvgParser {
                 roots.last().add(SvgElement(tag, attrs, emptyList()))
                 i = gt + 1
             } else {
-                open.addLast(tag to attrs)
+                open.addLast(tag to attrs) // kotlin-arraydeque
                 roots.add(mutableListOf())
                 i = p + 1
             }
