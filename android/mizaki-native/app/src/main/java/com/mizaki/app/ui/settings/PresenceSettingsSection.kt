@@ -42,6 +42,8 @@ import com.mizaki.app.presence.ActivityMonitorPrefs
 import com.mizaki.app.presence.ActivityMonitorService
 import com.mizaki.app.presence.InstalledActivityApps
 import com.mizaki.app.presence.InstalledActivityApp
+import com.mizaki.app.presence.MusicMediaAccess
+import com.mizaki.app.presence.MusicMonitorPrefs
 import com.mizaki.app.ui.components.ButtonStyle
 import com.mizaki.app.ui.components.GroupFooter
 import com.mizaki.app.ui.components.MizButton
@@ -74,12 +76,8 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
     var apps by remember { mutableStateOf(InstalledActivityApps.load(context)) }
     var customTitle by remember { mutableStateOf("") }
     var customDetails by remember { mutableStateOf("") }
-    var mochyEnabled by remember(session.userId) { mutableStateOf(false) }
-    var mochyConnected by remember(session.userId) { mutableStateOf(false) }
-    var mochyDeviceName by remember(session.userId) { mutableStateOf<String?>(null) }
-    var mochyLastSeen by remember(session.userId) { mutableStateOf<String?>(null) }
-    var mochyPairingCode by remember { mutableStateOf("") }
-    var mochyPairingExpiresAt by remember { mutableStateOf("") }
+    var musicAccess by remember { mutableStateOf(MusicMediaAccess.isGranted(context)) }
+    var musicDetectionEnabled by remember { mutableStateOf(MusicMonitorPrefs.isEnabled(context)) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             ActivityMonitorService.start(context)
@@ -98,11 +96,6 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
             enabled = result.enabled
             visibility = result.visibility
             devices = result.devices
-            val music = runCatching { withContext(Dispatchers.IO) { api.mochyConnection(session) } }.getOrNull()
-            mochyEnabled = music?.enabled == true
-            mochyConnected = music?.connected == true
-            mochyDeviceName = music?.deviceName
-            mochyLastSeen = music?.lastSeenAt
         } catch (e: Exception) {
             error = e.message ?: "Could not load activity settings."
         } finally {
@@ -117,6 +110,8 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
                 monitoring = ActivityMonitorPrefs.requested(context)
                 selectedPackages = ActivityMonitorPrefs.selectedPackages(context)
                 apps = InstalledActivityApps.load(context)
+                musicAccess = MusicMediaAccess.isGranted(context)
+                musicDetectionEnabled = MusicMonitorPrefs.isEnabled(context)
             }
         }
         lifecycle.addObserver(observer)
@@ -136,7 +131,8 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
                 if (!nextEnabled) {
                     ActivityMonitorService.stop(context)
                     monitoring = false
-                    mochyEnabled = false
+                    MusicMonitorPrefs.setEnabled(context, false)
+                    musicDetectionEnabled = false
                 }
                 notice = if (nextEnabled) "MIZAKI activity sharing is enabled." else "Activity sharing is off and current activities were cleared."
             } catch (e: Exception) {
@@ -238,31 +234,34 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
         }
         MizGroup {
             MizRow(
-                title = "Mochy Music",
+                title = "Music Presence",
                 sub = when {
-                    mochyConnected -> "Connected to ${mochyDeviceName ?: "your Android companion"}"
-                    else -> "Link the optional MIZAKI Mochy Bridge companion"
+                    !enabled -> "Turn on Rich Presence sharing first"
+                    !musicDetectionEnabled -> "Automatic detection is off"
+                    !musicAccess -> "Waiting for Android media access"
+                    else -> "Listening for supported music and media players"
                 },
                 divider = false,
             )
             MizRow(
-                title = "Share listening activity",
-                sub = if (mochyEnabled) "Song details are included in your shared Rich Presence." else "Off until you enable it.",
+                title = "Auto-detect music apps",
+                sub = "Detect active Android media sessions automatically. No Mochy pairing code is needed.",
                 trailing = {
-                    MizSwitch(mochyEnabled, { next ->
-                        if (!enabled) {
-                            error = "Turn on MIZAKI Rich Presence sharing first."
+                    MizSwitch(musicDetectionEnabled, { next ->
+                        if (next && !enabled) {
+                            error = "Turn on MIZAKI activity sharing first."
                         } else {
-                            busy = true
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) { api.updateMochySharing(session, next, visibility) }
-                                    mochyEnabled = next
-                                    notice = if (next) "Mochy listening activity is enabled." else "Mochy listening activity is paused."
-                                } catch (e: Exception) {
-                                    error = e.message ?: "Could not update Mochy sharing."
-                                } finally {
-                                    busy = false
+                            MusicMonitorPrefs.setEnabled(context, next)
+                            musicDetectionEnabled = next
+                            if (next && !musicAccess) {
+                                runCatching { MusicMediaAccess.openSettings(context) }
+                                    .onFailure { error = "Android could not open Notification Access settings." }
+                                notice = "Allow MIZAKI under Notification Access, then return here."
+                            } else {
+                                notice = if (next) {
+                                    "Music detection is enabled. Supported active media players will be detected automatically."
+                                } else {
+                                    "Automatic music detection is off and your current listening activity will be cleared."
                                 }
                             }
                         }
@@ -270,63 +269,23 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
                 },
                 divider = false,
             )
-            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MizButton(
-                    if (mochyConnected) "Generate new code" else "Generate pairing code",
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            try {
-                                val code = withContext(Dispatchers.IO) { api.createMochyPairingCode(session) }
-                                mochyPairingCode = code.code
-                                mochyPairingExpiresAt = code.expiresAt
-                                notice = "Enter this code in the MIZAKI Mochy Bridge companion."
-                            } catch (e: Exception) {
-                                error = e.message ?: "Could not create Mochy pairing code."
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
-                    enabled = !busy,
-                    style = ButtonStyle.Tinted,
-                )
-                if (mochyConnected) {
-                    MizButton(
-                        "Disconnect",
-                        onClick = {
-                            busy = true
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) { api.disconnectMochy(session) }
-                                    mochyConnected = false
-                                    mochyEnabled = false
-                                    mochyDeviceName = null
-                                    mochyLastSeen = null
-                                    mochyPairingCode = ""
-                                    notice = "Mochy companion disconnected and its token revoked."
-                                } catch (e: Exception) {
-                                    error = e.message ?: "Could not disconnect Mochy."
-                                } finally {
-                                    busy = false
-                                }
-                            }
-                        },
-                        enabled = !busy,
-                        style = ButtonStyle.Danger,
-                    )
-                }
-            }
-            if (mochyConnected && mochyLastSeen != null) {
-                Text("Last companion contact: ${mochyLastSeen}", color = colors.muted, modifier = Modifier.padding(horizontal = 16.dp))
-            }
-            if (mochyPairingCode.isNotBlank()) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("ONE-TIME MOCHY CODE", color = colors.muted)
-                    Text(mochyPairingCode, color = colors.label)
-                    Text("Expires ${mochyPairingExpiresAt}", color = colors.muted)
-                }
-            }
+            MizRow(
+                title = "Android media access",
+                sub = if (musicAccess) "Granted" else "Not granted",
+                trailing = {
+                    MizButton("Open settings", onClick = {
+                        runCatching { MusicMediaAccess.openSettings(context) }
+                            .onFailure { error = "Android could not open Notification Access settings." }
+                        notice = "Enable MIZAKI in Notification Access, then return here."
+                    }, style = ButtonStyle.Gray)
+                },
+                divider = false,
+            )
+            Text(
+                "MIZAKI reads track metadata and playback state exposed by Android media sessions, such as the player name, title, artist, album and progress. It does not read notification text, messages, screens or private app data. Some players may not expose media-session information.",
+                color = colors.muted,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
         }
         MizGroup {
             Text("Custom activity", color = colors.label, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
@@ -414,7 +373,7 @@ fun PresenceSettingsSection(session: Session, api: PresenceApi) {
         if (loading) GroupFooter("Loading activity settings…")
         if (error.isNotBlank()) Text(error, color = colors.red)
         if (notice.isNotBlank()) Text(notice, color = colors.soft)
-        GroupFooter("Activity sharing is opt-in. Android reads only the foreground app name from Usage Access. The app allow-list stays on this device. An ongoing notification includes a Stop action; unsupported apps are never guessed.")
+        GroupFooter("Activity sharing is opt-in. Foreground app detection uses Usage Access; music detection uses Android's user-granted Notification Access for published media-session metadata only. Lyrics are not uploaded to MIZAKI's servers.")
     }
 
     if (showAppPicker) {
