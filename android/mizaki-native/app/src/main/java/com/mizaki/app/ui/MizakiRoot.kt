@@ -90,7 +90,10 @@ import kotlinx.coroutines.launch
 fun MizakiRoot(container: AppContainer) {
     val appearance by container.prefs.appearance.collectAsState()
     val auth by container.auth.state.collectAsState()
-    LaunchedEffect(Unit) { container.auth.restore() }
+    LaunchedEffect(Unit) {
+        container.auth.restore()
+        container.updates.check()
+    }
 
     MizakiTheme(appearance) {
         SystemBars(light = Miz.colors.isLight)
