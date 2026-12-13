@@ -8,6 +8,17 @@ import { clearMochyActivity, syncMochyActivity } from "./presence.ts";
 type Visibility = "everyone" | "friends" | "nobody";
 type PresenceSettings = { enabled: boolean; visibility: Visibility };
 
+async function readSharedPresenceSettings(userId: string, env: Env): Promise<{ enabled: boolean }> {
+  const response = await supabaseRequest(
+    env,
+    `activity_presence_settings?select=enabled&user_id=eq.${encodeURIComponent(userId)}&limit=1`
+  );
+  if (!response.ok) throw new Error("Could not verify MIZAKI Rich Presence settings.");
+  const rows = await response.json() as { enabled?: boolean }[];
+  return { enabled: rows[0]?.enabled === true };
+}
+
+
 const PAIRING_LIFETIME_MS = 5 * 60 * 1000;
 const PRESENCE_LIFETIME_MS = 90 * 1000;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -128,6 +139,12 @@ async function updateUserSettings(request: Request, env: Env): Promise<Response>
   }
 
   const settings: PresenceSettings = { enabled: body.enabled, visibility: body.visibility };
+  if (settings.enabled) {
+    const globalSettings = await readSharedPresenceSettings(memberId, env).catch(() => null);
+    if (!globalSettings?.enabled) {
+      return jsonError("Turn on MIZAKI Rich Presence sharing before enabling Mochy activity.", 409);
+    }
+  }
   if (!await saveSettings(memberId, env, settings)) {
     return jsonError("Could not save Mochy sharing settings.", 500);
   }
