@@ -120,21 +120,24 @@ describe("immediate profile media publishing", () => {
   });
 
   it("requires authentication before receiving an image", async () => {
-    installFakeFetch({ authOk: false });
+    options = { authOk: false };
+    calls = [];
     const response = await upload();
     assert.equal(response.status, 401);
     assert.equal(calls.some((call) => call.url.includes("/storage/v1/object/profile-media/")), false);
   });
 
   it("does not update the profile when public storage rejects the upload", async () => {
-    installFakeFetch({ uploadStatus: 500 });
+    options = { uploadStatus: 500 };
+    calls = [];
     const response = await upload();
     assert.equal(response.status, 502);
     assert.equal(calls.some((call) => call.url.includes("/rest/v1/profiles?")), false);
   });
 
   it("deletes the uploaded object if attaching it to the profile fails", async () => {
-    installFakeFetch({ profileStatus: 500 });
+    options = { profileStatus: 500 };
+    calls = [];
     const response = await upload();
     assert.equal(response.status, 500);
     assert.ok(calls.some((call) => call.url.includes("/storage/v1/object/profile-media/") && call.method === "POST"));
