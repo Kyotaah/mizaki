@@ -49,6 +49,13 @@ function randomDeviceToken(): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
+async function isOptionalTableMissing(response: Response): Promise<boolean> {
+  if (response.status === 404) return true;
+  if (response.status !== 400) return false;
+  const body = await response.clone().json().catch(() => null) as { code?: string } | null;
+  return body?.code === "PGRST205" || body?.code === "42P01";
+}
+
 async function readSettings(userId: string, env: Env): Promise<PresenceSettings> {
   const response = await supabaseRequest(
     env,
@@ -203,7 +210,7 @@ async function updateSettings(request: Request, env: Env): Promise<Response> {
       : { enabled: false, visibility: settings.visibility, updated_at: nowIso() },
     "return=minimal"
   );
-  if (!mochySettings.ok) {
+  if (!mochySettings.ok && !await isOptionalTableMissing(mochySettings)) {
     return jsonError("Activity sharing was saved, but the legacy music sharing settings could not be synchronized.", 500);
   }
 
@@ -212,7 +219,7 @@ async function updateSettings(request: Request, env: Env): Promise<Response> {
       clearActivities(userId, env),
       supabaseRequest(env, `mochy_presence?user_id=eq.${encodeURIComponent(userId)}`, "DELETE"),
     ]);
-    if (!activitiesCleared || !mochyCleared.ok) {
+    if (!activitiesCleared || (!mochyCleared.ok && !await isOptionalTableMissing(mochyCleared))) {
       return jsonError("Sharing is off, but older activity could not be completely cleared yet. Please retry.", 500);
     }
   }
