@@ -36,7 +36,7 @@ import com.mizaki.app.ui.components.ProfileCard
 import com.mizaki.app.ui.theme.Miz
 
 @Composable
-fun ProfileScreen(vm: HomeViewModel, modifier: Modifier = Modifier) {
+fun ProfileScreen(vm: HomeViewModel, onEdit: () -> Unit, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
     val c = Miz.colors
     PageBox(modifier) { _, width ->
@@ -52,6 +52,7 @@ fun ProfileScreen(vm: HomeViewModel, modifier: Modifier = Modifier) {
                     MizButton("Try again", vm::load, style = ButtonStyle.Tinted)
                 }
                 is ProfileUi.Ready -> {
+                    MizButton("Edit profile", onEdit, style = ButtonStyle.Tinted, block = true)
                     // Side by side from 720dp, like the website's profile layout.
                     if (Layout.profileTwoPane(width)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.Top) {

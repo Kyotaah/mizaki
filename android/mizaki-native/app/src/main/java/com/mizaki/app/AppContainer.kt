@@ -6,6 +6,8 @@ import com.mizaki.app.core.auth.AuthRepository
 import com.mizaki.app.core.auth.KeystoreSessionStorage
 import com.mizaki.app.core.auth.SecureSessionStore
 import com.mizaki.app.core.data.AchievementsApi
+import com.mizaki.app.core.data.FriendsApi
+import com.mizaki.app.core.data.NotificationsApi
 import com.mizaki.app.core.data.ProfileApi
 import com.mizaki.app.core.data.RestClient
 import com.mizaki.app.core.http.Http
@@ -32,5 +34,7 @@ class AppContainer(context: Context) {
     private val rest = RestClient(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_ANON_KEY, BuildConfig.WORKER_URL, http)
     val profileApi = ProfileApi(rest)
     val achievementsApi = AchievementsApi(rest)
+    val friendsApi = FriendsApi(rest)
+    val notificationsApi = NotificationsApi(rest)
     val prefs = PrefsRepository(context)
 }

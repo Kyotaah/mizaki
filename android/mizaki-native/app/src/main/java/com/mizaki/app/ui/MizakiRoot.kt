@@ -35,6 +35,17 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.mizaki.app.ui.friends.FriendsScreen
+import com.mizaki.app.ui.friends.FriendsViewModel
+import com.mizaki.app.ui.home.ProfileUi
+import com.mizaki.app.ui.inbox.NotificationsScreen
+import com.mizaki.app.ui.inbox.NotificationsViewModel
+import com.mizaki.app.ui.profile.EditProfileScreen
+import com.mizaki.app.ui.profile.EditProfileViewModel
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -109,16 +120,27 @@ private fun SystemBars(light: Boolean) {
 
 private object Route {
     const val HOME = "home"
+    const val FRIENDS = "friends"
     const val PROFILE = "profile"
     const val ACHIEVEMENTS = "achievements"
     const val SETTINGS = "settings"
-    val tabs = listOf(HOME, PROFILE, ACHIEVEMENTS, SETTINGS)
+    const val EDIT_PROFILE = "profile/edit"
+    const val NOTIFICATIONS = "notifications"
+    val tabs = listOf(HOME, FRIENDS, PROFILE, ACHIEVEMENTS, SETTINGS)
+
+    /** Pages that open from a tab keep that tab highlighted. */
+    fun tabFor(route: String?): String? = when (route) {
+        EDIT_PROFILE -> PROFILE
+        NOTIFICATIONS -> HOME
+        else -> route
+    }
 }
 
-private val TAB_ITEMS = listOf(
-    NavItem("Home", IconKind.Home),
+private fun tabItems(friendRequests: Int, unreadNotifications: Int) = listOf(
+    NavItem("Home", IconKind.Home, badge = unreadNotifications),
+    NavItem("Friends", IconKind.Users, badge = friendRequests),
     NavItem("Profile", IconKind.User),
-    NavItem("Achievements", IconKind.Trophy),
+    NavItem("Achievements", IconKind.Trophy, short = "Awards"),
     NavItem("Settings", IconKind.Sliders),
 )
 
@@ -136,11 +158,30 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
     val c = Miz.colors
     val reduced = LocalReducedMotion.current
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
-    val selected = Route.tabs.indexOf(route).coerceAtLeast(0)
+    val selected = Route.tabs.indexOf(Route.tabFor(route)).coerceAtLeast(0)
     val uid = state.session.userId
     val homeVm: HomeViewModel = viewModel(key = "home-$uid", factory = HomeViewModel.Factory(container.auth, container.profileApi))
     val achievementsVm: AchievementsViewModel =
         viewModel(key = "ach-$uid", factory = AchievementsViewModel.Factory(container.auth, container.achievementsApi))
+    val friendsVm: FriendsViewModel = viewModel(key = "friends-$uid", factory = FriendsViewModel.Factory(container.auth, container.friendsApi))
+    val inboxVm: NotificationsViewModel =
+        viewModel(key = "inbox-$uid", factory = NotificationsViewModel.Factory(container.auth, container.notificationsApi))
+    val friendsUi by friendsVm.state.collectAsState()
+    val inboxUi by inboxVm.state.collectAsState()
+    val tabItems = tabItems(friendsUi.incomingCount, inboxUi.unread)
+
+    // Keeps the badges fresh while the app is on screen: every 90 seconds, and straight away when it comes back.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(uid, lifecycle) {
+        var first = true
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                if (!first) { friendsVm.refresh(silent = true); inboxVm.refresh(silent = true) }
+                first = false
+                delay(90_000)
+            }
+        }
+    }
 
     val width = widthDp()
     val sidebar = Layout.useSidebar(width)
@@ -182,12 +223,28 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
                             composable(Route.HOME) {
                                 HomeScreen(
                                     homeVm,
+                                    unreadNotifications = inboxUi.unread,
                                     onOpenProfile = { nav.goTab(Route.PROFILE) },
+                                    onOpenNotifications = { nav.navigate(Route.NOTIFICATIONS) { launchSingleTop = true } },
                                     onOpenAchievements = { nav.goTab(Route.ACHIEVEMENTS) },
                                     onOpenSettings = { nav.goTab(Route.SETTINGS) },
                                 )
                             }
-                            composable(Route.PROFILE) { ProfileScreen(homeVm) }
+                            composable(Route.FRIENDS) { FriendsScreen(friendsVm) }
+                            composable(Route.PROFILE) { ProfileScreen(homeVm, onEdit = { nav.navigate(Route.EDIT_PROFILE) { launchSingleTop = true } }) }
+                            composable(Route.EDIT_PROFILE) {
+                                val profile = (homeVm.state.value as? ProfileUi.Ready)?.profile
+                                if (profile == null) {
+                                    LaunchedEffect(Unit) { nav.popBackStack() }
+                                } else {
+                                    val editVm: EditProfileViewModel = viewModel(
+                                        key = "edit-$uid",
+                                        factory = EditProfileViewModel.Factory(container.auth, container.profileApi, profile, homeVm::applyProfile),
+                                    )
+                                    EditProfileScreen(editVm, onBack = { nav.popBackStack() })
+                                }
+                            }
+                            composable(Route.NOTIFICATIONS) { NotificationsScreen(inboxVm, onBack = { nav.popBackStack() }) }
                             composable(Route.ACHIEVEMENTS) { AchievementsScreen(achievementsVm) }
                             composable(Route.SETTINGS) {
                                 SettingsScreen(state.session, container.prefs, onSignOut = { scope.launch { container.auth.signOut() } })
@@ -199,7 +256,7 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
 
             // Navigation floats above the recorded content.
             if (sidebar) {
-                GlassSidebar(TAB_ITEMS, selected, { nav.goTab(Route.tabs[it]) }, Modifier.align(Alignment.CenterStart))
+                GlassSidebar(tabItems, selected, { nav.goTab(Route.tabs[it]) }, Modifier.align(Alignment.CenterStart))
             } else if (!imeOpen) {
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -207,7 +264,7 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
                         .padding(start = Layout.TAB_BAR_SIDE_MARGIN_DP.dp, end = Layout.TAB_BAR_SIDE_MARGIN_DP.dp, bottom = Layout.TAB_BAR_BOTTOM_MARGIN_DP.dp),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    GlassTabBar(TAB_ITEMS, selected, { nav.goTab(Route.tabs[it]) }, Modifier.widthIn(max = Layout.TAB_BAR_MAX_DP.dp))
+                    GlassTabBar(tabItems, selected, { nav.goTab(Route.tabs[it]) }, Modifier.widthIn(max = Layout.TAB_BAR_MAX_DP.dp))
                 }
             }
         }
