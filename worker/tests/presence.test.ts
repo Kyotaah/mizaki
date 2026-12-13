@@ -23,7 +23,9 @@ type SourceDevice = { id: string; user_id: string; source_key: string; token_has
 let originalFetch: typeof fetch;
 let settings: Settings[];
 let activities: Activity[];
-let friendships: Friendship[];\nlet pairings: Pairing[];\nlet sourceDevices: SourceDevice[];
+let friendships: Friendship[];
+let pairings: Pairing[];
+let sourceDevices: SourceDevice[];
 
 function reply(data: unknown, status = 200): Response {
   return Response.json(data, { status });
