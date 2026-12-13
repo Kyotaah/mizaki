@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.text.TextUtils
 
 /** User-controlled Android Notification Access required to enumerate other apps' media sessions. */
 object MusicMediaAccess {
