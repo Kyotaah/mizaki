@@ -285,15 +285,23 @@ class ProfileApiEditTest {
         assertTrue(f.seen.isEmpty())
     }
 
-    @Test fun uploadChecksTheImageThenSendsMultipart() {
-        val f = Fake { HttpResponse(202, """{"success":true,"status":"pending"}""") }
+    @Test fun uploadChecksTheImageAndReturnsTheImmediatelyPublishedUrl() {
+        val publicUrl = "https://x.supabase.co/storage/v1/object/public/profile-media/$me/banner-1.png"
+        val f = Fake { HttpResponse(200, """{"success":true,"status":"published","mediaType":"banner","url":"$publicUrl"}""") }
         val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0)
-        ProfileApi(f.rest).uploadMedia(session, MediaKind.Banner, "image/png", png)
+        assertEquals(publicUrl, ProfileApi(f.rest).uploadMedia(session, MediaKind.Banner, "image/png", png))
         assertEquals("https://w.test/api/profile/media", f.last.url)
         assertTrue(f.last.contentType!!.startsWith("multipart/form-data; boundary="))
         val text = String(f.last.bodyBytes!!, Charsets.ISO_8859_1)
-        assertTrue(text.contains("name=\"mediaType\"\r\n\r\nbanner"))
-        assertTrue(text.contains("filename=\"upload.png\""))
+        assertTrue(text.contains("name=\\"mediaType\\"\\r\\n\\r\\nbanner"))
+        assertTrue(text.contains("filename=\\"upload.png\\""))
+    }
+
+    @Test fun uploadDoesNotTreatAQueuedReviewAsPublished() {
+        val f = Fake { HttpResponse(202, """{"success":true,"status":"pending"}""") }
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0)
+        val error = expectRejected { ProfileApi(f.rest).uploadMedia(session, MediaKind.Avatar, "image/png", png) }
+        assertEquals(DataException.Kind.Server, error.kind)
     }
 
     @Test fun aBadImageIsRefusedLocally() {
