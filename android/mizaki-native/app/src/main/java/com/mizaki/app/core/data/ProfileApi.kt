@@ -65,14 +65,20 @@ class ProfileApi(private val rest: RestClient) {
         return ((reply as? JsonObject)?.get("username") as? JsonPrimitive)?.contentOrNull ?: name
     }
 
-    /** Sends an image to the Worker's review queue. It shows on the profile only after MIZAKI approves it. */
-    fun uploadMedia(session: Session, kind: MediaKind, mime: String?, bytes: ByteArray) {
+    /** Uploads a validated image; the Worker publishes it and updates the profile before returning. */
+    fun uploadMedia(session: Session, kind: MediaKind, mime: String?, bytes: ByteArray): String {
         ProfileMediaRules.error(kind, mime, bytes)?.let { throw DataException(DataException.Kind.Rejected, it) }
         val form = MultipartBody.build(
             mapOf("mediaType" to kind.field),
             FilePart("file", "upload." + ProfileMediaRules.extension(mime!!), mime, bytes),
         )
-        rest.workerMultipart("/api/profile/media", session, form)
+        val reply = rest.workerMultipart("/api/profile/media", session, form) as? JsonObject
+        val status = (reply?.get("status") as? JsonPrimitive)?.contentOrNull
+        val url = (reply?.get("url") as? JsonPrimitive)?.contentOrNull
+        if (status != "published" || url.isNullOrBlank()) {
+            throw DataException(DataException.Kind.Server, "MIZAKI did not confirm that the image was published.")
+        }
+        return url
     }
 
     /** Clearing a picture is allowed directly: only publishing a new one needs review. */
