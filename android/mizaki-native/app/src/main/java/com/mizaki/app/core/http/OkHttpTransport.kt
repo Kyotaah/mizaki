@@ -10,7 +10,11 @@ class OkHttpTransport(private val client: OkHttpClient) : Http {
     override fun execute(request: HttpRequest): HttpResponse {
         val builder = Request.Builder().url(request.url)
         request.headers.forEach { (k, v) -> builder.header(k, v) }
-        val body = request.body?.toRequestBody("application/json; charset=utf-8".toMediaType())
+        val body = when {
+            request.bodyBytes != null -> request.bodyBytes.toRequestBody((request.contentType ?: "application/octet-stream").toMediaType())
+            request.body != null -> request.body.toRequestBody((request.contentType ?: "application/json; charset=utf-8").toMediaType())
+            else -> null
+        }
         builder.method(request.method, body ?: if (request.method == "GET" || request.method == "HEAD") null else "".toRequestBody())
         try {
             client.newCall(builder.build()).execute().use { response ->
