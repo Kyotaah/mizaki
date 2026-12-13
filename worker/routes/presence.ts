@@ -196,11 +196,10 @@ async function updateSettings(request: Request, env: Env): Promise<Response> {
   if (settings.enabled && !previous.enabled && !await clearActivities(userId, env)) {
     return jsonError("Could not clear older activity before enabling sharing. Please try again.", 500);
   }
-  if (!await saveSettings(userId, env, settings)) {
-    return jsonError("Could not save activity sharing settings.", 500);
-  }
 
-  // Keep the legacy Mochy listening card under the same master audience and opt-out.
+  // Synchronize the optional legacy Mochy visibility before saving the shared setting.
+  // This ordering avoids leaving the richer music card visible to a broader audience
+  // if the legacy settings update fails during a privacy change.
   const mochySettings = await supabaseRequest(
     env,
     `mochy_presence_settings?user_id=eq.${encodeURIComponent(userId)}`,
@@ -211,7 +210,11 @@ async function updateSettings(request: Request, env: Env): Promise<Response> {
     "return=minimal"
   );
   if (!mochySettings.ok && !await isOptionalTableMissing(mochySettings)) {
-    return jsonError("Activity sharing was saved, but the legacy music sharing settings could not be synchronized.", 500);
+    return jsonError("Could not synchronize the legacy music sharing privacy setting. No global change was applied.", 500);
+  }
+
+  if (!await saveSettings(userId, env, settings)) {
+    return jsonError("Could not save activity sharing settings.", 500);
   }
 
   if (!settings.enabled) {
