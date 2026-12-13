@@ -17,5 +17,9 @@
 | 13 | Debug-signed release | n/a | Release only from protected secrets; CI refuses debug key for release. |
 | 14 | RLS gaps | Reviewed in audit, see backend map | Backend tests required for any new table (RLS on, policies, indexes). |
 | 15 | Password in Worker call | `/api/profile/username` takes password | Send over HTTPS only; never log; clear from memory after. |
+| 16 | Shared activity leaks to strangers | Activity can reveal app/game usage | Activity tables are service-role-only; profile reads pass through Worker checks for Everyone/Friends/Nobody; sharing defaults off; friendship lookup failures return no activity. |
+| 17 | Forged game integration | A normal client could label activity as a connected game | Signed-in clients may publish only manual/Android sources; paired tokens may publish only game-sdk; Mochy is server-adapter-only. Connector tokens are hash-stored and revocable. |
+| 18 | Stale activity after stop/revoke | A disconnected source may leave an activity visible | 90-second server expiry, scheduled cleanup, explicit clear on global opt-out and game connector revocation. |
+| 19 | Over-collection from Android | App usage metadata can be sensitive | Usage Access is user-granted; allow-list is local; only foreground package ID and display label are sent. No notification, message, accessibility, browser or app-content inspection.
 
 Not verified: Supabase dashboard settings (email confirmation, redirect URL allowlist, JWT expiry, Realtime limits) cannot be read from the repo. Needs the owner to confirm.
