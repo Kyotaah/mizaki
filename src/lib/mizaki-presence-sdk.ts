@@ -71,6 +71,14 @@ export class MizakiPresenceClient {
     return new MizakiPresenceClient({ baseUrl, accessToken: result.accessToken, fetcher });
   }
 
+  /**
+   * Return the scoped credential so the host integration can persist it in its
+   * own secure per-user store. Never log or embed this value in a shared build.
+   */
+  exportCredentialForSecureStorage(): string {
+    return this.accessToken;
+  }
+
   /** Publish the connector's current activity. Refresh it every 25–30 seconds while active. */
   async publish(activity: PresenceActivityInput): Promise<void> {
     if (!/^[A-Za-z0-9._:-]{1,64}$/.test(activity.activityKey)) {
