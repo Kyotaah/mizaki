@@ -2,6 +2,8 @@
 
 This is the connector contract for games and apps that can deliberately integrate with MIZAKI Rich Presence. It does not provide universal game detection. An integration must know the current activity from its own game/app state and publish only that activity.
 
+The repository also includes a small reusable TypeScript client at `src/lib/mizaki-presence-sdk.ts`. It wraps the one-time exchange, publishes only the `game-sdk` source, and clears a connector activity. Its contract tests live in `worker/tests/presence-sdk.test.ts`. The game/app is responsible for storing its returned per-user token safely and scheduling the heartbeat while its real activity is active.
+
 ## 1. Member pairing
 
 1. The player signs in to MIZAKI.
@@ -44,7 +46,7 @@ Response:
 {"success":true,"accessToken":"<scoped_connector_token>","sourceKey":"game-sdk"}
 ```
 
-The returned token is a bearer credential for this member's `game-sdk` source only. Store it in the integration's private per-user credential store. Never include a shared player token in a public executable, shared config, logs, crash report, or source repository. The user can revoke it from MIZAKI Settings.
+The returned token is a bearer credential for this member's `game-sdk` source only. Store it in the integration's private per-user credential store. Never include a shared player token in a public executable, shared config, logs, crash report, or source repository. The user can revoke it from MIZAKI Settings. Revoking a game connector also clears current `game-sdk` activities before the credential is deleted.
 
 If the exchange fails, ask the player to generate a new code. Do not retry an expired or already-used code.
 
