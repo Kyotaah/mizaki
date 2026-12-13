@@ -34,7 +34,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun HomeScreen(vm: HomeViewModel, onOpenProfile: () -> Unit, onOpenAchievements: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    vm: HomeViewModel, unreadNotifications: Int, onOpenProfile: () -> Unit, onOpenNotifications: () -> Unit,
+    onOpenAchievements: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier,
+) {
     val state by vm.state.collectAsState()
     val c = Miz.colors
     val caption = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault()))
@@ -58,6 +61,10 @@ fun HomeScreen(vm: HomeViewModel, onOpenProfile: () -> Unit, onOpenAchievements:
                             tile = { MizAvatar(p.displayName.ifBlank { p.username }, p.avatarUrl, size = 40.dp) },
                         )
                         MizRow(
+                            title = "Notifications", sub = if (unreadNotifications > 0) "$unreadNotifications unread" else "Mentions and replies", chevron = true, onClick = onOpenNotifications,
+                            tile = { MizTile(c.red) { MizIcon(IconKind.Bell, Color.White, size = 18.dp) } },
+                        )
+                        MizRow(
                             title = "Achievements", sub = "See what you have unlocked", chevron = true, onClick = onOpenAchievements,
                             tile = { MizTile(c.orange) { MizIcon(IconKind.Trophy, Color.White, size = 18.dp) } },
                         )
@@ -66,7 +73,7 @@ fun HomeScreen(vm: HomeViewModel, onOpenProfile: () -> Unit, onOpenAchievements:
                             tile = { MizTile(c.indigo) { MizIcon(IconKind.Sliders, Color.White, size = 18.dp) } },
                         )
                     }
-                    MizBanner("Servers, messages and friends are coming in the next phases. Use the website for those for now.", kind = BannerKind.Info)
+                    MizBanner("Servers and messages are coming in the next phases. Use the website for those for now.", kind = BannerKind.Info)
                 }
             }
         }

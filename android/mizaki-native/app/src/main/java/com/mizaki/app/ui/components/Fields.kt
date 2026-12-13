@@ -43,6 +43,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -72,6 +74,9 @@ fun MizField(
     onDone: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else 6,
 ) {
     val c = Miz.colors
     val reduced = LocalReducedMotion.current
@@ -86,7 +91,9 @@ fun MizField(
             value = value,
             onValueChange = onChange,
             enabled = enabled,
-            singleLine = true,
+            singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
             textStyle = MizType.body.copy(color = c.label),
             cursorBrush = SolidColor(c.accent),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
@@ -96,8 +103,8 @@ fun MizField(
             decorationBox = { inner ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(c.fill)
-                        .border(2.5.dp, ring, shape).padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .border(2.5.dp, ring, shape).padding(horizontal = 14.dp, vertical = if (singleLine) 0.dp else 12.dp),
+                    verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     leading?.invoke()
@@ -212,4 +219,21 @@ fun MizSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, 
             }
         }
     }
+}
+
+/** A thin iOS-style slider: accent fill, white thumb. [description] is read by TalkBack together with the value. */
+@Composable
+fun MizSlider(
+    value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, description: String,
+    modifier: Modifier = Modifier, steps: Int = 0,
+) {
+    val c = Miz.colors
+    androidx.compose.material3.Slider(
+        value = value, onValueChange = onChange, valueRange = range, steps = steps,
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = description },
+        colors = androidx.compose.material3.SliderDefaults.colors(
+            thumbColor = Color.White, activeTrackColor = c.accent, inactiveTrackColor = c.fill,
+            activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
+        ),
+    )
 }

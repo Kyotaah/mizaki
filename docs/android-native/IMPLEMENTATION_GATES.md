@@ -175,3 +175,23 @@ Not verified, said plainly:
 - Decoration glow uses a blur mask, API 28 and up. Below that, glowing nodes are skipped.
 - Live sign-in with the new `sb_publishable_` key was never run. The repo secret `MIZAKI_SUPABASE_ANON_KEY` could not be confirmed from here.
 Status: Implemented, Unit-tested (JVM), CI-compiled. Emulator-tested: no. Physical-device-tested: no.
+
+### Gate 2 — Profile editing, friends, notification inbox: implemented, compiled and unit-tested in CI, NOT device-verified (2026-12-14)
+Branch `native/phase-2`, PR #53 (stacked on #52). No database changes: everything uses tables and functions already on `main`.
+Built:
+- Edit profile: display name, bio, accent and custom colors (hue, saturation, brightness, the website's 12 presets, hex), effect, layout, corner shape, live preview. Saves only the columns that changed (`display_name`, `bio`, `profile_appearance`) through PostgREST.
+- Username change through the Worker (`POST /api/profile/username`), password checked by the server. The password is held in memory only until the request ends, never saved to instance state, never logged, and never copied into an error message.
+- Avatar and banner upload through the Worker (`POST /api/profile/media`, multipart). The Worker checks authentication, MIME type, size (5 MB and 10 MB), and file signature, uploads to the public bucket, then updates the profile URL before returning success. Remove sets the column to null, as the database allows.
+- Friends: search by username prefix, send, accept, decline, cancel, remove. Same queries as `src/lib/friends.ts`.
+- Notification inbox: mentions and replies from the existing `notifications` table, mark all read. A missing table or function means "nothing yet", like the website.
+- Red count dots on the Friends and Home tabs (count badges in the sidebar), refreshed every 90 seconds while the app is open and when it returns to the foreground.
+Evidence:
+- CI `MIZAKI Native Android` on `d4f5abc`: compile, unit tests and debug APK all green (artifact about 11.1 MB). I could not download the test report from here, so I cannot quote the exact total. The Gradle step passed, and locally I ran 58 new tests green: the write paths, multipart, profile and media rules, friends, notifications, HSL color port against values produced by the website's own code, and the edit-form rules.
+- Injected a bug into a copy of `updateProfile` (adding `username` to the saved columns): the test for it failed, as it should.
+Not verified, said plainly:
+- No emulator or phone. The screens, the image picker, the keyboard behavior and the tab badges have never been seen running.
+- No live call to Supabase or the Worker from here: the request shapes are tested against fakes, copied from the website's code. First real use may show a difference.
+- Bio uses a multi-line field and a Material slider styled to match; neither was seen on a device.
+Not built (needs your approval first): blocking. Draft migration, rollback and 37 SQL checks are in `docs/android-native/proposed-migrations/`. Push notifications are still Phase 7.
+Status: Implemented, Unit-tested (JVM), CI-compiled. Emulator-tested: no. Physical-device-tested: no.
+

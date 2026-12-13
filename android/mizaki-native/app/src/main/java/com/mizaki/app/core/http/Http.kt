@@ -6,7 +6,11 @@ data class HttpRequest(
     val method: String,
     val url: String,
     val headers: Map<String, String> = emptyMap(),
+    /** A JSON body. Sent as application/json unless [contentType] says otherwise. */
     val body: String? = null,
+    /** A raw body (for example multipart). Wins over [body]. */
+    val bodyBytes: ByteArray? = null,
+    val contentType: String? = null,
 )
 
 data class HttpResponse(

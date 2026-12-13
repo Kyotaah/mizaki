@@ -25,3 +25,16 @@ Nothing native is built yet. Limits that already exist:
 - Web quirk found, not fixed (the website is out of scope): in `pulse-aura` the twinkling star carries a `transform` attribute that the CSS animation replaces in Chromium, so on the web it twinkles at the top-left corner. Android composes both transforms, so it sits where the artist placed it. A web fix would wrap the star in a `<g transform>`. A test pins `pulse-aura` as the only case.
 - Inter Variable is bundled (SIL OFL 1.1, license in `assets/licenses/`). The font file is about 120 KB.
 - The sign-in key: the app accepts the new `sb_publishable_...` format. A live sign-in with the real key was never run from here.
+
+## Added in Phase 2
+- **Still nothing is device-verified.** Edit profile, Friends, Notifications and the tab badges are CI-compiled and unit-tested against fakes only.
+- No blocking yet. It needs a new table; the draft is waiting for approval (`proposed-migrations/`).
+- No push notifications. The inbox and badges refresh every 90 seconds while the app is open. Nothing arrives when the app is closed (FCM is Phase 7).
+- The inbox rows don't open the server or message yet (servers arrive in Phase 3).
+- Notification tab dot: the website puts its dot on the account button, which the Android layout doesn't have. The Home and Friends tab dots are the closest place. Deliberate difference.
+- Username change needs the password typed in the app, like the website. If the Worker is unreachable it fails; nothing is stored locally.
+- Avatar and banner uploads publish immediately after the Worker validates the image and attaches the public URL to the profile. Legacy requests already waiting in the moderation queue are not automatically migrated.
+- The website saves the whole profile row in one go. Android saves only name, bio and appearance, and username and pictures separately. End result is the same; the request shapes differ.
+- Friend search treats `_` as "any character", exactly like the website (it is a SQL wildcard).
+- Profile colors use three sliders and swatches, no color wheel.
+

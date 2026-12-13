@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -163,7 +166,35 @@ fun BrandMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp =
     }
 }
 
-data class NavItem(val label: String, val icon: IconKind)
+/** [short] is the tab bar label when the full name is too wide (the website uses "Awards"). [badge] is a count of things waiting. The tab bar shows a dot (.count-dot), the sidebar a number (.count-badge). */
+data class NavItem(val label: String, val icon: IconKind, val badge: Int = 0, val short: String? = null)
+
+/** Scales in the way the website's count-pop animation does (from 40% with a bounce). */
+@Composable
+private fun rememberPop(visible: Boolean): Float {
+    val reduced = LocalReducedMotion.current
+    val pop = remember { Animatable(if (visible && !reduced) 0.4f else 1f) }
+    LaunchedEffect(visible) { if (visible && !reduced) { pop.snapTo(0.4f); pop.animateTo(1f, MizMotion.bouncy(false)) } }
+    return pop.value
+}
+
+@Composable
+private fun CountDot(modifier: Modifier = Modifier) {
+    val c = Miz.colors
+    val scale = rememberPop(true)
+    Box(modifier.size(13.dp).graphicsLayer { scaleX = scale; scaleY = scale; alpha = scale.coerceIn(0f, 1f) }.background(c.bg, CircleShape).padding(2.dp).background(c.red, CircleShape))
+}
+
+@Composable
+private fun CountBadge(count: Int, modifier: Modifier = Modifier) {
+    val c = Miz.colors
+    val scale = rememberPop(true)
+    Box(
+        modifier.defaultMinSize(minWidth = 20.dp, minHeight = 20.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+            .background(c.red, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(if (count > 99) "99+" else count.toString(), style = MizType.cap.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1) }
+}
 
 /** The floating pill tab bar of the website's phone layout (.tabbar). */
 @Composable
@@ -197,8 +228,11 @@ private fun TabCell(item: NavItem, active: Boolean, onClick: () -> Unit, modifie
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
-        MizIcon(item.icon, if (active) c.tintText else c.muted, Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }, size = 22.dp)
-        Text(item.label, style = MizType.cap.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = if (active) c.tintText else c.muted, maxLines = 1)
+        Box {
+            MizIcon(item.icon, if (active) c.tintText else c.muted, Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value }, size = 22.dp)
+            if (item.badge > 0) CountDot(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp))
+        }
+        Text(item.short ?: item.label, style = MizType.cap.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = if (active) c.tintText else c.muted, maxLines = 1)
     }
 }
 
@@ -231,7 +265,8 @@ fun GlassSidebar(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit, m
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     MizIcon(item.icon, if (active) c.tintText else c.muted, size = 22.dp)
-                    Text(item.label, style = MizType.rowTitle, color = if (active) c.tintText else c.soft)
+                    Text(item.label, style = MizType.rowTitle, color = if (active) c.tintText else c.soft, modifier = Modifier.weight(1f))
+                    if (item.badge > 0) CountBadge(item.badge)
                 }
             }
         }

@@ -24,3 +24,9 @@ Approved: #49 and #50 merged first; applicationId `com.mizaki.app`; additive mig
 - **ADR-014 Decorations come from the web art.** The web draws 93 decorations as SVG plus CSS keyframes. Redrawing them by hand would drift. A generator exports them to JSON, and a small native SVG and animation engine draws them in Compose. Chosen over `Lottie` or `AndroidSVG` (no CSS animation, new dependencies). Limits are in `KNOWN_LIMITATIONS.md`.
 - **ADR-015 Newer-Java guard.** compileSdk 35 exposes Java 21 list methods that crash on JDK 17 and Android before 15. A unit test scans `app/src/main` and fails the build on them.
 
+## Phase 2 (2026-12-14)
+- **ADR-016 Writes, errors and secrets.** The HTTP layer now sends JSON bodies, multipart uploads, PostgREST writes and RPC calls. A 4xx from a write is a `Rejected` error that carries the server's own sentence (a wrong password is not an expired session; only 401 means sign in again). Request bodies are never copied into errors, and the publishable key is stripped from any message. Reads keep their old meaning.
+- **ADR-017 Narrow saves.** Android saves only the columns that changed. The website upserts the whole profile row. Narrow saves can't overwrite a username or a picture by accident, and fit the column grants.
+- **ADR-018 Images are checked before upload.** Type, size and file signature are checked on the phone with the same rules as the Worker, and the file is read with a size cap so a huge file is never loaded.
+- **ADR-019 Blocking waits for approval.** It needs a table, so no native code depends on it until the migration is approved.
+

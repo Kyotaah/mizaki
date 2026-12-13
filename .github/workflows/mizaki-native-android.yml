@@ -11,6 +11,7 @@ on:
       - "src/lib/rozaki.ts"
       - "src/lib/profile.ts"
       - "src/pages/Settings.tsx"
+      - "src/pages/Profile.tsx"
   push:
     branches: [main]
     paths:
@@ -22,6 +23,7 @@ on:
       - "src/lib/rozaki.ts"
       - "src/lib/profile.ts"
       - "src/pages/Settings.tsx"
+      - "src/pages/Profile.tsx"
   workflow_dispatch:
 
 permissions:

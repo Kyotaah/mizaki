@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mizaki.app.core.auth.AuthRepository
 import com.mizaki.app.core.data.DataException
+import com.mizaki.app.core.data.userMessage
 import com.mizaki.app.core.data.Profile
 import com.mizaki.app.core.data.ProfileApi
 import kotlinx.coroutines.Dispatchers
@@ -33,16 +34,15 @@ class HomeViewModel(private val auth: AuthRepository, private val api: ProfileAp
                 ProfileUi.Ready(withContext(Dispatchers.IO) { api.fetchProfile(session) })
             } catch (e: DataException) {
                 ProfileUi.Failed(
-                    when (e.kind) {
-                        DataException.Kind.Network -> "Can't reach MIZAKI. Check your connection."
-                        DataException.Kind.NotFound -> "Your profile row is missing. Open the website once to finish setup."
-                        DataException.Kind.Unauthorized -> "Your session was rejected. Sign out and sign in again."
-                        DataException.Kind.Server -> "MIZAKI had a problem loading your profile."
-                    }
+                    if (e.kind == DataException.Kind.NotFound) "Your profile row is missing. Open the website once to finish setup."
+                    else e.userMessage()
                 )
             }
         }
     }
+
+    /** Called by the editor after a save so Home and Profile show the new values without another request. */
+    fun applyProfile(profile: com.mizaki.app.core.data.Profile) { _state.value = ProfileUi.Ready(profile) }
 
     class Factory(private val auth: AuthRepository, private val api: ProfileApi) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
