@@ -135,6 +135,14 @@ beforeEach(() => {
       }
     }
 
+    if (table === "mochy_presence_settings" && method === "PATCH") {
+      return new Response(null, { status: 204 });
+    }
+
+    if (table === "mochy_presence" && method === "DELETE") {
+      return new Response(null, { status: 204 });
+    }
+
     if (table === "activity_presence_settings") {
       if (method === "GET") return reply(settings.filter((row) => row.user_id === eq("user_id")));
       if (method === "POST") {
