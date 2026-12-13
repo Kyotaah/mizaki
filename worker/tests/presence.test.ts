@@ -227,6 +227,8 @@ describe("Phase 2.5 shared activity presence", () => {
     assert.equal((await call("/api/presence/activity", "PUT", { ...base, sourceKey: "untrusted-source" })).status, 400);
     assert.equal((await call("/api/presence/activity", "PUT", { ...base, activityKey: "../private" })).status, 400);
     assert.equal((await call("/api/presence/activity", "PUT", { ...base, activityType: "secret" })).status, 400);
+    assert.equal((await call("/api/presence/activity", "PUT", { ...base, sourceKey: "game-sdk" })).status, 400);
+    assert.equal((await call("/api/presence/activity", "PUT", { ...base, sourceKey: "mochy" })).status, 400);
     assert.equal((await call("/api/presence/activity", "PUT", { ...base, appName: " " })).status, 400);
   });
 
@@ -277,7 +279,7 @@ describe("Phase 2.5 shared activity presence", () => {
       sourceKey: "manual", activityKey: "one", activityType: "custom", appName: "Test one",
     });
     await call("/api/presence/activity", "PUT", {
-      sourceKey: "game-sdk", activityKey: "two", activityType: "game", appName: "Test two",
+      sourceKey: "android-usage", activityKey: "two", activityType: "game", appName: "Test two",
     });
     const nobody = await call("/api/presence/settings", "PUT", { enabled: true, visibility: "nobody" });
     assert.equal(nobody.status, 200);
