@@ -33,7 +33,8 @@ Status below is as of Phase 2 (2026-12-14): rows marked "Phase 1/1.5" are implem
 | Achievements | Catalog, earned, rarities | tables + `POST /api/achievements/check` | Phase 1.5 read-only list (search, rarity filter, summary, responsive grid); award check in Phase 6 | None |
 | Roblox link | Code in profile description, 5 min | `/api/roblox/verification/*` | Phase 6 | None |
 | Roblox showcase / badges / alts | Read + refresh | tables + `/api/roblox/*` | Phase 6 | `badges/scan` needs `ROBLOX_API_KEY` (503 otherwise). |
-| Mochy presence | Settings + pairing code for the companion app | `/api/mochy/*` | Phase 5 | One device per account (`user_id` is PK). 90 s presence lifetime. |
+| Mochy presence | Settings + pairing code for the companion app | `/api/mochy/*` | Phase 2.5 adapter | Existing Mochy-specific pipeline remains intact during shared-engine rollout; one linked device per account, 90 s expiry. |
+| Shared game/app presence | Not yet available as a unified feature | New `/api/presence/*` contract in Phase 2.5 | Phase 2.5 | Initial API/schema only; Android detection, Web/native cards, and app/game adapters remain future gates. |
 | Admin | Achievements, awards, media review | `/api/admin/*`, `achievement_admins` | Later | Out of scope unless requested. |
 | Settings | 13 sections, all prefs in localStorage | None server-side | Phase 1/1.5 theme, accent, glass, reduce motion (device-local); rest in Phase 6 | Preferences do not sync across devices. Native keeps them local too, or we add a table (decision). |
 | Account deletion | Absent | Absent | Not planned | Play-store style requirement may apply if distributed; sideload only for now. |
