@@ -123,6 +123,14 @@ This adds the private pairing, linked-device and sharing-settings tables plus th
 
 This grants the server-only Mochy tables to the Worker's `service_role`. It does not expose pairing hashes, device tokens or sharing settings to browser users; Row Level Security and the existing public presence-read policy remain in place.
 
+### 1q. Enable the shared Phase 2.5 activity presence API
+
+1. **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261214100000_activity_presence.sql`, copy **all** of it, paste it in, and press **Run**.
+3. Confirm it reports *Success. No rows returned.* It is safe to run again.
+
+This creates the shared, multi-source activity store and opt-in visibility settings. Both tables are service-role-only; the Web and Android clients must use the Cloudflare Worker API so the same Everyone/Friends/Nobody rules are enforced for every profile viewer. Sharing defaults off, Friends visibility is the default, and the Worker expires activities after 90 seconds. Run the existing Friends migration (step 1c) before relying on Friends visibility. Apply this migration before deploying the Phase 2.5 Worker code. It does not change the existing Mochy companion tables or route.
+
 ### 1n. Add 53 more avatar decorations (optional, new)
 
 1. **SQL Editor** → **New query**.
