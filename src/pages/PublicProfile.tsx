@@ -175,7 +175,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
         if (!response.ok) throw new Error("Activity is unavailable.");
         const result = await response.json() as { activities?: PublicActivity[] };
         if (!cancelled) {
-          // Mochy keeps its richer album-art/progress/lyrics card; all other sources use the shared activity layout.
+          // Music presence uses a richer album-art and playback-progress card; other sources use the shared activity layout.
           setSharedActivities((result.activities || []).filter((activity) => activity.sourceKey !== "mochy"));
         }
       } catch {
