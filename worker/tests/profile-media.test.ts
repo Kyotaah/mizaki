@@ -33,22 +33,22 @@ function installFakeFetch(next: FakeOptions = {}): void {
     const body = init?.body;
     calls.push({ method, url, headers, body: typeof body === "string" ? body : body instanceof Uint8Array ? body : undefined });
 
-    if (url === \`\${SUPABASE_URL}/auth/v1/user\`) {
+    if (url === SUPABASE_URL + "/auth/v1/user") {
       return options.authOk === false
         ? Response.json({ message: "bad token" }, { status: 401 })
         : Response.json({ id: MEMBER_ID });
     }
 
-    if (url.startsWith(\`\${SUPABASE_URL}/storage/v1/object/profile-media/\`)) {
+    if (url.startsWith(SUPABASE_URL + "/storage/v1/object/profile-media/")) {
       if (method === "POST") return new Response(null, { status: options.uploadStatus ?? 200 });
       if (method === "DELETE") return new Response(null, { status: 200 });
     }
 
-    if (url.startsWith(\`\${SUPABASE_URL}/rest/v1/profiles?\`) && method === "PATCH") {
+    if (url.startsWith(SUPABASE_URL + "/rest/v1/profiles?") && method === "PATCH") {
       return new Response(null, { status: options.profileStatus ?? 204 });
     }
 
-    return Response.json({ message: \`unmocked \${method} \${url}\` }, { status: 500 });
+    return Response.json({ message: "unmocked " + method + " " + url }, { status: 500 });
   }) as typeof fetch;
 
   restore = () => { globalThis.fetch = original; };
@@ -66,10 +66,10 @@ function env() {
 async function upload(mediaType: "avatar" | "banner" = "avatar", bytes: Uint8Array = PNG, mime = "image/png") {
   const form = new FormData();
   form.set("mediaType", mediaType);
-  form.set("file", new Blob([bytes], { type: mime }), \`profile.\${mime === "image/png" ? "png" : "bin"}\`);
+  form.set("file", new Blob([bytes], { type: mime }), "profile." + (mime === "image/png" ? "png" : "bin"));
   return worker.fetch(new Request("https://mizaki.test/api/profile/media", {
     method: "POST",
-    headers: { Authorization: \`Bearer \${TOKEN}\` },
+    headers: { Authorization: "Bearer " + TOKEN },
     body: form,
   }), env(), ctx);
 }
@@ -88,14 +88,14 @@ describe("immediate profile media publishing", () => {
     assert.equal(result.success, true);
     assert.equal(result.status, "published");
     assert.equal(result.mediaType, "avatar");
-    assert.match(result.url, new RegExp(\`^\${SUPABASE_URL}/storage/v1/object/public/profile-media/\${MEMBER_ID}/avatar-\`));
+    assert.ok(result.url.startsWith(SUPABASE_URL + "/storage/v1/object/public/profile-media/" + MEMBER_ID + "/avatar-"));
 
     const storage = calls.find((call) => call.url.includes("/storage/v1/object/profile-media/") && call.method === "POST");
     assert.ok(storage);
     assert.equal(storage.headers.get("content-type"), "image/png");
     assert.equal(storage.headers.get("apikey"), "server-secret");
-    assert.equal(storage.headers.get("authorization"), `Bearer ${TOKEN}`);
-    assert.ok(storage.url.includes(\`\${MEMBER_ID}/avatar-\`));
+    assert.equal(storage.headers.get("authorization"), "Bearer " + TOKEN);
+    assert.ok(storage.url.includes(MEMBER_ID + "/avatar-"));
 
     const profile = calls.find((call) => call.url.includes("/rest/v1/profiles?") && call.method === "PATCH");
     assert.ok(profile);
@@ -110,7 +110,7 @@ describe("immediate profile media publishing", () => {
     assert.equal(result.status, "published");
     const profile = calls.find((call) => call.url.includes("/rest/v1/profiles?") && call.method === "PATCH");
     assert.deepEqual(JSON.parse(profile?.body as string), { banner_url: result.url });
-    assert.ok(result.url.includes(\`/\${MEMBER_ID}/banner-\`));
+    assert.ok(result.url.includes("/" + MEMBER_ID + "/banner-"));
   });
 
   it("rejects an image whose signature does not match its MIME type", async () => {
