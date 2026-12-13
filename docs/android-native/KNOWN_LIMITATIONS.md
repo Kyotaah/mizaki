@@ -1,6 +1,6 @@
 # Known limitations (honest list)
 
-Nothing native is built yet. Limits that already exist:
+Native Phase 1–2 is implemented in CI; Phase 2.5 is in draft PR #55. None of the native features in this document is physical-device-verified. Limits that already exist:
 - No Android SDK or network in the authoring sandbox. Compose code compiles only in CI. No emulator or device testing from here.
 - Voice channels: no backend or RTC. Will show unavailable.
 - Push notifications: no token storage or sender.
@@ -38,3 +38,13 @@ Nothing native is built yet. Limits that already exist:
 - Friend search treats `_` as "any character", exactly like the website (it is a SQL wildcard).
 - Profile colors use three sliders and swatches, no color wheel.
 
+
+## Added in Phase 2.5 (draft PR #55)
+- Android activity detection requires the user to grant Usage Access in Android Settings and select which launcher-visible apps may be shared. The app reads foreground/background package events only; it does not read notification content, messages, accessibility trees, browser contents or other app data.
+- Android reports the selected foreground app and a best-effort game/app category. It cannot report a game internal mode, match, party or server unless that game has its own integration.
+- UsageStatsManager events and background execution vary across Android vendors. Battery optimization, permission revocation, device restart and background restrictions need physical testing on the target phone. No such device test is claimed yet.
+- The Android monitor uses a visible special-use foreground service with a Stop action. Android may require notification permission for the visible control; denial blocks monitor startup in the current UI.
+- The native app allow-list remains on-device. It is not synchronized with Web.
+- Game SDK connector tokens are source-scoped and revocable, but publisher verification is not claimed. A player who pairs a connector is trusting that integration to report its own activity honestly.
+- Manual custom status and all adapters rely on 90-second server expiry. An adapter that stops heartbeating without sending a clear update disappears automatically.
+- Phase 2.5 Worker routes and SQL migration are in an unmerged PR. They are not live on the production Worker until the migration is applied and the code is deployed.
