@@ -99,8 +99,11 @@ class ActivityMonitorService : Service() {
                 currentPackage = ForegroundActivityReducer.apply(currentPackage, signals, selected)
                 val activePackage = currentPackage
                 val session = container.auth.validSession()
+                val globalSharingEnabled = session?.let { signedIn ->
+                    runCatching { container.presenceApi.settings(signedIn).enabled }.getOrDefault(false)
+                } == true
 
-                if (activePackage != null && activePackage in selected && session != null) {
+                if (activePackage != null && activePackage in selected && session != null && globalSharingEnabled) {
                     val appInfo = runCatching { packageManager.getApplicationInfo(activePackage, 0) }.getOrNull()
                     if (appInfo != null) {
                         val label = runCatching { packageManager.getApplicationLabel(appInfo).toString() }
@@ -125,7 +128,10 @@ class ActivityMonitorService : Service() {
                     } else clearPublished(session)
                 } else {
                     if (session != null) clearPublished(session)
-                    updateNotification("Waiting for a selected app…")
+                    updateNotification(
+                        if (!globalSharingEnabled) "Activity sharing is off in MIZAKI Settings."
+                        else "Waiting for a selected app…"
+                    )
                 }
             } catch (_: SecurityException) {
                 clearPublished(container.auth.validSession())
