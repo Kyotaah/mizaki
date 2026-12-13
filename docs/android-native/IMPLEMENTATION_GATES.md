@@ -181,7 +181,7 @@ Branch `native/phase-2`, PR #53 (stacked on #52). No database changes: everythin
 Built:
 - Edit profile: display name, bio, accent and custom colors (hue, saturation, brightness, the website's 12 presets, hex), effect, layout, corner shape, live preview. Saves only the columns that changed (`display_name`, `bio`, `profile_appearance`) through PostgREST.
 - Username change through the Worker (`POST /api/profile/username`), password checked by the server. The password is held in memory only until the request ends, never saved to instance state, never logged, and never copied into an error message.
-- Avatar and banner upload through the Worker's review queue (`POST /api/profile/media`, multipart). Local checks first: type, size (5 MB and 10 MB), file signature. Remove sets the column to null, as the database allows.
+- Avatar and banner upload through the Worker (`POST /api/profile/media`, multipart). The Worker checks authentication, MIME type, size (5 MB and 10 MB), and file signature, uploads to the public bucket, then updates the profile URL before returning success. Remove sets the column to null, as the database allows.
 - Friends: search by username prefix, send, accept, decline, cancel, remove. Same queries as `src/lib/friends.ts`.
 - Notification inbox: mentions and replies from the existing `notifications` table, mark all read. A missing table or function means "nothing yet", like the website.
 - Red count dots on the Friends and Home tabs (count badges in the sidebar), refreshed every 90 seconds while the app is open and when it returns to the foreground.
