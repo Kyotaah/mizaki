@@ -9,7 +9,7 @@ import { handleRoblox } from "./routes/roblox.ts";
 import { handleLinkPreview } from "./routes/linkPreview.ts";
 import { handleProfile } from "./routes/profile.ts";
 import { handleMochy } from "./routes/mochy.ts";
-import { handlePresence } from "./routes/presence.ts";
+import { cleanupExpiredPresence, handlePresence } from "./routes/presence.ts";
 
 interface ScheduledEventLike {
   cron?: string;
@@ -72,6 +72,14 @@ export default {
       console.log("[cron] Sweep finished:", JSON.stringify(result));
     } catch (error) {
       console.error("[cron] Sweep failed:", error instanceof Error ? error.message : "Unknown error.");
+      throw error;
+    }
+
+    try {
+      const deleted = await cleanupExpiredPresence(env);
+      console.log(`[cron] Expired presence rows removed: ${deleted}`);
+    } catch (error) {
+      console.error("[cron] Presence cleanup failed:", error instanceof Error ? error.message : "Unknown error.");
       throw error;
     }
   },
