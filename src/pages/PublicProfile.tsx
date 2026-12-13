@@ -39,6 +39,19 @@ type RobloxPublicData = {
 type RobloxPresence = RobloxActivity;
 type PublicRobloxAlt = PublicRobloxAltAccount;
 
+type PublicActivity = {
+  sourceKey: "manual" | "android-usage" | "mochy" | "game-sdk";
+  activityKey: string;
+  activityType: "game" | "app" | "music" | "custom";
+  appId: string;
+  appName: string;
+  details: string;
+  state: string;
+  startedAt: string;
+  updatedAt: string;
+  expiresAt: string;
+};
+
 type PublicMochyPresence = {
   track_title: string;
   artist: string;
@@ -119,6 +132,7 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
   const [robloxAltAccounts, setRobloxAltAccounts] = useState<PublicRobloxAlt[]>([]);
   const [robloxAltPresence, setRobloxAltPresence] = useState<Record<number, RobloxPresence>>({});
   const [mochyPresence, setMochyPresence] = useState<PublicMochyPresence | null>(null);
+  const [sharedActivities, setSharedActivities] = useState<PublicActivity[]>([]);
   const [mochyLyrics, setMochyLyrics] = useState<MochyLyricLine[]>([]);
   const [mochyLyricsSynced, setMochyLyricsSynced] = useState(false);
   const [mochyLyricsLoading, setMochyLyricsLoading] = useState(false);
@@ -159,6 +173,47 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
     };
     void loadMochyPresence();
     const interval = window.setInterval(() => void loadMochyPresence(), 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [profileId, session?.user.id]);
+
+  useEffect(() => {
+    if (!profileId) {
+      setSharedActivities([]);
+      return;
+    }
+    let cancelled = false;
+    let busy = false;
+    const loadActivities = async () => {
+      if (cancelled || busy) return;
+      busy = true;
+      try {
+        const headers: HeadersInit = {};
+        if (supabase) {
+          const { data } = await supabase.auth.getSession();
+          const token = data.session?.access_token;
+          if (token) headers.Authorization = `Bearer ${token}`;
+        }
+        const response = await fetch(`/api/presence/profile?userId=${encodeURIComponent(profileId)}`, {
+          cache: "no-store",
+          headers,
+        });
+        if (!response.ok) throw new Error("Activity is unavailable.");
+        const result = await response.json() as { activities?: PublicActivity[] };
+        if (!cancelled) {
+          // Mochy keeps its richer album-art/progress/lyrics card; all other sources use the shared activity layout.
+          setSharedActivities((result.activities || []).filter((activity) => activity.sourceKey !== "mochy"));
+        }
+      } catch {
+        if (!cancelled) setSharedActivities([]);
+      } finally {
+        busy = false;
+      }
+    };
+    void loadActivities();
+    const interval = window.setInterval(() => void loadActivities(), 15_000);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
@@ -654,6 +709,53 @@ export function PublicProfile({ session }: { session: AppSession | null }) {
                     )}
                     <small className="mochy-rich-lyrics-credit">Lyrics matched through LRCLIB</small>
                   </div>
+                </div>
+              </section>
+            )}
+            {sharedActivities.length > 0 && (
+              <section className="activity-rich-list" aria-label="Current game and app activity">
+                <div className="activity-rich-heading">
+                  <div>
+                    <span>RICH PRESENCE</span>
+                    <h2>Currently active</h2>
+                  </div>
+                  <span className="activity-rich-live"><i /> LIVE</span>
+                </div>
+                <div className="activity-rich-grid">
+                  {sharedActivities.map((activity) => {
+                    const sourceLabel = activity.sourceKey === "android-usage"
+                      ? "ANDROID ACTIVITY"
+                      : activity.sourceKey === "game-sdk"
+                        ? "CONNECTED INTEGRATION"
+                        : activity.sourceKey === "manual"
+                          ? "CUSTOM STATUS"
+                          : "ACTIVITY";
+                    const typeLabel = activity.activityType === "game" ? "GAME"
+                      : activity.activityType === "music" ? "MUSIC"
+                        : activity.activityType === "app" ? "APP" : "CUSTOM";
+                    return (
+                      <article className="activity-rich-card" key={activity.sourceKey + ":" + activity.activityKey}>
+                        <div className="activity-rich-card-top">
+                          <span className="activity-rich-type">{typeLabel}</span>
+                          <span className="activity-rich-source">{sourceLabel}</span>
+                        </div>
+                        <div className="activity-rich-card-main">
+                          <span className="activity-rich-icon" aria-hidden="true">
+                            {activity.activityType === "music" ? <Music2 size={21} /> : <Gamepad2 size={21} />}
+                          </span>
+                          <div className="activity-rich-copy">
+                            <strong>{activity.appName}</strong>
+                            {activity.details && <span>{activity.details}</span>}
+                            {activity.state && <small>{activity.state}</small>}
+                          </div>
+                        </div>
+                        <div className="activity-rich-card-foot">
+                          <span>Started {Number.isFinite(Date.parse(activity.startedAt)) ? new Date(activity.startedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "recently"}</span>
+                          <span>Updates live</span>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               </section>
             )}
