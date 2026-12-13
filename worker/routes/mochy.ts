@@ -393,7 +393,7 @@ async function writeNativePresence(request: Request, env: Env): Promise<Response
   const artist = body.artist.trim().slice(0, 180);
   const album = body.album.trim().slice(0, 180);
   const playbackState = body.playbackState as "playing" | "paused" | "buffering" | "idle";
-  if (!sourceApp || !sourcePackage || !/^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$/.test(sourcePackage)) {
+  if (!sourceApp || !sourcePackage || !/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(sourcePackage)) {
     return jsonError("The detected media app is invalid.", 400);
   }
   if (!title || !artist || playbackState === "idle") {
