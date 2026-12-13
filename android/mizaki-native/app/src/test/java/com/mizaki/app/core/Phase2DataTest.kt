@@ -293,8 +293,8 @@ class ProfileApiEditTest {
         assertEquals("https://w.test/api/profile/media", f.last.url)
         assertTrue(f.last.contentType!!.startsWith("multipart/form-data; boundary="))
         val text = String(f.last.bodyBytes!!, Charsets.ISO_8859_1)
-        assertTrue(text.contains("name=\\"mediaType\\"\\r\\n\\r\\nbanner"))
-        assertTrue(text.contains("filename=\\"upload.png\\""))
+        assertTrue(text.contains("""name="mediaType"\r\n\r\nbanner"""))
+        assertTrue(text.contains("""filename="upload.png""""))
     }
 
     @Test fun uploadDoesNotTreatAQueuedReviewAsPublished() {
