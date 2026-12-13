@@ -159,6 +159,7 @@ private fun NavHostController.goTab(route: String) {
 private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
+    val appContext = LocalContext.current
     val c = Miz.colors
     val reduced = LocalReducedMotion.current
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
@@ -251,7 +252,7 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
                             composable(Route.NOTIFICATIONS) { NotificationsScreen(inboxVm, onBack = { nav.popBackStack() }) }
                             composable(Route.ACHIEVEMENTS) { AchievementsScreen(achievementsVm) }
                             composable(Route.SETTINGS) {
-                                SettingsScreen(state.session, container.prefs, container.updates, container.presenceApi, onSignOut = { ActivityMonitorService.stop(LocalContext.current); scope.launch { container.auth.signOut() } })
+                                SettingsScreen(state.session, container.prefs, container.updates, container.presenceApi, onSignOut = { ActivityMonitorService.stop(appContext); scope.launch { container.auth.signOut() } })
                             }
                         }
                     }
