@@ -14,6 +14,7 @@ type SharedSettings = { user_id: string; enabled: boolean; visibility: string };
 type SharedActivity = { user_id: string; source_key: string; activity_key: string; activity_type: string; app_id: string; app_name: string; details: string; state: string; started_at: string; updated_at: string; expires_at: string };
 type Presence = {
   user_id: string; track_title: string; artist: string; album: string;
+  source_app?: string; source_package?: string;
   playback_state: string; duration_ms: number; position_ms: number;
   artwork_url: string | null; updated_at: string; expires_at: string;
 };
@@ -280,6 +281,31 @@ describe("Mochy Rich Presence pairing and publishing", () => {
     assert.equal(disabled.status, 200);
     assert.equal(presence.length, 0);
     assert.equal(sharedActivities.length, 0);
+  });
+
+  it("accepts signed-in Android media-session updates without a pairing code", async () => {
+    sharedSettings.push({ user_id: USER_ID, enabled: true, visibility: "friends" });
+    const response = await call("/api/mochy/native", "PUT", {
+      sourceApp: "YouTube Music",
+      sourcePackage: "com.google.android.apps.youtube.music",
+      title: "Sample track",
+      artist: "Sample artist",
+      album: "Sample album",
+      playbackState: "playing",
+      durationMs: 210000,
+      positionMs: 42000,
+      artworkUrl: "https://cdn.example.test/cover.jpg",
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    const result = await response.json() as { accepted: boolean; expiresAt: string };
+    assert.equal(result.accepted, true);
+    assert.ok(new Date(result.expiresAt).getTime() > Date.now());
+    assert.equal(devices.length, 0);
+    assert.equal(pairings.length, 0);
+    assert.equal(presence[0].source_app, "YouTube Music");
+    assert.equal(presence[0].source_package, "com.google.android.apps.youtube.music");
+    assert.equal(presence[0].track_title, "Sample track");
+    assert.equal(sharedActivities[0].app_name, "YouTube Music");
   });
 
   it("rejects invalid visibility and revokes the linked companion", async () => {
