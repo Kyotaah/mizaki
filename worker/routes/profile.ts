@@ -123,6 +123,15 @@ function storageHeaders(env: Env, contentType?: string): HeadersInit {
   };
 }
 
+/** Public profile media uploads use the member JWT so Storage's own-user path policy still applies. */
+function memberStorageHeaders(request: Request, env: Env, contentType?: string): HeadersInit {
+  return {
+    apikey: env.SUPABASE_SECRET_KEY,
+    Authorization: request.headers.get("Authorization") ?? "",
+    ...(contentType ? { "Content-Type": contentType } : {}),
+  };
+}
+
 async function uploadProfileMedia(request: Request, env: Env): Promise<Response> {
   const budget = newBudget();
   const memberId = await authenticate(request, env, budget);
@@ -152,7 +161,7 @@ async function uploadProfileMedia(request: Request, env: Env): Promise<Response>
   const path = `${memberId}/${mediaType}-${Date.now()}-${crypto.randomUUID()}.${rules.extension}`;
   const upload = await fetch(`${env.SUPABASE_URL}/storage/v1/object/profile-media/${path}`, {
     method: "POST",
-    headers: { ...storageHeaders(env, rawFile.type), "x-upsert": "false" },
+    headers: { ...memberStorageHeaders(request, env, rawFile.type), "x-upsert": "false" },
     body: bytes,
     signal: AbortSignal.timeout(15_000),
   });
@@ -176,7 +185,7 @@ async function uploadProfileMedia(request: Request, env: Env): Promise<Response>
     const details = await profileUpdate.text();
     await fetch(`${env.SUPABASE_URL}/storage/v1/object/profile-media/${path}`, {
       method: "DELETE",
-      headers: storageHeaders(env),
+      headers: memberStorageHeaders(request, env),
       signal: AbortSignal.timeout(10_000),
     }).catch(() => undefined);
     console.error("[profile-media] profile update failed:", profileUpdate.status, details.slice(0, 220));
