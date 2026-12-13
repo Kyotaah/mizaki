@@ -338,6 +338,7 @@ async function writeActivity(request: Request, env: Env): Promise<Response> {
   const body = await readJson(request);
   if (!isRecord(body) ||
       !isSourceKey(body.sourceKey) ||
+      body.sourceKey === "mochy" ||
       (writer.sourceKey !== null && body.sourceKey !== writer.sourceKey) ||
       typeof body.activityKey !== "string" ||
       !/^[A-Za-z0-9._:-]{1,64}$/.test(body.activityKey) ||
