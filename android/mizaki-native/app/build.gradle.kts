@@ -67,6 +67,10 @@ android {
     kotlinOptions { jvmTarget = "17" }
 
     buildTypes {
+        // Keep the CI/debug APK installable beside the signed production app.
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
