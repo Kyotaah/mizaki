@@ -278,7 +278,7 @@ async function reviewPendingMedia(request: Request, env: Env, reviewId: string):
 async function handleMediaReview(request: Request, env: Env, url: URL): Promise<Response | null> {
   if (url.pathname === "/api/profile/media") {
     if (request.method !== "POST") return methodNotAllowed();
-    return uploadReviewMedia(request, env);
+    return uploadProfileMedia(request, env);
   }
   if (url.pathname === "/api/admin/profile-media-reviews") {
     if (request.method !== "GET") return methodNotAllowed();
