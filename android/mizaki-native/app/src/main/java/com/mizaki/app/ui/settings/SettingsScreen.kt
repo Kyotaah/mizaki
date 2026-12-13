@@ -1,5 +1,10 @@
 package com.mizaki.app.ui.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -33,6 +38,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mizaki.app.BuildConfig
 import com.mizaki.app.core.auth.Session
+import com.mizaki.app.core.update.AppUpdateState
+import com.mizaki.app.core.update.UpdateChecker
 import com.mizaki.app.core.prefs.PrefsRepository
 import com.mizaki.app.design.Accents
 import com.mizaki.app.design.ThemeId
@@ -69,9 +77,11 @@ import com.mizaki.app.ui.theme.pressScale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(session: Session, prefs: PrefsRepository, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(session: Session, prefs: PrefsRepository, updates: UpdateChecker, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
     val a by prefs.appearance.collectAsState()
     val c = Miz.colors
+    val updateState by updates.state.collectAsState()
+    val context = LocalContext.current
     PageBox(modifier) { _, width ->
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = LocalBottomInset.current),
@@ -127,6 +137,67 @@ fun SettingsScreen(session: Session, prefs: PrefsRepository, onSignOut: () -> Un
                 GroupFooter("Theme and effects are saved on this device only, like the website.")
             }
 
+            Section("App updates") {
+                val available = (updateState as? AppUpdateState.Available)?.update
+                val statusText = when (val state = updateState) {
+                    AppUpdateState.Idle -> "Update check has not run yet."
+                    AppUpdateState.Checking -> "Checking GitHub Releases…"
+                    AppUpdateState.NoRelease -> "No Android release has been published yet."
+                    is AppUpdateState.UpToDate -> "You are using the latest published version."
+                    is AppUpdateState.Available -> "Version ${state.update.versionName} is ready."
+                    is AppUpdateState.Failed -> state.message
+                }
+                MizGroup {
+                    MizRow(
+                        title = "MIZAKI for Android",
+                        sub = "Installed version ${BuildConfig.VERSION_NAME}",
+                        divider = false,
+                        tile = { MizTile(c.indigo) { MizIcon(IconKind.Info, Color.White, size = 17.dp) } },
+                    )
+                }
+                Text(
+                    statusText,
+                    style = MizType.rowTitle.copy(fontSize = 13.sp),
+                    color = c.soft,
+                    modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 4.dp),
+                )
+                if (available != null) {
+                    if (available.notes.isNotBlank()) {
+                        Text(
+                            available.notes,
+                            style = MizType.rowTitle.copy(fontSize = 13.sp),
+                            color = c.soft,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                        )
+                    }
+                    MizButton(
+                        "Download update · ${available.versionName}",
+                        onClick = {
+                            try {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(available.apkUrl)))
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "No browser is available to download the update.", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        block = true,
+                    )
+                    MizButton(
+                        "Check again",
+                        onClick = updates::check,
+                        style = ButtonStyle.Gray,
+                        block = true,
+                    )
+                } else {
+                    MizButton(
+                        if (updateState == AppUpdateState.Checking) "Checking…" else "Check for updates",
+                        onClick = updates::check,
+                        enabled = updateState != AppUpdateState.Checking,
+                        busy = updateState == AppUpdateState.Checking,
+                        block = true,
+                    )
+                }
+                GroupFooter("MIZAKI checks for updates when it opens. Android will ask you to approve installation after the APK downloads.")
+            }
             Section("About") {
                 MizGroup {
                     MizRow(
