@@ -25,6 +25,17 @@ data class MochyConnection(
     val lastSeenAt: String?,
 )
 data class MochyPairingCode(val code: String, val expiresAt: String)
+data class NativeMusicUpdate(
+    val sourceApp: String,
+    val sourcePackage: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val playbackState: String,
+    val durationMs: Long,
+    val positionMs: Long,
+    val artworkUrl: String?,
+)
 
 data class PresenceUpdate(
     val sourceKey: String, val activityKey: String, val activityType: String, val appId: String,
@@ -108,6 +119,24 @@ class PresenceApi(private val rest: RestClient) {
 
     fun disconnectMochy(session: Session) {
         rest.worker("DELETE", "/api/mochy/connection", session)
+    }
+
+    fun publishNativeMusic(session: Session, update: NativeMusicUpdate) {
+        rest.workerJson("PUT", "/api/mochy/native", session, buildJsonObject {
+            put("sourceApp", update.sourceApp)
+            put("sourcePackage", update.sourcePackage)
+            put("title", update.title)
+            put("artist", update.artist)
+            put("album", update.album)
+            put("playbackState", update.playbackState)
+            put("durationMs", update.durationMs)
+            put("positionMs", update.positionMs)
+            update.artworkUrl?.let { put("artworkUrl", it) }
+        })
+    }
+
+    fun clearNativeMusic(session: Session) {
+        rest.worker("DELETE", "/api/mochy/native", session)
     }
 
     fun revokeDevice(session: Session, id: String) {
