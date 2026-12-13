@@ -109,7 +109,7 @@ export async function clearMochyActivity(userId: string, env: Env): Promise<void
 export async function syncMochyActivity(
   userId: string,
   env: Env,
-  track: { title: string; artist: string; playbackState: string } | null,
+  track: { title: string; artist: string; playbackState: string; sourceApp?: string } | null,
 ): Promise<void> {
   const settings = await readSettings(userId, env).catch(() => null);
   if (!settings?.enabled || !track || !track.title.trim() || track.playbackState === "idle") {
@@ -127,8 +127,8 @@ export async function syncMochyActivity(
       source_key: "mochy",
       activity_key: "listening",
       activity_type: "music",
-      app_id: "mochy",
-      app_name: "Mochy Music",
+      app_id: "android-media",
+      app_name: track.sourceApp?.trim().slice(0, 100) || "Mochy Music",
       details: track.title.trim().slice(0, 180),
       state: track.artist.trim().slice(0, 120),
       started_at: now,
