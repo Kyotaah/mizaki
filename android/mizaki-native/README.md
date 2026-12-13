@@ -11,7 +11,7 @@ Working: sign in, create account (username/display name), resend confirmation em
 
 Phase 1.5 (design refinement): the app now reads its look from the website. Four themes and five accents with the same colors, Inter Variable type, glass tab bar and sidebar with real backdrop blur on Android 12+, profile card, achievements page, and avatar decorations drawn from the web's own artwork and animations. Layout follows the web's breakpoints (see `design/Layout.kt`). **Not yet checked on a device**: see `docs/android-native/KNOWN_LIMITATIONS.md`.
 
-Phase 2 (profile, friends, inbox): edit your profile (name, bio, colors, effect, layout, corners, live preview), change your username (password checked by the server), send a new avatar or banner for review, search and manage friends, and read mentions and replies with count dots on the tabs. Refreshes every 90 seconds while the app is open; there are no push notifications yet. **Not yet checked on a device or against the live Worker.**
+Phase 2 (profile, friends, inbox): edit your profile (name, bio, colors, effect, layout, corners, live preview), change your username (password checked by the server), upload a new avatar or banner and publish it immediately after server-side validation, search and manage friends, and read mentions and replies with count dots on the tabs. Refreshes every 90 seconds while the app is open; there are no push notifications yet. **Not yet checked on a device or against the live Worker.**
 
 Blocking is **not built**. It needs a new table, so the draft migration waits for approval: see `docs/android-native/proposed-migrations/README.md`.
 
