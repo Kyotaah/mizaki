@@ -1,0 +1,79 @@
+name: MIZAKI Native Android
+
+on:
+  pull_request:
+    paths:
+      - "android/mizaki-native/**"
+      - ".github/workflows/mizaki-native-android.yml"
+      - "src/styles/**"
+      - "src/components/Glyph.tsx"
+      - "src/lib/theme.ts"
+      - "src/lib/rozaki.ts"
+      - "src/lib/profile.ts"
+      - "src/pages/Settings.tsx"
+  push:
+    branches: [main]
+    paths:
+      - "android/mizaki-native/**"
+      - ".github/workflows/mizaki-native-android.yml"
+      - "src/styles/**"
+      - "src/components/Glyph.tsx"
+      - "src/lib/theme.ts"
+      - "src/lib/rozaki.ts"
+      - "src/lib/profile.ts"
+      - "src/pages/Settings.tsx"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refuse privileged secrets in app sources
+        run: |
+          if grep -RInE "service_role|sb_secret_|SUPABASE_SECRET|ROBLOSECURITY|BEGIN (RSA |EC )?PRIVATE KEY" android/mizaki-native/app/src; then
+            echo "Privileged secret pattern found in app sources" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Unit tests
+        env:
+          MIZAKI_SUPABASE_URL: ${{ secrets.MIZAKI_SUPABASE_URL }}
+          MIZAKI_SUPABASE_ANON_KEY: ${{ secrets.MIZAKI_SUPABASE_ANON_KEY }}
+        run: gradle -p android/mizaki-native :app:testDebugUnitTest
+
+      - name: Build debug APK
+        env:
+          MIZAKI_SUPABASE_URL: ${{ secrets.MIZAKI_SUPABASE_URL }}
+          MIZAKI_SUPABASE_ANON_KEY: ${{ secrets.MIZAKI_SUPABASE_ANON_KEY }}
+        run: gradle -p android/mizaki-native :app:assembleDebug
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mizaki-native-test-reports
+          path: android/mizaki-native/app/build/reports/tests
+          retention-days: 7
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mizaki-native-debug
+          path: android/mizaki-native/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

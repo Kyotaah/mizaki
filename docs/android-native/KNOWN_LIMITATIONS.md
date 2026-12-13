@@ -1,0 +1,27 @@
+# Known limitations (honest list)
+
+Nothing native is built yet. Limits that already exist:
+- No Android SDK or network in the authoring sandbox. Compose code compiles only in CI. No emulator or device testing from here.
+- Voice channels: no backend or RTC. Will show unavailable.
+- Push notifications: no token storage or sender.
+- Blocks, group DMs, message dedupe key, view-once media, per-device session list, account deletion: absent on main.
+- Mochy: one device per account; presence expires after 90 s; needs notification access or browser/media sessions on the phone.
+- Preferences are device-local on web, so cannot be mirrored.
+- Decoration art must be redrawn natively (42 on main, more in #49).
+- Worker rate limiting is per IP and per isolate; Worker re-validates JWT each call.
+- `badges/scan` returns 503 unless `ROBLOX_API_KEY` is set. Roblox Plus detection does not exist.
+- Two migrations share timestamp `20261208140000`. Works today; flag for ordering.
+- Unverified: Supabase dashboard config, current prod data volumes, the stale Cloudflare build log (an old `previews` error; `wrangler.jsonc` now has it).
+
+## Added in Phase 1.5 (design refinement)
+- **Nothing here is device-verified.** No emulator or phone was used. Layout, glass, animation smoothness and font rendering are unchecked on real screens.
+- Backdrop blur needs Android 12 (API 31) or newer. Older phones get a translucent surface without blur. Turning off "Glass effects" in Settings does the same.
+- Decoration glow needs API 28 or newer. On API 26-27 the glowing parts are skipped, so those avatars look flatter than the web.
+- Decoration rendering is close, not pixel-identical: radial gradients on non-square shapes and blur on whole groups are approximated (blur is applied per shape).
+- Profile-wide particle effects (`profile_effect_id`: snow, petals, aurora and the other 19 recipes in `src/components/profile-effects/catalog.ts`) are not ported. The effect is simply not shown on Android yet.
+- The sidebar layout starts at 840 dp wide, the web switches at 1024 px. Deliberate, because Android tablets and foldables are narrower in dp.
+- Sign-up is one screen. The web has a multi-step flow.
+- Display only: decorations can be seen but not bought or equipped on Android yet (Rozaki shop is Phase 6).
+- Web quirk found, not fixed (the website is out of scope): in `pulse-aura` the twinkling star carries a `transform` attribute that the CSS animation replaces in Chromium, so on the web it twinkles at the top-left corner. Android composes both transforms, so it sits where the artist placed it. A web fix would wrap the star in a `<g transform>`. A test pins `pulse-aura` as the only case.
+- Inter Variable is bundled (SIL OFL 1.1, license in `assets/licenses/`). The font file is about 120 KB.
+- The sign-in key: the app accepts the new `sb_publishable_...` format. A live sign-in with the real key was never run from here.
