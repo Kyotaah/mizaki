@@ -192,8 +192,29 @@ async function updateSettings(request: Request, env: Env): Promise<Response> {
   if (!await saveSettings(userId, env, settings)) {
     return jsonError("Could not save activity sharing settings.", 500);
   }
-  if (!settings.enabled && !await clearActivities(userId, env)) {
-    return jsonError("Sharing is off, but older activity could not be cleared yet. Please retry.", 500);
+
+  // Keep the legacy Mochy listening card under the same master audience and opt-out.
+  const mochySettings = await supabaseRequest(
+    env,
+    `mochy_presence_settings?user_id=eq.${encodeURIComponent(userId)}`,
+    "PATCH",
+    settings.enabled
+      ? { visibility: settings.visibility, updated_at: nowIso() }
+      : { enabled: false, visibility: settings.visibility, updated_at: nowIso() },
+    "return=minimal"
+  );
+  if (!mochySettings.ok) {
+    return jsonError("Activity sharing was saved, but the legacy music sharing settings could not be synchronized.", 500);
+  }
+
+  if (!settings.enabled) {
+    const [activitiesCleared, mochyCleared] = await Promise.all([
+      clearActivities(userId, env),
+      supabaseRequest(env, `mochy_presence?user_id=eq.${encodeURIComponent(userId)}`, "DELETE"),
+    ]);
+    if (!activitiesCleared || !mochyCleared.ok) {
+      return jsonError("Sharing is off, but older activity could not be completely cleared yet. Please retry.", 500);
+    }
   }
   return json({ success: true, ...settings });
 }
