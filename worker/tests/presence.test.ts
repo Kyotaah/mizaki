@@ -68,7 +68,9 @@ beforeEach(() => {
   resetRateLimits();
   settings = [];
   activities = [];
-  friendships = [];\n  pairings = [];\n  sourceDevices = [];
+  friendships = [];
+  pairings = [];
+  sourceDevices = [];
   originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
