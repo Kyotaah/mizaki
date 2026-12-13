@@ -72,22 +72,26 @@ Use this alongside `CLAUDE_MASTER_PROMPT.md`. Claude should update this checklis
 
 **Exit evidence:** Compose tests, repository tests, realtime reconnect/deduplication tests, and media policy tests.
 
-## Gate 5 — Mochy detection and rich presence
+## Gate 2.5 — Shared Rich Presence (cross-platform)
 
-- [ ] Direct Media3 detection verified against a real compatible Mochy build.
-- [ ] Optional media-session fallback requires explicit permission.
-- [ ] No unrelated notification contents are read or logged.
-- [ ] Track changes, play, pause, buffering, seek, stop, and missing metadata handled.
-- [ ] Presence writes are deduplicated and serialized.
-- [ ] Heartbeats remain below server expiry with margin.
-- [ ] Stale presence clears and token revocation is handled.
-- [ ] Background service has clear user-visible controls.
-- [ ] Battery/notification permission denial has clear behavior.
-- [ ] Diagnostic state identifies source, last publish, and errors.
-- [ ] Everyone/Friends/Nobody visibility and default-off sharing are preserved.
-- [ ] Lyrics are provider-backed and not fabricated.
+- [ ] Apply the additive shared activity migration only after review; keep the activity tables inaccessible to anon/authenticated direct clients.
+- [ ] Global sharing defaults off; default audience is accepted Friends.
+- [ ] Everyone/Friends/Nobody visibility is enforced by the Worker for signed-in and signed-out profile viewers; authorization failures fail closed.
+- [ ] Disabling sharing clears shared rows and synchronizes the optional legacy Mochy row/settings.
+- [ ] Multiple source/activity rows per member coexist; server assigns 90-second expiry and scheduled cleanup removes stale rows.
+- [ ] Android app allow-list remains local; Usage Access is an explicit Android Settings grant.
+- [ ] Android monitor reads foreground/background app events only; no notification, message, accessibility or unrelated app content is read.
+- [ ] Android monitor has an ongoing notification with a Stop action, checks the global sharing switch, and clears on stop, sign-out or lost permission.
+- [ ] Game SDK pairing is one-time and expires; token hashes only are stored; device tokens are scoped to game-sdk and revocable.
+- [ ] Mochy playback mirrors into shared activity without breaking the existing detailed music card.
+- [ ] Web Connections settings, custom status, connector pairing/revocation, and public activity cards use the Worker API.
+- [ ] Native Settings exposes sharing, audience, app selection, Usage Access, monitoring controls, custom status, Mochy controls and connector revocation.
+- [ ] Native Profile reads shared activity using the Worker API and respects visibility.
+- [ ] Worker tests cover sharing defaults, visibility, source restrictions, expiry, pairing, token hashing/revocation, and Mochy sync.
+- [ ] Android reducer tests cover foreground/background/app allow-list and screen-off transitions.
+- [ ] Game integration documentation shows pair, exchange, publish heartbeat, clear, and revoke.
 
-**Exit evidence:** Policy/publisher tests plus physical-device test with Mochy foreground/background, lock screen, skip, pause, stop, reconnect, and share-off.
+**Exit evidence:** Type-check, Worker test suite, production Web build, Android unit tests and debug APK, then a physical-device test covering permission grant/denial/revocation, app switching, Stop, screen lock, battery restrictions, global opt-out from another client, Mochy playback, game connector refresh/clear/revoke, and profile privacy. CI alone does not close the physical-device part of this gate.
 
 ## Gate 6 — Roblox, achievements, settings
 
@@ -137,6 +141,14 @@ Use this alongside `CLAUDE_MASTER_PROMPT.md`. Claude should update this checklis
 | Mochy play / pause / seek / stop | Not tested | |
 | Mochy with screen locked | Not tested | |
 | Mochy disconnected / token revoked | Not tested | |
+| Usage Access granted / denied / revoked | Not tested | |
+| Selected foreground app / background transition | Not tested | |
+| Screen lock / screen off / unlock | Not tested | |
+| Ongoing activity notification Stop action | Not tested | |
+| Vendor battery restriction / process recreation | Not tested | |
+| Global sharing turned off from Web while monitor runs | Not tested | |
+| Paired game connector heartbeat / clear / revoke | Not tested | |
+| Everyone / Friends / Nobody profile activity visibility | Not tested | |
 | APK upgrade with same signing key | Not tested | |
 
 ## Definition of status labels
@@ -195,3 +207,20 @@ Not verified, said plainly:
 Not built (needs your approval first): blocking. Draft migration, rollback and 37 SQL checks are in `docs/android-native/proposed-migrations/`. Push notifications are still Phase 7.
 Status: Implemented, Unit-tested (JVM), CI-compiled. Emulator-tested: no. Physical-device-tested: no.
 
+
+
+### Phase 2.5 — Shared Rich Presence: implementation in draft PR #55 (2026-12-14)
+Branch: `native/phase-2.5-rich-presence`. One PR contains the shared schema/API, Web controls and profile cards, native controls/profile feed, Android foreground app adapter, Mochy adapter bridge, paired game SDK credentials, tests and documentation.
+
+Implemented in the branch:
+- Worker routes: `/api/presence/settings`, `activity`, `profile`, `pairing`, `exchange`, and `devices`; source-scoped game SDK credentials; Everyone/Friends/Nobody filtering; 90-second expiry and scheduled cleanup.
+- Additive SQL migration: shared settings/activity and hashed game connector pairings/devices. Not applied to production.
+- Web Connections settings + public profile activity cards; existing detailed Mochy card remains.
+- Native Settings + Profile activity feed, on-device selected-app list, Usage Access prompt, ongoing Stop notification, custom activity, Mochy controls and connector revocation.
+- Mochy Worker writes are mirrored to shared presence; global opt-out disables and clears the legacy presence if the optional Mochy tables are installed.
+- CI tests cover Worker API behavior and a pure Kotlin foreground-event reducer. CI/device status is recorded against the latest PR head, not assumed from a previous revision.
+
+Not yet proven:
+- No physical Android device test. UsageStatsManager event order, XOS/Android 16 background behavior, battery management and foreground-service notification behavior still need hands-on QA.
+- No game publisher has integrated the SDK. The contract is available, but a paired token alone does not verify publisher identity or actual game state.
+- No production migration or Worker deployment until PR review/approval and merge.
