@@ -17,6 +17,7 @@ describe("MIZAKI game presence SDK", () => {
       },
     });
     assert.ok(client);
+    assert.equal(client.exportCredentialForSecureStorage(), "x".repeat(43));
     assert.equal(requestUrl, "https://mizaki.example/api/presence/exchange");
     assert.equal(requestInit?.method, "POST");
     assert.equal(new Headers(requestInit?.headers).has("Authorization"), false);
