@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.mizaki.app.MizakiApp
+import com.mizaki.app.R
 import com.mizaki.app.core.auth.Session
 import com.mizaki.app.core.data.PresenceUpdate
 import kotlinx.coroutines.CoroutineScope
@@ -184,7 +185,7 @@ class ActivityMonitorService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setSmallIcon(R.drawable.ic_stat_mizaki)
             .setContentTitle("MIZAKI · Activity sharing")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))

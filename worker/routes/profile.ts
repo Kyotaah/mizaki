@@ -123,15 +123,11 @@ function storageHeaders(env: Env, contentType?: string): HeadersInit {
   };
 }
 
-/** Public profile media uploads use the member JWT so Storage's own-user path policy still applies. */
-function memberStorageHeaders(request: Request, env: Env, contentType?: string): HeadersInit {
-  return {
-    apikey: env.SUPABASE_SECRET_KEY,
-    Authorization: request.headers.get("Authorization") ?? "",
-    ...(contentType ? { "Content-Type": contentType } : {}),
-  };
-}
-
+/**
+ * Publishes a profile picture right after validation. The member is authenticated above and the object path is fixed to
+ * their own folder here, so Storage is called with the service credential. Do not forward the member's JWT: migration
+ * 20261208180000 removed members' own insert policy on storage.objects, so Storage would refuse their token.
+ */
 async function uploadProfileMedia(request: Request, env: Env): Promise<Response> {
   const budget = newBudget();
   const memberId = await authenticate(request, env, budget);
@@ -161,7 +157,7 @@ async function uploadProfileMedia(request: Request, env: Env): Promise<Response>
   const path = `${memberId}/${mediaType}-${Date.now()}-${crypto.randomUUID()}.${rules.extension}`;
   const upload = await fetch(`${env.SUPABASE_URL}/storage/v1/object/profile-media/${path}`, {
     method: "POST",
-    headers: { ...memberStorageHeaders(request, env, rawFile.type), "x-upsert": "false" },
+    headers: { ...storageHeaders(env, rawFile.type), "x-upsert": "false" },
     body: bytes,
     signal: AbortSignal.timeout(15_000),
   });
@@ -185,7 +181,7 @@ async function uploadProfileMedia(request: Request, env: Env): Promise<Response>
     const details = await profileUpdate.text();
     await fetch(`${env.SUPABASE_URL}/storage/v1/object/profile-media/${path}`, {
       method: "DELETE",
-      headers: memberStorageHeaders(request, env),
+      headers: storageHeaders(env),
       signal: AbortSignal.timeout(10_000),
     }).catch(() => undefined);
     console.error("[profile-media] profile update failed:", profileUpdate.status, details.slice(0, 220));

@@ -17,8 +17,8 @@ Blocking is **not built**. It needs a new table, so the draft migration waits fo
 
 Not built yet: servers, chat, DMs, blocking, Roblox, Rozaki and push. Each arrives in its own phase. There are no placeholder buttons for them.
 
-## Phase 2.5 — Rich Presence (draft PR #55)
-The cross-platform Rich Presence system is in one draft PR: shared Worker API/schema, global sharing and Everyone/Friends/Nobody visibility, Web profile activity cards, native Settings and profile activity, manual status, Mochy bridge controls, Android foreground app detection with Usage Access and an on-device allow-list, and a paired game SDK contract. Android monitoring shows a persistent notification with Stop. It reports only the selected foreground app name/category; actual in-game details require a game integration. Sharing defaults off and activity expires after 90 seconds. The migration is not yet applied and the PR is not merged/deployed. CI does not replace testing on a physical Android device.
+## Phase 2.5 — Rich Presence (PR #55, merged)
+The cross-platform Rich Presence system arrived in one PR (#55, merged): shared Worker API/schema, global sharing and Everyone/Friends/Nobody visibility, Web profile activity cards, native Settings and profile activity, manual status, Mochy bridge controls, Android foreground app detection with Usage Access and an on-device allow-list, and a paired game SDK contract. Android monitoring shows a persistent notification with Stop. It reports only the selected foreground app name/category; actual in-game details require a game integration. Sharing defaults off and activity expires after 90 seconds. The migration is not yet applied and the PR is not merged/deployed. CI does not replace testing on a physical Android device.
 
 Email confirmation links open the website's `/auth/verify` page, same as the web app. Confirm there, then sign in here.
 

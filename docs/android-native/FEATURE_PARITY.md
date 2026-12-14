@@ -2,7 +2,7 @@
 
 Phase 0 audit. Source of truth: `main` at a186ef6 (includes PR #48). PRs #49, #50, #51 are open and NOT in main.
 Status labels: Implemented / Unit-tested / Integration-tested / Emulator-tested / Physical-device-tested / Blocked.
-Status below was audited through Phase 2 and is being extended by draft PR #55 (Phase 2.5). CI compilation/tests are not physical-device evidence. **No Phase 2.5 Android behavior is emulator- or device-tested yet.** "Backend on main" excludes the unmerged Phase 2.5 branch.
+Status below was audited through Phase 2 and was extended by PR #55 (Phase 2.5, merged). CI compilation/tests are not physical-device evidence. **No Phase 2.5 Android behavior is emulator- or device-tested yet.** "Backend on main" now includes the Phase 2.5 code, but code on main is not the same as migrations applied in Supabase or the Worker deployed.
 
 | Area | Web today (main) | Backend support on main | Native plan | Gap / blocker |
 |---|---|---|---|---|
@@ -10,7 +10,7 @@ Status below was audited through Phase 2 and is being extended by draft PR #55 (
 | Password reset | Not found in web code | Supabase Auth supports it | Phase 1 (optional) | Web has no flow to mirror. |
 | Session security | supabase-js localStorage | JWT + refresh | Keystore-encrypted session | Do not copy web storage model. |
 | Profile (view/edit) | display name, bio, accent, appearance jsonb | `profiles` (clients may write a few columns only) | Phase 1/1.5 view (card, appearance, accent, banner, avatar + decoration). Phase 2 edit: name, bio, colors, effect, layout, corners, username (Worker), avatar/banner upload for review. Implemented, unit-tested, CI-compiled; not device-tested | Decoration picker is a later phase |
-| Avatar / banner | Upload to Worker, goes to admin review, shows only after approval | `POST /api/profile/media` (202 pending) | Phase 2 | User cannot see own review status (no client select on `profile_media_reviews`). |
+| Avatar / banner | Upload to Worker, published right after validation (changed in PR #53) | `POST /api/profile/media` (200, `status: published`, public URL) | Phase 2: Android sends the file and shows the result | No moderation step any more. Replaced pictures are not deleted from storage. |
 | Username change | Worker + password re-check | `POST /api/profile/username` | Phase 2 | None |
 | Email / password change | `auth.updateUser` after password re-verify; 30-day email cooldown | Supabase + trigger | Phase 6 | None |
 | Sessions list | Only "sign out other sessions" | `signOut(scope: others)` | Phase 6 | No per-device list exists on the web either. |
@@ -34,7 +34,7 @@ Status below was audited through Phase 2 and is being extended by draft PR #55 (
 | Roblox link | Code in profile description, 5 min | `/api/roblox/verification/*` | Phase 6 | None |
 | Roblox showcase / badges / alts | Read + refresh | tables + `/api/roblox/*` | Phase 6 | `badges/scan` needs `ROBLOX_API_KEY` (503 otherwise). |
 | Mochy presence | Settings + pairing code for the companion app | `/api/mochy/*` | Phase 2.5 adapter | Existing Mochy-specific pipeline remains intact; its Worker updates also mirror into shared activity. Native Settings exposes pairing/sharing controls in PR #55. One bridge device per account; 90 s expiry. |
-| Shared game/app presence | Web Connections settings + public profile cards in PR #55 | New `/api/presence/*` Worker API and additive migration in draft PR #55 | Phase 2.5 | Native Settings/profile, explicit Android Usage Access monitor, device-local allow-list, paired game SDK, manual status, privacy, and expiry implemented in the draft. CI pending; physical-device test and production migration/deploy remain. No universal PC/game detection. |
+| Shared game/app presence | Web Connections settings + public profile cards in PR #55 (merged) | New `/api/presence/*` Worker API and additive migrations (merged in PR #55; running them in Supabase is a manual step I can't see) | Phase 2.5 | Native Settings/profile, explicit Android Usage Access monitor, device-local allow-list, paired game SDK, manual status, privacy, and expiry implemented in the draft. CI pending; physical-device test and production migration/deploy remain. No universal PC/game detection. |
 | Admin | Achievements, awards, media review | `/api/admin/*`, `achievement_admins` | Later | Out of scope unless requested. |
 | Settings | 13 sections, all prefs in localStorage | None server-side | Phase 1/1.5 theme, accent, glass, reduce motion (device-local); rest in Phase 6 | Preferences do not sync across devices. Native keeps them local too, or we add a table (decision). |
 | Account deletion | Absent | Absent | Not planned | Play-store style requirement may apply if distributed; sideload only for now. |

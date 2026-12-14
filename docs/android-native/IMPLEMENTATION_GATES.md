@@ -209,10 +209,10 @@ Status: Implemented, Unit-tested (JVM), CI-compiled. Emulator-tested: no. Physic
 
 
 
-### Phase 2.5 — Shared Rich Presence: implementation in draft PR #55 (2026-12-14)
+### Phase 2.5 — Shared Rich Presence: merged in PR #55 (2026-12-14)
 Branch: `native/phase-2.5-rich-presence`. One PR contains the shared schema/API, Web controls and profile cards, native controls/profile feed, Android foreground app adapter, Mochy adapter bridge, paired game SDK credentials, tests and documentation.
 
-Implemented in the branch:
+Implemented in the PR:
 - Worker routes: `/api/presence/settings`, `activity`, `profile`, `pairing`, `exchange`, and `devices`; source-scoped game SDK credentials; Everyone/Friends/Nobody filtering; 90-second expiry and scheduled cleanup.
 - Additive SQL migration: shared settings/activity and hashed game connector pairings/devices. Not applied to production.
 - Web Connections settings + public profile activity cards; existing detailed Mochy card remains.
@@ -224,3 +224,16 @@ Not yet proven:
 - No physical Android device test. UsageStatsManager event order, XOS/Android 16 background behavior, battery management and foreground-service notification behavior still need hands-on QA.
 - No game publisher has integrated the SDK. The contract is available, but a paired token alone does not verify publisher identity or actual game state.
 - No production migration or Worker deployment until PR review/approval and merge.
+
+### Post-merge review of #52 to #55 (2026-12-14): two bugs fixed, not device-verified
+Done after you merged #52, #53, #54 and #55. Branch `native/post-merge-fixes`.
+Found and fixed:
+1. **Avatar and banner upload would be refused by Storage.** The Worker change merged in #53 uploads to the `profile-media` bucket carrying the member's own login. Migration `20261208180000` dropped the members' insert policy on that bucket and no later migration restores it, so Storage should answer 403 and the Worker returns "Could not upload this image". Fix: the Worker uploads and cleans up with its service credential (it has already authenticated the member and fixed the path to their own folder); the member's token is never forwarded. No database change. Tests: the Worker suite (156 pass locally) now fails if the member token is forwarded, and a test reads the migrations and fails if a later migration restores a member upload policy.
+2. **Activity sharing could never start on a phone.** `ActivityMonitorService` (#55) was missing from `AndroidManifest.xml`, so Android silently ignores `startForegroundService`. It also needs `foregroundServiceType="specialUse"` and a stated purpose on Android 14+. Fix: declared, not exported, with the purpose text. The ongoing notification now uses a custom M icon instead of a stock system icon. New JVM test `ManifestDeclaresComponentsTest` fails if any service, receiver or activity in the source is not declared (it failed before the fix, 3/3 pass after).
+3. **Release workflow hardening (#54).** Before the signing key is used it now refuses a tag that is not on `main`, runs the secret scan and unit tests, and after the build it verifies the APK signature, refuses the Android debug key, and prints the signing certificate fingerprint to the job summary. The decoded keystore is always deleted. Concurrent releases are serialised.
+Honest limits:
+- Fix 1 rests on reading the migrations. If you edited Storage policies by hand in the Supabase dashboard, the old code might have worked; the new code works either way. I could not call your Supabase project.
+- The release workflow runs only on an `android-v*` tag, so my changes to it have **not** run. I tested the signature-check script against sample `apksigner` output (good, debug-key and unreadable cases) but never against a real signed APK.
+- The manifest and icon change compile only in CI. No device test.
+- Not changed: uploads are now public immediately with no moderation, and replaced pictures stay in storage (free tier is 1 GB). Both are your product decisions; see KNOWN_LIMITATIONS.
+
