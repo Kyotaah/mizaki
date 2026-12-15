@@ -54,3 +54,13 @@ Native Phase 1–2 is implemented in CI; Phase 2.5 arrived with PR #55 (merged).
 - The signed-release workflow and its new checks have never run. The first `android-v*` tag is the first test.
 - An update downloads in the browser and Android checks the signature. The checksum in `mizaki-update.json` is not checked by the app.
 
+## Added in Phase 3 (first slice: servers and chat)
+- New messages arrive by polling every 3.5 seconds while a chat is on screen, so there can be a short delay, and nothing arrives when the app is closed (no push yet). A message deleted or edited by someone else can take about 20 seconds to change on screen.
+- Attachments are not shown or sent. A message with files shows "N attachments. Open the website to view them." and cannot be deleted from the app.
+- Not built yet: reactions, pins, search, a mention picker, the member list, roles and moderation screens, server settings and rotating invites.
+- If the database refuses a message (slowmode, timeout, the 700 ms flood limit) the app shows the database's sentence. It does not show a countdown.
+- Only text channels exist on `main`. Voice channels are not shown because there is no voice transport.
+- A send that fails because the connection dropped may still have arrived. The app warns instead of retrying, because there is no idempotency key.
+- Times use the phone's time zone and format. A timestamp the app cannot read sorts as the oldest instead of crashing the list.
+- The Servers screens, chat screen and navigation are CI-compiled at best. Nobody has seen them on a device.
+

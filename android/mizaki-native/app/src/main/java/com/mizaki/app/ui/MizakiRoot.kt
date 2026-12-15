@@ -42,6 +42,10 @@ import com.mizaki.app.ui.friends.FriendsScreen
 import com.mizaki.app.ui.friends.FriendsViewModel
 import com.mizaki.app.ui.home.ProfileUi
 import com.mizaki.app.ui.inbox.NotificationsScreen
+import com.mizaki.app.ui.servers.ChatScreen
+import com.mizaki.app.ui.servers.ChatViewModel
+import com.mizaki.app.ui.servers.ServersScreen
+import com.mizaki.app.ui.servers.ServersViewModel
 import com.mizaki.app.ui.inbox.NotificationsViewModel
 import com.mizaki.app.ui.profile.EditProfileScreen
 import com.mizaki.app.ui.profile.EditProfileViewModel
@@ -57,10 +61,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.mizaki.app.AppContainer
 import com.mizaki.app.core.auth.AuthState
 import com.mizaki.app.design.Layout
@@ -124,26 +130,30 @@ private fun SystemBars(light: Boolean) {
 
 private object Route {
     const val HOME = "home"
+    const val SERVERS = "servers"
+    const val SERVER = "servers/{serverId}"
     const val FRIENDS = "friends"
     const val PROFILE = "profile"
     const val ACHIEVEMENTS = "achievements"
     const val SETTINGS = "settings"
     const val EDIT_PROFILE = "profile/edit"
     const val NOTIFICATIONS = "notifications"
-    val tabs = listOf(HOME, FRIENDS, PROFILE, ACHIEVEMENTS, SETTINGS)
+    val tabs = listOf(HOME, SERVERS, FRIENDS, ACHIEVEMENTS, SETTINGS)
+
+    fun server(id: String) = "servers/$id"
 
     /** Pages that open from a tab keep that tab highlighted. */
     fun tabFor(route: String?): String? = when (route) {
-        EDIT_PROFILE -> PROFILE
-        NOTIFICATIONS -> HOME
+        PROFILE, EDIT_PROFILE, NOTIFICATIONS -> HOME
+        SERVER -> SERVERS
         else -> route
     }
 }
 
 private fun tabItems(friendRequests: Int, unreadNotifications: Int) = listOf(
     NavItem("Home", IconKind.Home, badge = unreadNotifications),
+    NavItem("Servers", IconKind.Chat),
     NavItem("Friends", IconKind.Users, badge = friendRequests),
-    NavItem("Profile", IconKind.User),
     NavItem("Achievements", IconKind.Trophy, short = "Awards"),
     NavItem("Settings", IconKind.Sliders),
 )
@@ -171,6 +181,8 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
     val friendsVm: FriendsViewModel = viewModel(key = "friends-$uid", factory = FriendsViewModel.Factory(container.auth, container.friendsApi))
     val inboxVm: NotificationsViewModel =
         viewModel(key = "inbox-$uid", factory = NotificationsViewModel.Factory(container.auth, container.notificationsApi))
+    val serversVm: ServersViewModel =
+        viewModel(key = "servers-$uid", factory = ServersViewModel.Factory(container.auth, container.serversApi))
     val friendsUi by friendsVm.state.collectAsState()
     val inboxUi by inboxVm.state.collectAsState()
     val tabItems = tabItems(friendsUi.incomingCount, inboxUi.unread)
@@ -234,6 +246,17 @@ private fun Shell(container: AppContainer, state: AuthState.SignedIn) {
                                     onOpenAchievements = { nav.goTab(Route.ACHIEVEMENTS) },
                                     onOpenSettings = { nav.goTab(Route.SETTINGS) },
                                 )
+                            }
+                            composable(Route.SERVERS) {
+                                ServersScreen(serversVm, uid, onOpen = { id -> nav.navigate(Route.server(id)) { launchSingleTop = true } })
+                            }
+                            composable(Route.SERVER, arguments = listOf(navArgument("serverId") { type = NavType.StringType })) { entry ->
+                                val serverId = entry.arguments?.getString("serverId").orEmpty()
+                                val chatVm: ChatViewModel = viewModel(
+                                    key = "chat-$uid-$serverId",
+                                    factory = ChatViewModel.Factory(container.auth, container.serversApi, container.chatApi, serverId, uid),
+                                )
+                                ChatScreen(chatVm, uid, onBack = { nav.popBackStack() })
                             }
                             composable(Route.FRIENDS) { FriendsScreen(friendsVm) }
                             composable(Route.PROFILE) { ProfileScreen(homeVm, state.session, container.presenceApi, onEdit = { nav.navigate(Route.EDIT_PROFILE) { launchSingleTop = true } }) }

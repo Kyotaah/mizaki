@@ -49,7 +49,7 @@ Out of scope until an RTC design exists (LiveKit free tier or similar must be ev
 GitHub Actions builds debug APK per PR. Release signing key only in protected GitHub secrets. Stable `applicationId`. Updater: HTTPS, SHA-256 + signature check, system installer confirmation, no silent installs.
 
 ## Roadmap (each phase ends with tests plus a CI debug APK, status recorded in IMPLEMENTATION_GATES.md)
-0 Audit and docs (this) -> 1 Foundation: theme, nav, auth, Keystore session, Room, CI -> 2 Profile, friends, blocks*, notifications* -> **2.5 Shared Rich Presence** -> 3 Servers, channels, chat, media -> 4 DMs (+ group*, view-once*) -> 6 Roblox, achievements, Rozaki, settings -> 7 Release and updates.
+0 Audit and docs (this) -> 1 Foundation: theme, nav, auth, Keystore session, Room, CI -> 2 Profile, friends, blocks*, notifications* -> **2.5 Shared Rich Presence** -> 3 Servers, channels, chat, media (slice 1: Servers tab and text chat, polling) -> 4 DMs (+ group*, view-once*) -> 6 Roblox, achievements, Rozaki, settings -> 7 Release and updates.
 
 Phase 2.5 is a cross-platform milestone between the Phase 2 social foundation and Phase 3 servers/chat. It includes Mochy as one adapter, not as the whole feature.
 (* needs backend approval)
