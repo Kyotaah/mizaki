@@ -31,7 +31,6 @@ async function handleApi(request: Request, env: Env, ctx: Ctx, url: URL): Promis
       ok: true,
       supabase: Boolean(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY),
       robloxApiKey: Boolean(env.ROBLOX_API_KEY),
-      devBot: Boolean(env.DISCORD_APP_PUBLIC_KEY && env.DEV_BOT_GITHUB_TOKEN && env.DEV_BOT_OWNER_IDS && env.DEV_BOT_ACTION_SECRET),
     });
   }
 
