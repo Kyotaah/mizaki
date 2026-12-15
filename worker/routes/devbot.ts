@@ -89,6 +89,23 @@ async function createTag(env: Env, version: string): Promise<string> {
   if (cmp(version, current) <= 0) throw new Error("Version must be higher than v" + current + ".");
   const main = await gh<{ object: { sha: string } }>(env, "/git/ref/heads/main");
   await gh(env, "/git/refs", { method: "POST", body: JSON.stringify({ ref: "refs/tags/android-v" + version, sha: main.object.sha }) });
+  try {
+    // GitHub's ref-creation API is not a push event. Explicitly dispatch the release
+    // workflow with the newly-created tag as its ref.
+    await gh(env, "/actions/workflows/mizaki-native-release.yml/dispatches", {
+      method: "POST",
+      body: JSON.stringify({ ref: "android-v" + version }),
+    });
+  } catch (error) {
+    // Do not leave a dead release tag if GitHub Actions could not be dispatched.
+    try {
+      await gh(env, "/git/refs/tags/android-v" + version, { method: "DELETE" });
+    } catch (cleanupError) {
+      console.error("[devbot] dispatch failed and tag cleanup failed:", cleanupError instanceof Error ? cleanupError.message : "unknown error");
+      throw new Error("The tag exists, but GitHub Actions could not start and the tag could not be removed. Check GitHub Actions.");
+    }
+    throw new Error("GitHub Actions could not start; the temporary tag was removed. Check the GitHub token's Actions: write permission.");
+  }
   return main.object.sha;
 }
 async function release(env: Env, sub: string, opts: Opt[]): Promise<Record<string, unknown>> {
