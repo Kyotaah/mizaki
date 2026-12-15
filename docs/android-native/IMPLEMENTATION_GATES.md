@@ -254,8 +254,8 @@ Found and fixed by my own review before this slice was submitted (none of these 
 2. Two `.reversed()` calls would crash on Android before 15 (compileSdk 35 declares the Java 21 `List.reversed`). Replaced with `sortedBy`. The existing guard test would have caught it in CI.
 3. Timestamps like `2026-12-14T09:13:00.123456+00:00` are parsed with `OffsetDateTime` (new `Timestamps.parse`). My Phase 2 notification times used `Instant.parse`, which I believe fails on Android 8 to 11 for that format and would show blank times. I could not reproduce that here (local JDK is 17), so treat it as very likely, not proven.
 Not verified, said plainly:
-- The Compose screens, view models' wiring and navigation had never been compiled when I wrote this. CI is their first compile. Check the PR's checks for the result; I do not record a pass here before it exists.
+- CI on `97f59cd` (PR #57): "Refuse privileged secrets", "Unit tests" and "Build debug APK" all green. That was the first compile of the new Compose screens and navigation, and the first run of the view-model tests against the real `androidx.lifecycle` and `kotlinx-coroutines-test`. I cannot download the test report from here, so I do not quote a test total.
 - No emulator or phone. Scrolling at the top and bottom of the list, the keyboard, long-press, and the composer position above the tab bar have never been seen running.
 - No live call to Supabase or the Worker. Request shapes follow the website's queries and are tested against fakes.
 Not built yet in Gate 3: attachments (shown or sent), reactions, pins, search, mention picker, member list, roles and moderation screens, Supabase Realtime, server settings. Voice channels are not shown at all (no RTC).
-Status: Implemented, Unit-tested (JVM, partly against stand-ins). CI-compiled: see PR. Emulator-tested: no. Physical-device-tested: no.
+Status: Implemented, Unit-tested (JVM locally and in CI), CI-compiled. Emulator-tested: no. Physical-device-tested: no.

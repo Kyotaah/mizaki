@@ -62,5 +62,5 @@ Native Phase 1–2 is implemented in CI; Phase 2.5 arrived with PR #55 (merged).
 - Only text channels exist on `main`. Voice channels are not shown because there is no voice transport.
 - A send that fails because the connection dropped may still have arrived. The app warns instead of retrying, because there is no idempotency key.
 - Times use the phone's time zone and format. A timestamp the app cannot read sorts as the oldest instead of crashing the list.
-- The Servers screens, chat screen and navigation are CI-compiled at best. Nobody has seen them on a device.
+- The Servers screens, chat screen and navigation compile and pass their unit tests in CI. Nobody has seen them on a device.
 
