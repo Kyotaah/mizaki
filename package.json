@@ -9,7 +9,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -b && tsc -p worker/tsconfig.json",
     "test": "node --experimental-strip-types --test \"worker/tests/*.test.ts\"",
-    "check": "npm run typecheck && npm run test && npm run build"
+    "check": "npm run typecheck && npm run test && npm run build",
+    "devbot:register": "node scripts/register-devbot-commands.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",
