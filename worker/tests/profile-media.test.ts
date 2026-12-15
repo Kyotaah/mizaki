@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import worker from "../index.ts";
 import { resetRateLimits } from "../lib/ratelimit.ts";
@@ -94,7 +95,11 @@ describe("immediate profile media publishing", () => {
     assert.ok(storage);
     assert.equal(storage.headers.get("content-type"), "image/png");
     assert.equal(storage.headers.get("apikey"), "server-secret");
-    assert.equal(storage.headers.get("authorization"), "Bearer " + TOKEN);
+    // Members have no insert policy on storage.objects (migration 20261208180000 dropped it), so a request that
+    // forwards the member's JWT is refused by Storage. The Worker has already authenticated the member and fixed the
+    // path to their own folder, so it uploads with the service credential. The member token is never forwarded.
+    assert.equal(storage.headers.get("authorization"), "Bearer server-secret");
+    assert.notEqual(storage.headers.get("authorization"), "Bearer " + TOKEN);
     assert.ok(storage.url.includes(MEMBER_ID + "/avatar-"));
 
     const profile = calls.find((call) => call.url.includes("/rest/v1/profiles?") && call.method === "PATCH");
@@ -133,6 +138,25 @@ describe("immediate profile media publishing", () => {
     const response = await upload();
     assert.equal(response.status, 502);
     assert.equal(calls.some((call) => call.url.includes("/rest/v1/profiles?")), false);
+  });
+
+  it("never forwards the member token to Storage, on upload or on cleanup", async () => {
+    options = { profileStatus: 500 };
+    calls = [];
+    await upload();
+    const storageCalls = calls.filter((call) => call.url.includes("/storage/v1/object/profile-media/"));
+    assert.equal(storageCalls.length, 2);
+    for (const call of storageCalls) assert.equal(call.headers.get("authorization"), "Bearer server-secret");
+  });
+
+  it("matches the database: no migration gives members insert access to the profile-media bucket", () => {
+    // If a later migration restores member uploads, this test should be revisited together with uploadProfileMedia.
+    const dir = new URL("../../supabase/migrations/", import.meta.url);
+    const sql = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()
+      .map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
+    const lastDrop = sql.lastIndexOf('drop policy if exists "MIZAKI media upload own"');
+    const lastCreate = sql.lastIndexOf('create policy "MIZAKI media upload own"');
+    assert.ok(lastDrop > lastCreate, "the member upload policy is dropped after it is created");
   });
 
   it("deletes the uploaded object if attaching it to the profile fails", async () => {

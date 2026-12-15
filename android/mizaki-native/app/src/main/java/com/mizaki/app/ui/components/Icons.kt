@@ -56,6 +56,11 @@ enum class IconKind(val paths: List<String>) {
     UserPlus(listOf("M10 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M3 20a7 7 0 0 1 14 0", "M19 8v6M16 11h6")),
     Image(listOf("M4.5 5h15a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z", "M8.5 9.2a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z", "M3.5 17l5-5 4 4 3-3 5 5")),
     Out(listOf("M9 4.5H6.5a1.5 1.5 0 0 0-1.5 1.5v12a1.5 1.5 0 0 0 1.5 1.5H9", "M15 8l4 4-4 4M19 12H9.5")),
+    Chat(listOf("M5 5.5h14a1 1 0 0 1 1 1V15a1 1 0 0 1-1 1h-6.8L8 19.5V16H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1z")),
+    Plus(listOf("M12 5v14M5 12h14")),
+    Hash(listOf("M9.5 4L8 20M16 4l-1.5 16M5 9h15M4 15h15")),
+    Send(listOf("M12 19V5M5.5 11.5L12 5l6.5 6.5")),
+    Reply(listOf("M9.5 6L4.5 11l5 5", "M4.5 11H14a5.5 5.5 0 0 1 5.5 5.5V19")),
 }
 
 @Composable
