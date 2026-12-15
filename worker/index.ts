@@ -10,6 +10,7 @@ import { handleLinkPreview } from "./routes/linkPreview.ts";
 import { handleProfile } from "./routes/profile.ts";
 import { handleMochy } from "./routes/mochy.ts";
 import { cleanupExpiredPresence, handlePresence } from "./routes/presence.ts";
+import { handleDevBot } from "./routes/devbot.ts";
 
 interface ScheduledEventLike {
   cron?: string;
@@ -17,8 +18,12 @@ interface ScheduledEventLike {
 
 async function handleApi(request: Request, env: Env, ctx: Ctx, url: URL): Promise<Response> {
   if (request.method === "OPTIONS") {
-    // The app is served from the same origin as the API, so no cross-origin access is granted.
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
+
+  // Discord interactions have their own Ed25519 authentication and must not depend on Supabase.
+  if (url.pathname === "/api/devbot/interactions") {
+    return handleDevBot(request, env);
   }
 
   if (url.pathname === "/api/health") {
@@ -29,9 +34,7 @@ async function handleApi(request: Request, env: Env, ctx: Ctx, url: URL): Promis
     });
   }
 
-  if (url.pathname === "/api/link-preview") {
-    return handleLinkPreview(request, url);
-  }
+  if (url.pathname === "/api/link-preview") return handleLinkPreview(request, url);
 
   if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
     console.error("[config] SUPABASE_URL or SUPABASE_SECRET_KEY is missing.");
@@ -40,7 +43,6 @@ async function handleApi(request: Request, env: Env, ctx: Ctx, url: URL): Promis
 
   const rule = ruleFor(url.pathname);
   const limited = checkRateLimit(`${rule.bucket}:${clientKey(request)}`, rule.limit, rule.windowSeconds);
-
   if (!limited.allowed) {
     return new Response(JSON.stringify({ error: "Too many requests. Please slow down." }), {
       status: 429,
@@ -66,7 +68,6 @@ async function handleApi(request: Request, env: Env, ctx: Ctx, url: URL): Promis
 export default {
   async scheduled(event: ScheduledEventLike, env: Env, _ctx: Ctx): Promise<void> {
     console.log(`[cron] Roblox milestone sweep started (${event.cron ?? "manual"}).`);
-
     try {
       const result = await runRobloxMilestoneSweep(env);
       console.log("[cron] Sweep finished:", JSON.stringify(result));
@@ -74,7 +75,6 @@ export default {
       console.error("[cron] Sweep failed:", error instanceof Error ? error.message : "Unknown error.");
       throw error;
     }
-
     try {
       await cleanupExpiredPresence(env);
       console.log("[cron] Expired presence cleanup completed.");
@@ -86,25 +86,16 @@ export default {
 
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     const url = new URL(request.url);
-
-    // Everything that is not an API call is the static app (the platform serves it first,
-    // this is the fallback path).
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-
     try {
       return await handleApi(request, env, ctx, url);
     } catch (error) {
       if (error instanceof HttpError) return jsonError(error.message, error.status);
-
       if (error instanceof BudgetExceededError) {
         console.error("[api] request budget exceeded:", url.pathname);
         return jsonError("That took too many steps. Please try again in a moment.", 503);
       }
-
-      console.error(
-        `[api] ${request.method} ${url.pathname} failed:`,
-        error instanceof Error ? error.message : error
-      );
+      console.error(`[api] ${request.method} ${url.pathname} failed:`, error instanceof Error ? error.message : error);
       return jsonError("Something went wrong. Please try again.", 500);
     }
   },

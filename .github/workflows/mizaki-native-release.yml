@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - "android-v*"
+  # API-created tags are dispatched explicitly by MIZAKI DevBot.
+  # Keep the push trigger for manual tag pushes.
+  workflow_dispatch:
 
 permissions:
   contents: write
