@@ -6,6 +6,8 @@ import com.mizaki.app.core.auth.AuthRepository
 import com.mizaki.app.core.auth.KeystoreSessionStorage
 import com.mizaki.app.core.auth.SecureSessionStore
 import com.mizaki.app.core.data.AchievementsApi
+import com.mizaki.app.core.data.ChatApi
+import com.mizaki.app.core.data.ServersApi
 import com.mizaki.app.core.data.FriendsApi
 import com.mizaki.app.core.data.NotificationsApi
 import com.mizaki.app.core.data.ProfileApi
@@ -38,6 +40,8 @@ class AppContainer(context: Context) {
     val presenceApi = PresenceApi(rest)
     val achievementsApi = AchievementsApi(rest)
     val friendsApi = FriendsApi(rest)
+    val serversApi = ServersApi(rest)
+    val chatApi = ChatApi(rest)
     val notificationsApi = NotificationsApi(rest)
     val prefs = PrefsRepository(context)
     val updates = UpdateChecker(http, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)

@@ -17,10 +17,10 @@ Status below was audited through Phase 2 and was extended by PR #55 (Phase 2.5, 
 | Friends | Request, accept, remove, search | `friendships` | Phase 2: search, send, accept, decline, cancel, remove. Implemented, unit-tested, CI-compiled; not device-tested | None |
 | Blocking | Absent | Absent | Draft migration, rollback and 37 SQL checks written, NOT applied. No native code until approved | Needs your approval (`proposed-migrations/`). |
 | Notifications | Settings are localStorage only; in-app inbox badges | `notifications` table and `mark_notifications_read` on main (discord_features migration); no push tokens | Phase 2 inbox (mentions/replies, mark all read, tab dots, 90 s refresh). Implemented, unit-tested, CI-compiled; not device-tested. Push is Phase 7 | Push needs FCM plus a push-token table (approval). Rows don't open servers until Phase 3. |
-| Servers | Create, join by invite, leave, settings | RPCs `create_server`, `join_server`, `rotate_invite_code` | Phase 3 | Public servers expose `invite_code` to every authenticated user. |
-| Channels | Text only | `channels` (text) | Phase 3 | No categories, voice, announcements, private channels. |
-| Server messages | Send, reply, edit, delete, react, attach | `messages`, 700 ms flood trigger | Phase 3 | No client idempotency key (retry can duplicate). |
-| Roles / permissions | 5 booleans, hierarchy | `server_roles`, guard triggers | Phase 3 | No bans, timeouts, audit log on main (PR #50). |
+| Servers | Create, join by invite, leave, settings | RPCs `create_server`, `join_server`, `rotate_invite_code` | Phase 3 slice 1: your servers, discover, create, join (code or link), leave. Not device-tested. Settings and rotating invites still to do | Public servers expose `invite_code` to every authenticated user. |
+| Channels | Text only | `channels` (text) | Phase 3 slice 1: channel chips and per-channel chat. Not device-tested | No categories, voice, announcements, private channels. |
+| Server messages | Send, reply, edit, delete, react, attach | `messages`, 700 ms flood trigger | Phase 3 slice 1: send, reply, edit, delete, links, history, polling. Attachments and reactions still to do. Not device-tested | No client idempotency key (retry can duplicate). |
+| Roles / permissions | 5 booleans, hierarchy | `server_roles`, guard triggers | Phase 3 slice 1: read only, to decide who may delete messages. Role and moderation screens still to do | No bans, timeouts, audit log on main (PR #50). |
 | Member kick | Via delete policy | RLS | Phase 3 | None |
 | DMs (1:1) | Send, reply, edit, delete, react, attach, unread | `dm_*`, `create_direct_message`, `mark_dm_read`, `dm_unread_counts` | Phase 4 | No privacy/friend/block check on create. |
 | Group DMs | Absent | `is_group` column only | Phase 4 | Needs RPC (approval). |

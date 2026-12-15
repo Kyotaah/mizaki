@@ -94,7 +94,7 @@ private fun NotificationRow(item: NotificationItem, divider: Boolean) {
 
 /** Compact relative time for a list row: "now", "5m", "3h", "2d", then the date. */
 internal fun timeAgo(iso: String, now: Instant = Instant.now()): String {
-    val then = runCatching { Instant.parse(iso) }.getOrNull() ?: return ""
+    val then = com.mizaki.app.core.Timestamps.parse(iso) ?: return ""
     val d = Duration.between(then, now)
     return when {
         d.isNegative || d.seconds < 60 -> "now"

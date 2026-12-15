@@ -237,3 +237,25 @@ Honest limits:
 - The manifest and icon change compile only in CI. No device test.
 - Not changed: uploads are now public immediately with no moderation, and replaced pictures stay in storage (free tier is 1 GB). Both are your product decisions; see KNOWN_LIMITATIONS.
 
+### Gate 3 — first slice, Servers tab and channel chat: implemented, unit-tested locally, NOT device-verified (2026-12-15)
+Branch `native/phase-3`, stacked on `native/post-merge-fixes` (PR #56). No database changes: it uses tables and functions already on `main`. The Gate 3 boxes above stay unticked on purpose, because most of the gate is still ahead.
+Built:
+- Servers tab: your servers, public servers to discover, create, join with a code or a pasted link, leave (owners have no Leave button).
+- Channel chat for text channels: channel chips, history with "load older", day dividers, messages grouped like the website (same author within 5 minutes), tappable links, replies, edit your own message, delete your own (or anyone's if you own the server or your role may delete messages), copy text, copy the invite link, character counter.
+- Updates by polling every 3.5 seconds while the chat is on screen. Realtime comes later.
+- The Profile tab left the tab bar so Servers could join it (still five tabs). Profile opens from the Home card, like the website's account menu.
+Evidence (what actually ran):
+- Locally on the JVM: 39 data-layer tests (queries, writes, rules, grouping, link splitting, timestamps). Grouping and link expectations come from running the website's own `groupMessages` and `splitLinks` under Node, not from my reading of them.
+- Locally on the JVM: 19 view-model tests against an in-memory fake of the REST API. The committed versions use the real `androidx.lifecycle` and `kotlinx-coroutines-test`, which I do not have here, so I ran copies against a tiny stand-in for `ViewModel` and an unconfined dispatcher. The committed form runs only in CI.
+- Mutation checks (a bug put into a scratch copy, the test must fail): the group-window comparison, the "newest message deleted by someone else" case, and the "network error while sending" wording each made tests fail.
+- `NewerJavaApiGuardTest`, `ManifestDeclaresComponentsTest` and the CI secret scan pass on the new code.
+Found and fixed by my own review before this slice was submitted (none of these reached `main`):
+1. A message deleted by someone else, when it was the newest one, would never leave the screen: the refresh kept everything newer than the fresh page. `Timeline.reconcile` now knows which message was newest when the request went out.
+2. Two `.reversed()` calls would crash on Android before 15 (compileSdk 35 declares the Java 21 `List.reversed`). Replaced with `sortedBy`. The existing guard test would have caught it in CI.
+3. Timestamps like `2026-12-14T09:13:00.123456+00:00` are parsed with `OffsetDateTime` (new `Timestamps.parse`). My Phase 2 notification times used `Instant.parse`, which I believe fails on Android 8 to 11 for that format and would show blank times. I could not reproduce that here (local JDK is 17), so treat it as very likely, not proven.
+Not verified, said plainly:
+- CI on `97f59cd` (PR #57): "Refuse privileged secrets", "Unit tests" and "Build debug APK" all green. That was the first compile of the new Compose screens and navigation, and the first run of the view-model tests against the real `androidx.lifecycle` and `kotlinx-coroutines-test`. I cannot download the test report from here, so I do not quote a test total.
+- No emulator or phone. Scrolling at the top and bottom of the list, the keyboard, long-press, and the composer position above the tab bar have never been seen running.
+- No live call to Supabase or the Worker. Request shapes follow the website's queries and are tested against fakes.
+Not built yet in Gate 3: attachments (shown or sent), reactions, pins, search, mention picker, member list, roles and moderation screens, Supabase Realtime, server settings. Voice channels are not shown at all (no RTC).
+Status: Implemented, Unit-tested (JVM locally and in CI), CI-compiled. Emulator-tested: no. Physical-device-tested: no.
