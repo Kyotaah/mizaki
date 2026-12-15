@@ -51,7 +51,8 @@ Create a fine-grained personal access token limited to `Kyotaah/mizaki`. Grant o
 
 - **Contents: Read and write** — create the release tag.
 - **Actions: Read and write** — inspect runs and dispatch the debug build.
-- **Pull requests: Read-only** — inspect PRs and checks.
+- **Pull requests: Read-only** — inspect PRs.
+- **Checks: Read-only** — inspect PR status checks.
 - **Issues: Read and write** — create development issues.
 - **Metadata: Read-only** — required by GitHub.
 
@@ -59,7 +60,7 @@ Do not grant administration, secrets, workflow-file write, or organization permi
 
 ## 3. Configure Worker secrets
 
-Deploy the branch through a preview first, then configure these secrets on the `mizaki` Worker. From the repository directory in Termux:
+After this pull request is merged and Cloudflare has deployed `main`, configure these secrets on the production `mizaki` Worker. Do not place production secrets in preview environments. From the repository directory in Termux:
 
 ```sh
 npx wrangler secret put DISCORD_APP_PUBLIC_KEY
@@ -82,12 +83,15 @@ These secrets are separate from MIZAKI's Supabase and Android signing secrets. T
 Use a private Termux shell. Set the bot token and application ID as local environment variables without putting them in a committed file:
 
 ```sh
-export DISCORD_BOT_TOKEN='your-private-bot-token'
-export DISCORD_APPLICATION_ID='your-discord-application-id'
+read -r -s -p "Discord bot token: " DISCORD_BOT_TOKEN
+echo
+export DISCORD_BOT_TOKEN
+read -r -p "Discord application ID: " DISCORD_APPLICATION_ID
+export DISCORD_APPLICATION_ID
 # Optional: register immediately in one test server rather than globally.
 export DISCORD_GUILD_ID='your-test-server-id'
 node scripts/register-devbot-commands.mjs
-unset DISCORD_BOT_TOKEN
+unset DISCORD_BOT_TOKEN DISCORD_APPLICATION_ID DISCORD_GUILD_ID
 ```
 
 The script replaces the application's registered command set with the commands in the script. A guild registration appears quickly in that server. For global registration, leave `DISCORD_GUILD_ID` unset; Discord may take time to propagate global commands.
