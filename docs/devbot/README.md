@@ -31,8 +31,9 @@ The wider command catalog (automated code fixes, merging PRs, deployment control
 2. Run `/release create kind:patch`.
 3. Press **Confirm release** in the ephemeral response. The signed confirmation expires after ten minutes.
 4. The Worker creates an `android-vX.Y.Z` tag pointing at the current `main` commit.
-5. The existing `.github/workflows/mizaki-native-release.yml` tag trigger builds and signs the APK, verifies its signing certificate, produces `mizaki-update.json`, and publishes both assets.
-6. Use `/release status` or `/android status` to inspect the actual GitHub Actions result.
+5. The Worker explicitly dispatches `.github/workflows/mizaki-native-release.yml` with that tag as its ref. The workflow keeps its normal tag-push trigger for manual use.
+6. The workflow builds and signs the APK, verifies its signing certificate, produces `mizaki-update.json`, and publishes both assets.
+7. Use `/release status` or `/android status` to inspect the actual GitHub Actions result.
 
 The bot does not claim that an APK is published merely because a tag was created. It reports that the workflow was triggered; the signed APK is available only after the workflow succeeds. Versions must be greater than the highest existing three-part Android version.
 
